@@ -14,22 +14,22 @@ export default function ForecastPage() {
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-[#12081C] pb-24">
-        <header className="px-6 py-6 safe-pt sticky top-0 z-20 bg-purple-500/10  border-b border-purple-500/30 mb-6 shadow-[0_4px_30px_rgba(168,85,247,0.15)] flex items-center gap-3">
+      <div className="min-h-screen bg-[#0A0E17] pb-24">
+        <header className="px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#0A0E17] border-b border-white/[0.06] mb-5 flex items-center gap-3">
           <button
             onClick={() => appBack('/')}
-            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white transition-all active:scale-95 cursor-pointer"
-            title="Go Back"
+            className="p-2 rounded-xl bg-[#121826] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+            title="Back"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-3xl font-display font-bold mb-1">AI Forecast</h1>
-            <p className="text-purple-300/60 text-sm">Predicting your next month's spending</p>
+            <h1 className="text-xl font-display font-bold text-white">Next Month Estimate</h1>
+            <p className="text-slate-400 text-xs">Expected spending based on past months</p>
           </div>
         </header>
 
-        <div className="px-4 space-y-6 pb-6">
+        <div className="px-4 space-y-5 pb-6">
           {loading ? (
             <div className="flex justify-center p-12">
               <Spinner className="w-8 h-8 text-primary" />
@@ -37,33 +37,33 @@ export default function ForecastPage() {
           ) : forecast ? (
             <>
               {forecast?.last_month_predicted && forecast?.last_month_actual && (
-                <div className="glass p-5 rounded-3xl border border-emerald-500/30 bg-emerald-500/10 mb-6">
-                  <h3 className="text-sm font-display font-semibold text-emerald-300 mb-3">📊 Last Month's Accuracy</h3>
+                <div className="bg-[#121826] p-5 rounded-2xl border border-white/[0.07]">
+                  <h3 className="text-xs font-medium text-slate-400 mb-3">Last Month Accuracy</h3>
                   <div className="flex justify-between items-center mb-3">
                     <div>
-                      <p className="text-xs text-text-secondary">Predicted</p>
-                      <p className="text-lg font-bold text-white">{formatCurrency(forecast.last_month_predicted)}</p>
+                      <p className="text-xs text-slate-400">Expected</p>
+                      <p className="text-lg font-bold text-white tabular-nums">{formatCurrency(forecast.last_month_predicted)}</p>
                     </div>
-                    <div className="text-2xl">→</div>
+                    <div className="text-slate-500">→</div>
                     <div>
-                      <p className="text-xs text-text-secondary">Actual</p>
-                      <p className="text-lg font-bold text-white">{formatCurrency(forecast.last_month_actual)}</p>
+                      <p className="text-xs text-slate-400">Actual</p>
+                      <p className="text-lg font-bold text-white tabular-nums">{formatCurrency(forecast.last_month_actual)}</p>
                     </div>
                   </div>
-                  <div className="h-2 bg-black/40 rounded-full overflow-hidden">
+                  <div className="h-2 bg-[#0A0E17] rounded-full overflow-hidden">
                     <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${Math.min(forecast.accuracy_percent, 100)}%` }} />
                   </div>
-                  <p className="text-center mt-2 text-sm font-bold text-emerald-400">{forecast.accuracy_percent}% accurate</p>
+                  <p className="text-center mt-2 text-xs font-semibold text-emerald-400">{forecast.accuracy_percent}% accurate</p>
                 </div>
               )}
 
-              <Card className="p-6 bg-gradient-to-br from-purple-500/30 to-purple-500/5 border-purple-500/30 shadow-[0_0_30px_rgba(168,85,247,0.15)]">
-                <h3 className="text-sm font-medium text-text-secondary mb-1">Predicted Next Month</h3>
-                <div className="text-4xl font-display font-bold text-text-primary mb-2">
+              <Card className="p-5">
+                <h3 className="text-xs font-medium text-slate-400 mb-1">Expected next month</h3>
+                <div className="text-3xl font-display font-bold text-white mb-2 tabular-nums">
                   {formatCurrency(forecast.predicted_next_month)}
                 </div>
-                <div className="text-xs text-text-secondary">
-                  Confidence Interval: {formatCurrency(forecast.confidence_low)} - {formatCurrency(forecast.confidence_high)}
+                <div className="text-xs text-slate-400">
+                  Typical range: {formatCurrency(forecast.confidence_low)} – {formatCurrency(forecast.confidence_high)}
                 </div>
               </Card>
 
@@ -77,20 +77,20 @@ export default function ForecastPage() {
               )}
 
               {forecast.per_category && forecast.per_category.length > 0 && (
-                <div className="space-y-3">
-                  <h3 className="font-medium pl-1 text-text-secondary">Category Predictions</h3>
+                <div className="space-y-2.5">
+                  <h3 className="text-sm font-semibold pl-1 text-slate-300">By Category</h3>
                   {forecast.per_category
                     .sort((a: any, b: any) => b.predicted_amount - a.predicted_amount)
                     .map((cat: any) => (
                     <Card key={cat.category} className="p-4 flex justify-between items-center">
                       <div className="flex items-center">
                         <div 
-                          className="w-3 h-3 rounded-full mr-3" 
+                          className="w-2.5 h-2.5 rounded-full mr-3" 
                           style={{ backgroundColor: getCategoryColor(cat.category) }} 
                         />
-                        <span className="font-medium text-text-primary">{cat.category}</span>
+                        <span className="text-sm font-medium text-white">{cat.category}</span>
                       </div>
-                      <span className="font-display font-bold">
+                      <span className="font-display font-semibold text-sm tabular-nums">
                         {formatCurrency(cat.predicted_amount)}
                       </span>
                     </Card>
@@ -99,8 +99,8 @@ export default function ForecastPage() {
               )}
             </>
           ) : (
-            <div className="text-center p-10 glass rounded-2xl">
-              <p className="text-text-secondary">Not enough data to generate forecast.</p>
+            <div className="text-center p-10 bg-[#121826] border border-white/[0.07] rounded-2xl">
+              <p className="text-slate-400 text-sm">Add more expenses to see next month&apos;s estimate.</p>
             </div>
           )}
         </div>

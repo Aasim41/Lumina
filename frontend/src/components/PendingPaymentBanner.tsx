@@ -103,45 +103,40 @@ export function PendingPaymentBanner({ onReconciled }: { onReconciled?: () => vo
         initial={{ opacity: 0, y: -20, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: -20, scale: 0.96 }}
-        className="mx-5 mb-5 p-4 rounded-3xl bg-gradient-to-r from-amber-500/20 via-orange-500/15 to-amber-500/10 border border-amber-500/35 shadow-[0_0_30px_rgba(245,158,11,0.15)] relative overflow-hidden z-20"
+        className="mb-4 p-4 rounded-2xl bg-[#121826] border border-amber-500/35 relative z-20"
       >
         <div className="flex items-start justify-between gap-3 mb-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400">
-              <Clock className="w-4 h-4 animate-pulse" />
+            <div className="w-9 h-9 rounded-xl bg-amber-500/15 flex items-center justify-center text-amber-400 shrink-0">
+              <Clock className="w-4 h-4" />
             </div>
             <div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-black uppercase tracking-wider text-amber-400 bg-amber-500/20 px-2 py-0.5 rounded-full border border-amber-500/30">
-                  Verification Needed
-                </span>
-              </div>
-              <h4 className="text-sm font-bold text-white mt-0.5">
-                Did your payment of <span className="text-amber-300 font-extrabold">{formatCurrency(pending.amount)}</span> go through?
+              <h4 className="text-sm font-semibold text-white">
+                Did you pay {formatCurrency(pending.amount)}?
               </h4>
-              <p className="text-[11px] text-white/60">
-                To <span className="text-white font-semibold">{pending.merchant}</span> via UPI
+              <p className="text-xs text-slate-400 mt-0.5">
+                To {pending.merchant} via UPI
               </p>
             </div>
           </div>
         </div>
 
         {/* 1-Tap Action Buttons */}
-        <div className="flex items-center gap-2 pt-1">
+        <div className="flex items-center gap-2">
           <button
             onClick={handleConfirm}
-            className="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-400 text-black font-black text-xs flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.3)] active:scale-95 transition-all cursor-pointer"
+            className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
           >
-            <CheckCircle2 className="w-3.5 h-3.5 fill-black text-emerald-400" />
-            <span>Yes, Confirmed</span>
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>Yes, Paid</span>
           </button>
 
           <button
             onClick={handleCancel}
-            className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-rose-500/20 border border-white/10 hover:border-rose-500/30 text-white/80 hover:text-rose-300 font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+            className="py-2.5 px-3 rounded-xl bg-white/[0.06] hover:bg-rose-500/15 text-slate-300 hover:text-rose-400 font-medium text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
           >
             <XCircle className="w-3.5 h-3.5" />
-            <span>Failed / Cancelled</span>
+            <span>Cancelled</span>
           </button>
         </div>
       </motion.div>

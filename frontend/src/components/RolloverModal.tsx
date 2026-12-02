@@ -57,52 +57,48 @@ export function RolloverModal({ onSuccess }: { onSuccess: () => void }) {
           initial={{ opacity: 0, scale: 0.9, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.9, y: 20 }}
-          className="bg-surface w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl border border-white/10"
+          className="bg-[#121826] w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl border border-white/[0.08]"
         >
-          <div className="p-8 text-center relative overflow-hidden bg-gradient-to-b from-primary/20 to-surface">
+          <div className="p-7 text-center relative">
             <button 
               onClick={() => setIsOpen(false)}
-              className="absolute top-4 right-4 p-2 text-text-secondary hover:text-text-primary bg-white/5 hover:bg-white/10 rounded-full transition-colors z-10"
+              className="absolute top-4 right-4 p-2 text-slate-400 hover:text-white bg-white/[0.06] rounded-full transition-colors z-10"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <div className="w-20 h-20 mx-auto bg-primary/20 rounded-full flex items-center justify-center mb-4">
-              <Trophy className="w-10 h-10 text-primary" />
+            <div className="w-16 h-16 mx-auto bg-emerald-500/15 rounded-2xl flex items-center justify-center mb-4">
+              <Trophy className="w-8 h-8 text-emerald-400" />
             </div>
             
-            <h2 className="text-2xl font-display font-bold text-text-primary mb-2">Month Complete!</h2>
-            <p className="text-text-secondary mb-6 text-sm">
-              You unknowingly saved a hidden stash last month. Great job sticking to the plan!
+            <h2 className="text-xl font-display font-bold text-white mb-2">Last Month&apos;s Secret Savings</h2>
+            <p className="text-slate-400 mb-5 text-xs">
+              Extra money saved quietly in the background last month.
             </p>
             
-            <div className="text-4xl font-display font-bold text-success mb-8">
+            <div className="text-3xl font-display font-bold text-emerald-400 mb-6 tabular-nums">
               {formatCurrency(amount)}
             </div>
 
-            <div className="space-y-4 mt-6">
+            <div className="space-y-3">
               <button 
                 onClick={() => handleAction('budget')} 
-                className="w-full flex items-center justify-center space-x-2 bg-indigo-500 hover:bg-indigo-600 text-white py-4 px-6 rounded-2xl font-semibold transition-all active:scale-95 shadow-[0_0_20px_rgba(99,102,241,0.3)] disabled:opacity-50"
+                className="w-full flex items-center justify-center space-x-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 py-3.5 px-5 rounded-xl font-semibold text-sm transition-colors active:scale-95 disabled:opacity-50"
                 disabled={processing}
               >
-                <Rocket className="w-5 h-5" />
-                <span>Add to Spending Budget</span>
+                <Rocket className="w-4 h-4" />
+                <span>Add to This Month&apos;s Budget</span>
               </button>
               
               <button 
                 onClick={() => handleAction('vault')} 
-                className="w-full flex items-center justify-center space-x-2 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white py-4 px-6 rounded-2xl font-semibold transition-all active:scale-95 border border-white/10 disabled:opacity-50"
+                className="w-full flex items-center justify-center space-x-2 bg-[#171F30] hover:bg-white/10 text-slate-200 py-3.5 px-5 rounded-xl font-semibold text-sm transition-colors active:scale-95 border border-white/[0.08] disabled:opacity-50"
                 disabled={processing}
               >
-                <PiggyBank className="w-5 h-5" />
-                <span>Lock in Secret Vault</span>
+                <PiggyBank className="w-4 h-4" />
+                <span>Keep Hidden in Vault</span>
               </button>
             </div>
-            
-            <p className="text-[10px] text-text-secondary/40 mt-8 uppercase tracking-widest font-bold">
-              Where should we put this money?
-            </p>
           </div>
         </motion.div>
       </div>

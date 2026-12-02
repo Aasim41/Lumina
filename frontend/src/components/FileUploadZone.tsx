@@ -40,7 +40,7 @@ export function FileUploadZone({
         const response = await uploadReceipt(selectedFile);
         setReceiptData(response);
         setStatus('review');
-        toast.success('Receipt scanned with AI! Please review items.');
+        toast.success('Bill scanned! Please check the items.');
         if (onReceiptScanned) onReceiptScanned(response);
       }
     } catch (error: any) {
@@ -128,13 +128,13 @@ export function FileUploadZone({
     };
 
     return (
-      <Card className="p-6 animate-fadeIn max-h-[75vh] overflow-y-auto border-emerald-500/30 bg-[#061813]/90">
+      <Card className="p-6 animate-fadeIn max-h-[75vh] overflow-y-auto bg-[#121826] border-white/[0.08]">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-emerald-400" />
-            <h3 className="text-lg font-display font-bold text-white">AI Scanned Receipt</h3>
+            <h3 className="text-lg font-display font-bold text-white">Scanned Bill</h3>
           </div>
-          <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+          <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300">
             {receiptData.category}
           </span>
         </div>
@@ -255,16 +255,16 @@ export function FileUploadZone({
       {/* Snap Receipt Camera Action Card */}
       <div
         onClick={() => cameraInputRef.current?.click()}
-        className="p-6 rounded-3xl bg-gradient-to-r from-emerald-500/20 via-teal-500/15 to-emerald-500/10 border border-emerald-500/30 cursor-pointer hover:border-emerald-400/50 hover:scale-[1.01] active:scale-[0.98] transition-all text-center shadow-[0_0_25px_rgba(16,185,129,0.15)] group"
+        className="p-6 rounded-2xl bg-[#121826] border border-white/[0.08] cursor-pointer hover:border-emerald-500/40 active:scale-[0.98] transition-all text-center group"
       >
-        <div className="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform">
-          <Camera className="w-7 h-7" />
+        <div className="w-12 h-12 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mx-auto mb-3">
+          <Camera className="w-6 h-6" />
         </div>
-        <h3 className="font-display font-bold text-base text-white mb-1">
-          Snap Receipt with Camera 📸
+        <h3 className="font-display font-semibold text-base text-white mb-1">
+          Take Photo of Bill
         </h3>
-        <p className="text-xs text-emerald-300/70">
-          Auto-extracts store name, total, and line items with AI Vision
+        <p className="text-xs text-slate-400">
+          Reads store name, date, and items automatically
         </p>
       </div>
 
@@ -272,10 +272,10 @@ export function FileUploadZone({
       <div
         {...getRootProps()}
         className={cn(
-          'border-2 border-dashed rounded-3xl p-8 text-center cursor-pointer transition-all duration-200 bg-white/5',
+          'border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-colors bg-[#121826]',
           isDragActive
-            ? 'border-emerald-400 bg-emerald-500/10 scale-[1.02]'
-            : 'border-white/10 hover:border-emerald-500/40',
+            ? 'border-emerald-400 bg-emerald-500/10'
+            : 'border-white/10 hover:border-white/25',
           status === 'uploading' && 'pointer-events-none opacity-50'
         )}
       >
@@ -284,16 +284,16 @@ export function FileUploadZone({
         {file && status === 'uploading' ? (
           <div className="flex flex-col items-center">
             <Spinner className="w-8 h-8 text-emerald-400 mb-3" />
-            <p className="font-medium text-white text-sm">Analyzing with AI Vision...</p>
-            <p className="text-xs text-text-secondary mt-1">{file.name}</p>
+            <p className="font-medium text-white text-sm">Reading file...</p>
+            <p className="text-xs text-slate-400 mt-1">{file.name}</p>
           </div>
         ) : (
           <div className="flex flex-col items-center">
-            <div className="p-3 bg-white/5 rounded-2xl text-text-secondary mb-3">
-              <UploadCloud className="w-7 h-7" />
+            <div className="p-3 bg-[#171F30] rounded-xl text-slate-300 mb-3">
+              <UploadCloud className="w-6 h-6" />
             </div>
-            <p className="font-medium text-white text-sm mb-1">Choose from Gallery or Upload CSV</p>
-            <p className="text-xs text-text-secondary">Bank CSV statement, PDF, or Bill Photo</p>
+            <p className="font-medium text-white text-sm mb-1">Upload CSV or Bill Photo</p>
+            <p className="text-xs text-slate-400">Bank statement CSV or receipt image</p>
           </div>
         )}
       </div>

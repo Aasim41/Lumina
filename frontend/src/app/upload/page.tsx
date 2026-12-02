@@ -17,31 +17,29 @@ export default function UploadPage() {
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-[#171005] pb-24">
-        <header className="px-6 py-6 safe-pt sticky top-0 z-20 bg-amber-500/10  border-b border-amber-500/30 mb-6 shadow-[0_4px_30px_rgba(245,158,11,0.15)] flex items-center gap-3">
+      <div className="min-h-screen bg-[#0A0E17] pb-24">
+        <header className="px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#0A0E17] border-b border-white/[0.06] mb-5 flex items-center gap-3">
           <button
             onClick={() => appBack('/')}
-            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white transition-all active:scale-95 cursor-pointer"
-            title="Go Back"
+            className="p-2 rounded-xl bg-[#121826] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+            title="Back"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-3xl font-display font-bold mb-1">Upload Data</h1>
-            <p className="text-amber-300/60 text-sm">Import bank statements to categorize with AI</p>
+            <h1 className="text-xl font-display font-bold text-white">Upload Bank Statement</h1>
+            <p className="text-slate-400 text-xs">Import CSV statements or scan bills</p>
           </div>
         </header>
 
         <div className="px-4">
           <FileUploadZone onUploadSuccess={refresh} onReceiptScanned={(data) => setScannedReceipt(data)} />
           
-          <div className="mt-8 p-6 glass rounded-2xl">
-            <h3 className="font-medium mb-2">CSV Format Requirements</h3>
-            <ul className="text-sm text-text-secondary space-y-2 list-disc list-inside">
-              <li>Must contain a Date column</li>
-              <li>Must contain a Description/Merchant column</li>
-              <li>Must contain an Amount/Debit column</li>
-              <li>Supports standard bank formats (HDFC, SBI, ICICI, etc.)</li>
+          <div className="mt-6 p-5 bg-[#121826] border border-white/[0.07] rounded-2xl">
+            <h3 className="text-sm font-semibold text-white mb-2">Supported CSV Files</h3>
+            <ul className="text-xs text-slate-400 space-y-1.5 list-disc list-inside">
+              <li>Needs Date, Description, and Amount columns</li>
+              <li>Works with HDFC, SBI, ICICI, Axis, and more</li>
             </ul>
           </div>
         </div>

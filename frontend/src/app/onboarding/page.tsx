@@ -80,23 +80,18 @@ export default function OnboardingPage() {
   const selectedConfig = persona ? PERSONA_CONFIGS[persona] : null;
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-between p-6 bg-black text-white overflow-hidden relative">
-      {/* Background Glow */}
-      <div className="absolute inset-0 z-0 flex items-center justify-center pointer-events-none">
-        <div className="w-[300px] h-[300px] bg-[#7cc544]/20 rounded-full blur-[100px]" />
-      </div>
-
+    <div className="min-h-screen flex flex-col items-center justify-between p-6 bg-[#0A0E17] text-white overflow-hidden relative">
       {/* Top Header */}
       <div className="w-full max-w-sm flex justify-between items-center z-10 pt-4">
         <LuminaLogo size={28} showText={true} />
-        <div className="text-xs font-medium text-[#7cc544] bg-[#7cc544]/10 border border-[#7cc544]/20 px-3 py-1 rounded-full">
+        <div className="text-xs font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full">
           Step {step} of 2
         </div>
       </div>
 
       <div className="relative w-full max-w-sm z-10 mt-6 mb-auto flex-1 flex flex-col justify-center">
         <AnimatePresence mode="wait">
-          {/* STEP 1: CHOOSE LIFESTYLE PERSONA */}
+          {/* STEP 1 */}
           {step === 1 && (
             <motion.div
               key="step1"
@@ -106,9 +101,9 @@ export default function OnboardingPage() {
               className="space-y-6"
             >
               <div>
-                <h2 className="text-3xl font-display font-bold text-white mb-2">Choose Lifestyle</h2>
-                <p className="text-sm text-white/60">
-                  Select a persona to customize your default categories and recommendations.
+                <h2 className="text-2xl font-display font-bold text-white mb-2">Choose Profile</h2>
+                <p className="text-sm text-slate-400">
+                  Pick what fits you best.
                 </p>
               </div>
 
@@ -118,10 +113,10 @@ export default function OnboardingPage() {
                     type="button"
                     key={key}
                     onClick={(e) => { e.preventDefault(); setPersona(key); }}
-                    className={`cursor-pointer p-4 rounded-2xl border transition-all duration-300 flex flex-col items-center text-center gap-3 ${
+                    className={`cursor-pointer p-4 rounded-2xl border transition-colors flex flex-col items-center text-center gap-2.5 ${
                       persona === key 
-                        ? 'bg-[#7cc544]/10 border-[#7cc544] shadow-[0_0_15px_rgba(124,197,68,0.2)]' 
-                        : 'bg-white/5 border-white/10 hover:bg-white/10'
+                        ? 'bg-emerald-500/15 border-emerald-500/50' 
+                        : 'bg-[#121826] border-white/[0.07] hover:border-white/15'
                     }`}
                   >
                     <span className="text-3xl pointer-events-none">{config.icon}</span>
@@ -134,7 +129,7 @@ export default function OnboardingPage() {
                 <Button 
                   onClick={handleNextFromStep1} 
                   size="lg" 
-                  className="w-full bg-[#7cc544] hover:bg-[#68a839] text-black border-none" 
+                  className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold border-none" 
                   disabled={!persona}
                 >
                   Continue
@@ -153,15 +148,15 @@ export default function OnboardingPage() {
               className="space-y-6"
             >
               <div>
-                <h2 className="text-3xl font-display font-bold text-white mb-2">Set Budget</h2>
-                <p className="text-sm text-white/60">
-                  Set your spending limit for this budget cycle.
+                <h2 className="text-2xl font-display font-bold text-white mb-2">Set Monthly Budget</h2>
+                <p className="text-sm text-slate-400">
+                  How much do you plan to spend this month?
                 </p>
               </div>
 
               <form onSubmit={handleFinalSubmit} className="space-y-5">
                 <div>
-                  <label className="block text-sm font-medium text-white/80 mb-2">Monthly Budget (₹)</label>
+                  <label className="block text-sm font-medium text-slate-300 mb-2">Monthly Budget (₹)</label>
                   <input
                     type="number"
                     step="1"
@@ -169,20 +164,20 @@ export default function OnboardingPage() {
                     min="0"
                     value={budget}
                     onChange={(e) => setBudget(e.target.value)}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-4 text-lg text-white focus:outline-none focus:ring-2 focus:ring-[#7cc544] focus:border-transparent transition-all"
+                    className="w-full bg-[#121826] border border-white/10 rounded-xl px-4 py-3.5 text-lg text-white focus:outline-none focus:border-emerald-500/50"
                     placeholder={selectedConfig?.budgetPlaceholder || '50000'}
                   />
                   {selectedConfig && (
-                    <p className="text-xs text-[#7cc544] mt-2 flex justify-between">
-                      <span>Suggested for {selectedConfig.label}:</span>
-                      <span className="font-medium font-mono">₹{selectedConfig.budgetRange[0]} - ₹{selectedConfig.budgetRange[1]}</span>
+                    <p className="text-xs text-emerald-400 mt-2 flex justify-between">
+                      <span>Suggested:</span>
+                      <span className="font-medium tabular-nums">₹{selectedConfig.budgetRange[0]} - ₹{selectedConfig.budgetRange[1]}</span>
                     </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-white/80 mb-2">
-                    Cycle Duration (Days)
+                  <label className="block text-sm font-medium text-slate-300 mb-2">
+                    Budget Days
                   </label>
                   <input 
                     type="number" 
@@ -191,11 +186,11 @@ export default function OnboardingPage() {
                     max="365"
                     value={budgetDays}
                     onChange={(e) => setBudgetDays(e.target.value)}
-                    className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-4 text-lg text-white focus:outline-none focus:ring-2 focus:ring-[#7cc544] focus:border-transparent transition-all"
+                    className="w-full bg-[#121826] border border-white/10 rounded-xl px-4 py-3.5 text-lg text-white focus:outline-none focus:border-emerald-500/50"
                     placeholder="30"
                   />
-                  <p className="text-xs text-white/40 mt-2">
-                    How many days does this budget last? (Default: 30)
+                  <p className="text-xs text-slate-500 mt-2">
+                    Default is 30 days
                   </p>
                 </div>
 
@@ -203,17 +198,17 @@ export default function OnboardingPage() {
                   <Button 
                     type="button" 
                     onClick={() => setStep(1)} 
-                    className="w-1/3 bg-white/10 hover:bg-white/20 text-white border-white/10 cursor-pointer"
+                    className="w-1/3 bg-[#121826] hover:bg-[#171F30] text-white border border-white/10 cursor-pointer"
                   >
                     Back
                   </Button>
                   <Button 
                     type="submit" 
                     size="lg" 
-                    className="flex-1 bg-[#7cc544] hover:bg-[#68a839] text-black font-bold border-none cursor-pointer" 
+                    className="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold border-none cursor-pointer" 
                     isLoading={loading}
                   >
-                    Confirm & Finish
+                    Finish Setup
                   </Button>
                 </div>
               </form>

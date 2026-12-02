@@ -316,7 +316,7 @@ export default function CreateAvatarPage() {
         {/* Avatar Preview */}
         <div className="flex justify-center py-4">
           <motion.div key={activeUrl} initial={{ scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.25 }}
-            className="w-28 h-28 rounded-full bg-gradient-to-br from-primary/20 to-purple-500/20 border-2 border-primary/30 shadow-[0_0_40px_rgba(124,197,68,0.2)] overflow-hidden flex items-center justify-center">
+            className="w-28 h-28 rounded-full bg-[#121826] border-2 border-emerald-500/40 overflow-hidden flex items-center justify-center">
             <img src={activeUrl} alt="Avatar" className="w-24 h-24" />
           </motion.div>
         </div>
@@ -400,10 +400,10 @@ export default function CreateAvatarPage() {
         </div>
 
         {/* Save Button */}
-        <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto p-5 bg-gradient-to-t from-[#0B1021] via-[#0B1021] to-transparent">
+        <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto p-5 bg-[#0A0E17] border-t border-white/[0.06]">
           <button onClick={handleSave} disabled={saving}
-            className="w-full py-4 bg-[#7cc544] hover:bg-[#8ade4b] text-black font-bold text-lg rounded-full transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2 shadow-[0_0_30px_rgba(124,197,68,0.3)]">
-            {saving ? 'Saving...' : 'Continue to Dashboard'}
+            className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-base rounded-2xl transition-colors active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2">
+            {saving ? 'Saving...' : 'Continue'}
             {!saving && <ChevronRight className="w-5 h-5" />}
           </button>
         </div>

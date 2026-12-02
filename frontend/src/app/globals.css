@@ -29,13 +29,13 @@
 }
 
 :root {
-  --background: #0B1021;
-  --foreground: #ffffff;
+  --background: #0A0E17;
+  --foreground: #F8FAFC;
 }
 
 html, body {
   color: var(--foreground);
-  background-color: #0B1021;
+  background-color: #0A0E17;
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -45,16 +45,13 @@ html, body {
 
 @layer utilities {
   .glass {
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: #121826;
+    border: 1px solid rgba(255, 255, 255, 0.07);
   }
   
   .glass-panel {
-    background: rgba(15, 23, 42, 0.75);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    background: #121826;
+    border: 1px solid rgba(255, 255, 255, 0.07);
   }
 
   .safe-pt {
@@ -152,18 +149,17 @@ html, body {
   transition: 1.5s ease;
 }
 
-/* Glass Radio Group Bottom Nav */
+/* Bottom Nav Group */
 .glass-radio-group {
-  --bg: #171717;
-  --text: #a1a1aa;
+  --bg: #121826;
+  --text: #94a3b8;
 
   display: flex;
   position: relative;
   background: var(--bg);
-  border-radius: 1.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow:
-    0 10px 30px rgba(0, 0, 0, 0.5);
+  border-radius: 1.25rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   overflow: hidden;
   width: 100%;
 }
@@ -205,16 +201,13 @@ html, body {
 
 .glass-glider {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: 4px;
+  bottom: 4px;
   width: calc(100% / 5);
-  border-radius: 1.5rem;
+  border-radius: 1rem;
   z-index: 1;
   pointer-events: none;
-  transition:
-    transform 0.5s cubic-bezier(0.37, 1.95, 0.66, 0.56),
-    background 0.4s ease-in-out,
-    box-shadow 0.4s ease-in-out;
+  transition: transform 0.28s cubic-bezier(0.25, 1, 0.5, 1), background-color 0.2s ease;
 }
 
 

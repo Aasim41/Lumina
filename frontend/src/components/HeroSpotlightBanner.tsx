@@ -2,77 +2,57 @@
 
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence, PanInfo } from 'framer-motion';
-import { Sparkles, Flame, Target, Trophy, ArrowRight, Lightbulb, ChevronLeft, ChevronRight } from 'lucide-react';
-import { appNavigate, formatTitleCase } from '@/lib/utils';
+import { Sparkles, Flame, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { appNavigate } from '@/lib/utils';
 
 interface HeroSpotlightProps {
   summary: any;
-  isLastWeekOfMonth: boolean; // Unlocked 2 days before month ends (up to 2nd of next month)
+  isLastWeekOfMonth: boolean;
   monthName: string;
-  onBadgeClick: (title: string, desc: string, icon: any) => void;
-  getBadgeConfig: (badge: string) => any;
+  onBadgeClick?: (title: string, desc: string, icon: any) => void;
+  getBadgeConfig?: (badge: string) => any;
 }
 
-type SlideType = 'wrap' | 'streak' | 'badges' | 'tip';
+type SlideType = 'wrap' | 'streak';
 
 const SLIDE_VARIANTS = {
   enter: (direction: number) => ({
     x: direction > 0 ? '100%' : '-100%',
     opacity: 0,
-    scale: 0.98,
   }),
   center: {
     x: 0,
     opacity: 1,
-    scale: 1,
     transition: {
-      x: { type: 'spring', stiffness: 350, damping: 30 },
+      x: { type: 'spring' as const, stiffness: 350, damping: 32 },
       opacity: { duration: 0.2 },
-      scale: { duration: 0.2 }
-    }
+    },
   },
   exit: (direction: number) => ({
     x: direction < 0 ? '100%' : '-100%',
     opacity: 0,
-    scale: 0.98,
     transition: {
-      x: { type: 'spring', stiffness: 350, damping: 30 },
+      x: { type: 'spring' as const, stiffness: 350, damping: 32 },
       opacity: { duration: 0.18 },
-      scale: { duration: 0.18 }
-    }
-  })
+    },
+  }),
 };
 
 export function HeroSpotlightBanner({
   summary,
   isLastWeekOfMonth,
   monthName,
-  onBadgeClick,
-  getBadgeConfig
 }: HeroSpotlightProps) {
-  // Determine available slides dynamically
   const availableSlides = useMemo<SlideType[]>(() => {
     const list: SlideType[] = [];
 
-    // 1. Month Wrap: Only unlocked 2 days before the month ends
     if (isLastWeekOfMonth) {
       list.push('wrap');
     }
 
-    // 2. Streak Bar: if streak is active
     if (summary && summary.current_streak > 0) {
       list.push('streak');
     }
-
-    // 3. Badges & Next Milestone: if user has badges or next target
-    const hasBadges = summary?.badges && summary.badges.length > 0;
-    const hasTarget = Boolean(summary?.next_badge_target);
-    if (hasBadges || hasTarget) {
-      list.push('badges');
-    }
-
-    // 4. Financial Tip & Insights card (always available to ensure swipeability)
-    list.push('tip');
 
     return list;
   }, [summary, isLastWeekOfMonth]);
@@ -82,7 +62,6 @@ export function HeroSpotlightBanner({
   const [isPaused, setIsPaused] = useState(false);
   const isDraggingRef = useRef(false);
 
-  // Keep index within bounds if available slides change
   useEffect(() => {
     if (currentIndex >= availableSlides.length) {
       setCurrentIndex(0);
@@ -99,32 +78,24 @@ export function HeroSpotlightBanner({
     });
   };
 
-  // Automatic rotation between available features (6.5s each, pauses on user interaction)
   useEffect(() => {
     if (availableSlides.length <= 1 || isPaused) return;
-
     const timer = setInterval(() => {
       paginate(1);
     }, 6500);
-
     return () => clearInterval(timer);
   }, [availableSlides.length, isPaused, currentIndex]);
 
-  // Framer Motion Pan gesture end handler (works identically on mobile touch and desktop mouse)
   const handleDragEnd = (_: any, info: PanInfo) => {
     setIsPaused(false);
     setTimeout(() => {
       isDraggingRef.current = false;
     }, 100);
 
-    const swipeDistance = info.offset.x;
-    const swipeVelocity = info.velocity.x;
-
-    // Trigger swipe if dragged > 40px or flicked with velocity > 200px/s
-    if (swipeDistance < -40 || swipeVelocity < -200) {
-      paginate(1); // Swiped left -> Next slide
-    } else if (swipeDistance > 40 || swipeVelocity > 200) {
-      paginate(-1); // Swiped right -> Previous slide
+    if (info.offset.x < -40 || info.velocity.x < -200) {
+      paginate(1);
+    } else if (info.offset.x > 40 || info.velocity.x > 200) {
+      paginate(-1);
     }
   };
 
@@ -134,11 +105,11 @@ export function HeroSpotlightBanner({
 
   return (
     <div
-      className="mb-5 relative select-none group"
+      className="mb-4 relative select-none group"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
-      <div className="overflow-hidden rounded-2xl relative min-h-[76px] touch-pan-y">
+      <div className="overflow-hidden rounded-2xl relative min-h-[68px] touch-pan-y">
         <AnimatePresence initial={false} custom={direction} mode="popLayout">
           <motion.div
             key={activeSlide}
@@ -147,7 +118,7 @@ export function HeroSpotlightBanner({
             initial="enter"
             animate="center"
             exit="exit"
-            drag="x"
+            drag={availableSlides.length > 1 ? 'x' : false}
             dragConstraints={{ left: 0, right: 0 }}
             dragElastic={0.25}
             onDragStart={() => {
@@ -155,9 +126,8 @@ export function HeroSpotlightBanner({
               setIsPaused(true);
             }}
             onDragEnd={handleDragEnd}
-            className="w-full cursor-grab active:cursor-grabbing"
+            className="w-full"
           >
-            {/* SLIDE 1: MONTHLY WRAPPED (Active 2 days before month end) */}
             {activeSlide === 'wrap' && (
               <div
                 onClick={() => {
@@ -165,135 +135,50 @@ export function HeroSpotlightBanner({
                     appNavigate('/wrap-up');
                   }
                 }}
-                className="w-full bg-gradient-to-r from-indigo-500/20 via-purple-500/20 to-pink-500/20 border border-purple-500/35 p-3.5 rounded-2xl flex items-center justify-between cursor-pointer shadow-[0_0_20px_rgba(168,85,247,0.15)] hover:shadow-[0_0_25px_rgba(168,85,247,0.25)] transition-all active:scale-[0.99] min-h-[76px]"
+                className="w-full bg-[#121826] border border-purple-500/35 p-3.5 rounded-2xl flex items-center justify-between cursor-pointer hover:border-purple-400/50 transition-colors active:scale-[0.99] min-h-[68px]"
               >
                 <div className="flex items-center gap-3 min-w-0 pointer-events-none">
-                  <div className="w-9 h-9 rounded-xl bg-purple-500/20 border border-purple-500/30 flex items-center justify-center shrink-0">
-                    <Sparkles className="w-5 h-5 text-purple-300" />
+                  <div className="w-9 h-9 rounded-xl bg-purple-500/15 flex items-center justify-center shrink-0">
+                    <Sparkles className="w-4 h-4 text-purple-400" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-transparent bg-clip-text bg-gradient-to-r from-indigo-300 to-pink-300 truncate">
-                        {monthName} Wrapped 🎬
+                      <span className="text-xs font-semibold text-white truncate">
+                        {monthName} Summary Ready
                       </span>
-                      <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/30">
-                        Window Open
+                      <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-purple-500/15 text-purple-300">
+                        New
                       </span>
                     </div>
-                    <p className="text-[11px] text-text-secondary truncate">
-                      Tap to see your Financial Story & Money Archetype
+                    <p className="text-[11px] text-slate-400 truncate">
+                      See how your month went
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0 pl-2 pointer-events-none">
-                  <span className="text-xs text-purple-300 font-bold hidden sm:inline">View</span>
-                  <ArrowRight className="w-4 h-4 text-purple-300 group-hover:translate-x-1 transition-transform" />
-                </div>
+                <ArrowRight className="w-4 h-4 text-purple-400 shrink-0 ml-2 pointer-events-none" />
               </div>
             )}
 
-            {/* SLIDE 2: STREAK STATUS */}
             {activeSlide === 'streak' && (
-              <div className="w-full bg-orange-500/10 border border-orange-500/25 p-3.5 rounded-2xl flex items-center justify-between transition-all min-h-[76px]">
+              <div className="w-full bg-[#121826] border border-white/[0.07] p-3.5 rounded-2xl flex items-center justify-between min-h-[68px]">
                 <div className="flex items-center gap-3 min-w-0 pointer-events-none">
-                  <div className="w-9 h-9 rounded-xl bg-orange-500/20 border border-orange-500/30 flex items-center justify-center shrink-0 text-lg">
-                    🔥
+                  <div className="w-9 h-9 rounded-xl bg-orange-500/15 flex items-center justify-center shrink-0">
+                    <Flame className="w-4 h-4 text-orange-400" />
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-orange-400">
-                        {summary?.current_streak || 1} Day Expense Streak!
-                      </span>
-                      <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/30">
-                        Active
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-text-secondary truncate">
-                      Personal best: <strong className="text-orange-300">{summary?.best_streak || summary?.current_streak || 1} days</strong> in a row
-                    </p>
-                  </div>
-                </div>
-                <div className="shrink-0 pl-2 pointer-events-none">
-                  <Flame className="w-4 h-4 text-orange-400 animate-pulse" />
-                </div>
-              </div>
-            )}
-
-            {/* SLIDE 3: BADGES & ACHIEVEMENTS */}
-            {activeSlide === 'badges' && (
-              <div className="w-full bg-white/5 border border-white/10 p-3.5 rounded-2xl min-h-[76px] flex flex-col justify-center">
-                <div className="flex items-center justify-between mb-1.5 pointer-events-none">
-                  <span className="text-[11px] font-bold text-text-secondary uppercase tracking-wider flex items-center gap-1.5">
-                    <Trophy className="w-3.5 h-3.5 text-amber-400" />
-                    Achievements
-                  </span>
-                  {summary?.next_badge_target && (
-                    <span className="text-[10px] text-purple-300 bg-purple-500/10 border border-purple-500/20 px-2 py-0.5 rounded-full truncate max-w-[170px] flex items-center gap-1">
-                      <Target className="w-3 h-3 text-purple-400 shrink-0" />
-                      <span>Next: {summary.next_badge_target}</span>
+                    <span className="text-xs font-semibold text-white block">
+                      {summary?.current_streak || 1} day streak
                     </span>
-                  )}
-                </div>
-
-                {summary?.badges && summary.badges.length > 0 ? (
-                  <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5 touch-pan-y">
-                    {summary.badges.map((badge: string, i: number) => {
-                      const config = getBadgeConfig(badge);
-                      const formattedTitle = formatTitleCase(badge);
-                      return (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={(e) => {
-                            if (isDraggingRef.current) {
-                              e.preventDefault();
-                              return;
-                            }
-                            onBadgeClick(formattedTitle, config.description, config.icon);
-                          }}
-                          className={`shrink-0 px-2.5 py-1 text-[11px] rounded-lg font-semibold flex items-center gap-1 transition-all active:scale-95 ${config.classes}`}
-                        >
-                          <span>{config.icon}</span>
-                          <span>{formattedTitle}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="text-[11px] text-text-secondary pointer-events-none">
-                    Log regular expenses to unlock saver achievements!
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* SLIDE 4: SMART TIP & HABIT */}
-            {activeSlide === 'tip' && (
-              <div className="w-full bg-emerald-500/10 border border-emerald-500/20 p-3.5 rounded-2xl flex items-center justify-between transition-all min-h-[76px]">
-                <div className="flex items-center gap-3 min-w-0 pointer-events-none">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center shrink-0">
-                    <Lightbulb className="w-5 h-5 text-emerald-400" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-emerald-300">
-                        100% Private & On-Device
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-text-secondary truncate">
-                      Your bank SMS and expenses never leave your phone.
+                    <p className="text-[11px] text-slate-400 truncate">
+                      Best: {summary?.best_streak || summary?.current_streak || 1} days in a row
                     </p>
                   </div>
-                </div>
-                <div className="shrink-0 pl-2 text-emerald-400/60 pointer-events-none">
-                  <ChevronRight className="w-4 h-4" />
                 </div>
               </div>
             )}
           </motion.div>
         </AnimatePresence>
 
-        {/* Subtle navigation arrows on hover / tablet / desktop */}
         {availableSlides.length > 1 && (
           <>
             <button
@@ -302,7 +187,7 @@ export function HeroSpotlightBanner({
                 e.stopPropagation();
                 paginate(-1);
               }}
-              className="absolute left-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-black/60 backdrop-blur-sm border border-white/10 text-white/70 hover:text-white hover:bg-black/80 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all z-20 shadow-md active:scale-90"
+              className="absolute left-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#0A0E17]/80 border border-white/10 text-white/70 hover:text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-20"
               aria-label="Previous slide"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
@@ -313,7 +198,7 @@ export function HeroSpotlightBanner({
                 e.stopPropagation();
                 paginate(1);
               }}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-black/60 backdrop-blur-sm border border-white/10 text-white/70 hover:text-white hover:bg-black/80 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all z-20 shadow-md active:scale-90"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#0A0E17]/80 border border-white/10 text-white/70 hover:text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-20"
               aria-label="Next slide"
             >
               <ChevronRight className="w-3.5 h-3.5" />
@@ -322,9 +207,8 @@ export function HeroSpotlightBanner({
         )}
       </div>
 
-      {/* Pagination Micro-Dots & Swipe indicators */}
       {availableSlides.length > 1 && (
-        <div className="flex justify-center items-center gap-1.5 mt-2.5">
+        <div className="flex justify-center items-center gap-1.5 mt-2">
           {availableSlides.map((slide, idx) => (
             <button
               key={slide}
@@ -333,15 +217,12 @@ export function HeroSpotlightBanner({
                 setDirection(idx > currentIndex ? 1 : -1);
                 setCurrentIndex(idx);
               }}
-              className="p-1.5 -m-1.5 flex items-center justify-center focus:outline-none"
-              title={`Switch to slide ${idx + 1}`}
-              aria-label={`Go to slide ${idx + 1}`}
+              className="p-1 -m-1 flex items-center justify-center focus:outline-none"
+              aria-label={`Slide ${idx + 1}`}
             >
               <span
-                className={`h-1.5 rounded-full transition-all duration-300 block ${
-                  currentIndex === idx
-                    ? 'w-6 bg-gradient-to-r from-emerald-400 to-teal-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]'
-                    : 'w-1.5 bg-white/20 hover:bg-white/40'
+                className={`h-1.5 rounded-full transition-all duration-200 block ${
+                  currentIndex === idx ? 'w-5 bg-emerald-400' : 'w-1.5 bg-white/20'
                 }`}
               />
             </button>

@@ -50,21 +50,20 @@ export default function GoalsPage() {
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-[#0B1021] pb-24">
-        {/* Header matching transactions page */}
-        <header className="px-6 pb-6 pt-14 safe-pt sticky top-0 z-20 bg-emerald-500/10  border-b border-emerald-500/30 shadow-[0_4px_30px_rgba(16,185,129,0.1)]">
+      <div className="min-h-screen bg-[#0A0E17] pb-24">
+        <header className="px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#0A0E17] border-b border-white/[0.06]">
           <div className="flex items-center gap-3">
             <button
               onClick={() => appBack('/')}
-              className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white transition-all active:scale-95 cursor-pointer"
-              title="Go Back"
+              className="p-2 rounded-xl bg-[#121826] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+              title="Back"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center border border-emerald-500/30 shadow-[0_0_15px_rgba(16,185,129,0.2)]">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 flex items-center justify-center">
               <Target className="w-5 h-5 text-emerald-400" />
             </div>
-            <h1 className="text-2xl font-display font-bold text-white">Financial Goals</h1>
+            <h1 className="text-xl font-display font-bold text-white">Savings Goals</h1>
           </div>
         </header>
 
@@ -74,22 +73,18 @@ export default function GoalsPage() {
               <Spinner className="w-8 h-8 text-emerald-500" />
             </div>
           ) : goals.length === 0 ? (
-            <motion.div 
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="glass p-8 rounded-3xl text-center border border-emerald-500/20 bg-emerald-500/5 shadow-[0_0_30px_rgba(16,185,129,0.05)] mt-8"
-            >
-              <div className="w-20 h-20 mx-auto bg-emerald-500/10 rounded-full flex items-center justify-center mb-4 border border-emerald-500/20">
-                <Target className="w-10 h-10 text-emerald-400" />
+            <div className="bg-[#121826] p-8 rounded-2xl text-center border border-white/[0.07] mt-6">
+              <div className="w-16 h-16 mx-auto bg-emerald-500/12 rounded-2xl flex items-center justify-center mb-4">
+                <Target className="w-8 h-8 text-emerald-400" />
               </div>
-              <h3 className="text-xl font-display font-semibold text-white mb-2">No goals yet!</h3>
-              <p className="text-sm text-text-secondary mb-6">
-                Setting a financial goal is the first step to achieving it. What are you saving for?
+              <h3 className="text-lg font-display font-semibold text-white mb-2">No goals yet</h3>
+              <p className="text-xs text-slate-400 mb-5">
+                Pick something you want to save for.
               </p>
-              <Button onClick={() => setIsAddModalOpen(true)} className="bg-emerald-500 hover:bg-emerald-600 text-white shadow-[0_0_15px_rgba(16,185,129,0.4)]">
-                Create First Goal
+              <Button onClick={() => setIsAddModalOpen(true)} className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold">
+                Add Goal
               </Button>
-            </motion.div>
+            </div>
           ) : (
             goals.map((goal: any, i: number) => {
               const progress = goal.progress_percent || 0;
@@ -99,22 +94,19 @@ export default function GoalsPage() {
               const dailyNeeded = goal.daily_needed || 0;
 
               return (
-                <motion.div 
+                <div 
                   key={goal.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.1 }}
-                  className="glass p-5 rounded-3xl border border-emerald-500/30 bg-emerald-500/10 shadow-[0_0_30px_rgba(16,185,129,0.1)] relative overflow-hidden group"
+                  className="bg-[#121826] p-5 rounded-2xl border border-white/[0.07] relative group"
                 >
                   <div className="flex justify-between items-start mb-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center text-2xl border border-white/10 shadow-inner">
+                      <div className="w-11 h-11 rounded-xl bg-[#171F30] flex items-center justify-center text-xl">
                         {goal.icon || '🎯'}
                       </div>
                       <div>
-                        <h3 className="text-lg font-bold text-white">{goal.name}</h3>
+                        <h3 className="text-base font-semibold text-white">{goal.name}</h3>
                         {goal.target_date && (
-                          <div className="text-xs text-emerald-200/70 flex items-center mt-1">
+                          <div className="text-xs text-slate-400 flex items-center mt-0.5">
                             <Calendar className="w-3 h-3 mr-1" /> Target: {formatDate(goal.target_date)}
                           </div>
                         )}
@@ -122,7 +114,7 @@ export default function GoalsPage() {
                     </div>
                     <button 
                       onClick={() => handleDelete(goal.id)}
-                      className="p-2 bg-red-500/10 text-red-400 rounded-full hover:bg-red-500/20 transition-colors opacity-0 group-hover:opacity-100"
+                      className="p-2 text-slate-400 hover:text-rose-400 rounded-lg transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -130,52 +122,41 @@ export default function GoalsPage() {
 
                   <div className="mb-2 flex justify-between items-end">
                     <div>
-                      <span className="text-2xl font-bold text-emerald-400">{formatCurrency(goal.saved_amount)}</span>
-                      <span className="text-sm text-text-secondary ml-1">/ {formatCurrency(goal.target_amount)}</span>
+                      <span className="text-2xl font-bold text-emerald-400 tabular-nums">{formatCurrency(goal.saved_amount)}</span>
+                      <span className="text-xs text-slate-400 ml-1">/ {formatCurrency(goal.target_amount)}</span>
                     </div>
-                    <span className="text-sm font-bold text-emerald-400 bg-emerald-500/20 px-2 py-1 rounded-lg">
+                    <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/12 px-2 py-1 rounded-lg">
                       {progress.toFixed(0)}%
                     </span>
                   </div>
 
-                  <div className="h-3 bg-black/40 rounded-full overflow-hidden flex mb-4 border border-white/5">
-                    <motion.div 
-                      className="h-full bg-gradient-to-r from-emerald-500 to-teal-400"
-                      initial={{ width: 0 }}
-                      animate={{ width: `${progress}%` }}
-                      transition={{ duration: 1, ease: 'easeOut' }}
+                  <div className="h-2 bg-[#0A0E17] rounded-full overflow-hidden flex mb-4">
+                    <div 
+                      className="h-full bg-emerald-500 rounded-full transition-all duration-700"
+                      style={{ width: `${progress}%` }}
                     />
                   </div>
                   
-                  <div className="flex justify-between items-center mt-4 pt-4 border-t border-white/10">
+                  <div className="flex justify-between items-center pt-3 border-t border-white/[0.06]">
                     {monthlyNeeded > 0 ? (
-                      <div className="flex flex-col gap-3 w-full mr-4">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[11px] font-medium text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded-full">{formatCurrency(dailyNeeded)}/day</span>
-                          <span className="text-[11px] font-medium text-teal-400 bg-teal-500/10 px-2 py-1 rounded-full">{formatCurrency(weeklyNeeded)}/wk</span>
-                          <span className="text-[11px] font-medium text-cyan-400 bg-cyan-500/10 px-2 py-1 rounded-full">{formatCurrency(monthlyNeeded)}/mo</span>
-                        </div>
-                        {goal.strategy && (
-                          <div className="flex items-start gap-2 bg-white/5 p-2 rounded-xl border border-white/5 text-xs text-white/70">
-                            <Lightbulb className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                            <p className="leading-relaxed">{goal.strategy}</p>
-                          </div>
-                        )}
+                      <div className="flex items-center gap-1.5 flex-wrap mr-2">
+                        <span className="text-[11px] font-medium text-slate-300 bg-[#171F30] px-2 py-1 rounded-lg">{formatCurrency(dailyNeeded)}/day</span>
+                        <span className="text-[11px] font-medium text-slate-300 bg-[#171F30] px-2 py-1 rounded-lg">{formatCurrency(monthlyNeeded)}/mo</span>
                       </div>
                     ) : (
-                      <div className="text-xs text-text-secondary mt-1">
-                        {progress >= 100 ? 'Goal reached! 🎉' : 'Keep it up!'}
+                      <div className="text-xs text-slate-400">
+                        {progress >= 100 ? 'Goal reached! 🎉' : 'Keep going'}
                       </div>
                     )}
                     <Button 
                       size="sm" 
                       onClick={() => openContribute(goal)}
-                      className="bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500/30 border border-emerald-500/50"
+                      className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold shrink-0"
                     >
-                      <Plus className="w-4 h-4 mr-1" /> Add Funds
+                      <Plus className="w-4 h-4 mr-1" /> Add Money
                     </Button>
                   </div>
-                </motion.div>
+                </div>
               );
             })
           )}
@@ -184,7 +165,7 @@ export default function GoalsPage() {
         {/* FAB */}
         <button
           onClick={() => setIsAddModalOpen(true)}
-          className="fixed bottom-24 right-6 w-14 h-14 bg-gradient-to-tr from-emerald-500 to-teal-400 text-white rounded-full flex items-center justify-center shadow-[0_0_20px_rgba(16,185,129,0.5)] hover:scale-105 active:scale-95 transition-all z-40"
+          className="fixed bottom-24 right-5 w-13 h-13 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform z-40"
         >
           <Plus className="w-6 h-6" />
         </button>
@@ -254,7 +235,7 @@ function AddGoalModal({ isOpen, onClose, onSuccess }: { isOpen: boolean; onClose
       <motion.div 
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="w-full max-w-md glass p-6 rounded-3xl border border-emerald-500/30 shadow-[0_0_40px_rgba(16,185,129,0.2)]"
+        className="w-full max-w-md bg-[#121826] p-6 rounded-2xl border border-white/[0.08] shadow-2xl"
       >
         <h2 className="text-xl font-display font-bold text-white mb-6">Create New Goal</h2>
         
@@ -353,7 +334,7 @@ function ContributeModal({ isOpen, onClose, onSuccess, goal }: { isOpen: boolean
       <motion.div 
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="w-full max-w-sm glass p-6 rounded-3xl border border-emerald-500/30 shadow-[0_0_40px_rgba(16,185,129,0.2)]"
+        className="w-full max-w-sm bg-[#121826] p-6 rounded-2xl border border-white/[0.08] shadow-2xl"
       >
         <h2 className="text-xl font-display font-bold text-white mb-2 text-center">Add to {goal.name}</h2>
         <p className="text-sm text-center text-text-secondary mb-6">

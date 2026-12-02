@@ -319,11 +319,11 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
             <select
               value={sortBy}
               onChange={e => setSortBy(e.target.value as any)}
-              className="bg-white/5 border border-white/10 rounded-xl text-[11px] font-medium py-1.5 px-2.5 text-white/80 focus:outline-none focus:border-emerald-400 cursor-pointer appearance-none pr-6"
+              className="bg-[#121826] border border-white/[0.08] rounded-xl text-[11px] font-medium py-1.5 px-2.5 text-slate-200 focus:outline-none focus:border-emerald-400 cursor-pointer appearance-none pr-6"
             >
-              <option value="latest" className="bg-[#0b1b16]">Latest</option>
-              <option value="highest" className="bg-[#0b1b16]">Highest</option>
-              <option value="lowest" className="bg-[#0b1b16]">Lowest</option>
+              <option value="latest" className="bg-[#121826]">Latest</option>
+              <option value="highest" className="bg-[#121826]">Highest</option>
+              <option value="lowest" className="bg-[#121826]">Lowest</option>
             </select>
             <ArrowUpDown className="w-3 h-3 text-white/40 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
@@ -499,12 +499,12 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
 
       {/* Empty State */}
       {filtered.length === 0 ? (
-        <div className="text-center p-10 glass rounded-3xl mt-4">
-          <p className="text-text-secondary text-sm mb-3">No transactions found.</p>
+        <div className="text-center p-10 bg-[#121826] border border-white/[0.07] rounded-2xl mt-4">
+          <p className="text-slate-400 text-sm mb-3">No expenses found.</p>
           {isAnyFilterActive && (
             <button
               onClick={clearFilters}
-              className="px-4 py-2 bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 rounded-xl text-xs font-semibold"
+              className="px-4 py-2 bg-emerald-500 text-slate-950 rounded-xl text-xs font-semibold"
             >
               Clear Filters
             </button>
@@ -513,14 +513,14 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
       ) : (
         Object.entries(grouped).map(([date, txns]: [string, any]) => (
           <div key={date} className="animate-fadeIn">
-            <h4 className="text-[11px] font-semibold text-text-secondary uppercase tracking-wider mb-2 px-2 sticky top-0 bg-[#061813]/90 py-1 z-10">
+            <h4 className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2 px-2 sticky top-0 bg-[#0A0E17] py-1 z-10">
               {date}
             </h4>
             <motion.ul
               variants={container}
               initial="hidden"
               animate="show"
-              className="glass rounded-3xl overflow-hidden divide-y divide-white/5"
+              className="bg-[#121826] border border-white/[0.07] rounded-2xl overflow-hidden divide-y divide-white/[0.05]"
             >
               {txns.map((txn: Transaction) => {
                 const isCredit = isTxnCredit(txn);
@@ -556,7 +556,7 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
                           {editingId === txn.id ? (
                             <div className="mt-1 flex items-center space-x-2">
                               <select
-                                className="bg-[#0b1b16] border border-white/20 rounded-md text-[10px] p-1 text-white focus:outline-none focus:ring-1 focus:ring-emerald-400"
+                                className="bg-[#171F30] border border-white/15 rounded-md text-[10px] p-1 text-white focus:outline-none focus:ring-1 focus:ring-emerald-400"
                                 value={txn.category}
                                 onChange={e => handleCategoryChange(txn.id, e.target.value)}
                                 disabled={updatingId === txn.id}

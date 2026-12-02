@@ -40,19 +40,19 @@ export default function AnalyticsDashboard() {
 
 
   return (
-    <div className="min-h-screen bg-background text-foreground pb-24">
+    <div className="min-h-screen bg-[#0A0E17] text-white pb-24">
       {/* Header */}
-      <div className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-white/5 p-4 pt-14 flex items-center gap-3">
+      <div className="sticky top-0 z-30 bg-[#0A0E17] border-b border-white/[0.06] px-5 pb-4 pt-14 safe-pt flex items-center gap-3">
         <button
           onClick={() => appBack('/')}
-          className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white transition-all active:scale-95 cursor-pointer"
-          title="Go Back"
+          className="p-2 rounded-xl bg-[#121826] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+          title="Back"
         >
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div>
-          <h1 className="text-xl font-bold font-space-grotesk tracking-tight">Spending Trends</h1>
-          <p className="text-xs text-white/50">Patterns & Future Forecast</p>
+          <h1 className="text-xl font-display font-bold">Spending Trends</h1>
+          <p className="text-xs text-slate-400">Patterns & next month estimate</p>
         </div>
       </div>
 
@@ -60,12 +60,12 @@ export default function AnalyticsDashboard() {
         
         {/* Heatmap Section */}
         <section>
-          <div className="flex items-center gap-2 mb-4">
-            <Activity className="w-5 h-5 text-sky-400" />
-            <h2 className="text-lg font-space-grotesk font-semibold">Weekly Heatmap</h2>
+          <div className="flex items-center gap-2 mb-3">
+            <Activity className="w-4 h-4 text-sky-400" />
+            <h2 className="text-base font-display font-semibold">Spending by Day</h2>
           </div>
           
-          <div className="glass-panel p-4 rounded-2xl">
+          <div className="bg-[#121826] border border-white/[0.07] p-4 rounded-2xl">
             {loading ? (
               <div className="h-[200px] flex items-center justify-center">
                 <Loader2 className="w-6 h-6 animate-spin text-sky-400" />
@@ -73,51 +73,48 @@ export default function AnalyticsDashboard() {
             ) : heatmap.length > 0 ? (
               <HeatmapChart data={heatmap} />
             ) : (
-              <div className="h-[200px] flex items-center justify-center text-white/30 text-sm">
-                Not enough data for heatmap
+              <div className="h-[200px] flex items-center justify-center text-slate-500 text-sm">
+                Add more expenses to see daily patterns
               </div>
             )}
           </div>
         </section>
 
-        {/* AI Forecast Section */}
+        {/* Estimate Section */}
         <section>
-          <div className="flex items-center gap-2 mb-4">
-            <TrendingUp className="w-5 h-5 text-purple-400" />
-            <h2 className="text-lg font-space-grotesk font-semibold">Spending Forecast</h2>
+          <div className="flex items-center gap-2 mb-3">
+            <TrendingUp className="w-4 h-4 text-purple-400" />
+            <h2 className="text-base font-display font-semibold">Next Month Estimate</h2>
           </div>
           
-          <div className="glass-panel p-4 rounded-2xl relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-purple-500/5 to-transparent pointer-events-none" />
-            
+          <div className="bg-[#121826] border border-white/[0.07] p-4 rounded-2xl">
             {loading ? (
               <div className="h-[200px] flex items-center justify-center">
                 <Loader2 className="w-6 h-6 animate-spin text-purple-400" />
               </div>
             ) : forecast ? (
               <>
-                <div className="flex items-end justify-between mb-6">
+                <div className="flex items-end justify-between mb-5">
                   <div>
-                    <p className="text-sm text-white/50 mb-1">Predicted Next Month</p>
-                    <p className="text-3xl font-display font-bold text-white tracking-tight">
+                    <p className="text-xs text-slate-400 mb-1">Expected next month</p>
+                    <p className="text-2xl font-display font-bold text-white tabular-nums">
                       {formatCurrency(forecast.predicted_next_month)}
                     </p>
                   </div>
                   <div className="text-right">
-                    <div className="inline-flex items-center gap-1 bg-purple-500/20 text-purple-300 px-2 py-1 rounded-full text-xs font-medium border border-purple-500/20">
+                    <div className="inline-flex items-center gap-1 bg-[#171F30] text-purple-300 px-2.5 py-1 rounded-lg text-xs font-medium">
                       <Target className="w-3 h-3" />
-                      ±{formatCurrency((forecast.confidence_high - forecast.confidence_low) / 2)} range
+                      ±{formatCurrency((forecast.confidence_high - forecast.confidence_low) / 2)}
                     </div>
                   </div>
                 </div>
 
                 {forecast.accuracy_percent && (
-                  <div className="flex items-center gap-2 mb-6 p-3 bg-white/5 rounded-xl border border-white/5">
-                    <Activity className="w-4 h-4 text-emerald-400" />
-                    <div className="text-sm">
-                      <span className="text-white/70">Prediction Accuracy: </span>
+                  <div className="flex items-center gap-2.5 mb-5 p-3 bg-[#171F30] rounded-xl">
+                    <Activity className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <div className="text-xs">
+                      <span className="text-slate-300">Estimate accuracy: </span>
                       <span className="font-semibold text-emerald-400">{forecast.accuracy_percent.toFixed(1)}%</span>
-                      <span className="text-xs text-white/40 block mt-0.5">Based on last month's estimate vs actual spending</span>
                     </div>
                   </div>
                 )}
@@ -132,8 +129,8 @@ export default function AnalyticsDashboard() {
                 </div>
               </>
             ) : (
-              <div className="h-[200px] flex items-center justify-center text-white/30 text-sm">
-                Need more data for AI prediction
+              <div className="h-[200px] flex items-center justify-center text-slate-500 text-sm">
+                Need more expenses to estimate next month
               </div>
             )}
           </div>
@@ -141,34 +138,34 @@ export default function AnalyticsDashboard() {
 
         {/* Top Merchants Section */}
         <section>
-          <div className="flex items-center gap-2 mb-4">
-            <Store className="w-5 h-5 text-orange-400" />
-            <h2 className="text-lg font-space-grotesk font-semibold">Top Merchants</h2>
+          <div className="flex items-center gap-2 mb-3">
+            <Store className="w-4 h-4 text-orange-400" />
+            <h2 className="text-base font-display font-semibold">Where You Spend Most</h2>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {loading ? (
               <div className="py-8 flex justify-center">
                 <Loader2 className="w-6 h-6 animate-spin text-orange-400" />
               </div>
             ) : topMerchants.length > 0 ? (
               topMerchants.map((m, i) => (
-                <div key={i} className="glass-panel p-4 rounded-xl flex items-center justify-between">
+                <div key={i} className="bg-[#121826] border border-white/[0.07] p-4 rounded-2xl flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-orange-500/10 text-orange-400 flex items-center justify-center font-bold text-sm">
+                    <div className="w-8 h-8 rounded-lg bg-[#171F30] text-orange-400 flex items-center justify-center font-bold text-xs">
                       {i + 1}
                     </div>
                     <div>
-                      <p className="font-medium text-sm">{m.merchant}</p>
-                      <p className="text-xs text-white/40">{m.count} transactions</p>
+                      <p className="font-medium text-sm text-white">{m.merchant}</p>
+                      <p className="text-xs text-slate-400">{m.count} {m.count === 1 ? 'payment' : 'payments'}</p>
                     </div>
                   </div>
-                  <p className="font-semibold">{formatCurrency(m.amount)}</p>
+                  <p className="font-semibold text-sm tabular-nums">{formatCurrency(m.amount)}</p>
                 </div>
               ))
             ) : (
-              <div className="text-center py-8 text-white/30 text-sm">
-                No merchant data available
+              <div className="text-center py-8 text-slate-500 text-sm">
+                No store data yet
               </div>
             )}
           </div>

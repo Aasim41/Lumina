@@ -145,53 +145,52 @@ export default function SplitsPage() {
   return (
     <ErrorBoundary>
       <AuthGuard>
-        <div className="min-h-screen bg-[#0B1021] text-white pb-24 safe-pt">
+        <div className="min-h-screen bg-[#0A0E17] text-white pb-24 safe-pt">
           {/* Top Bar */}
-          <div className="p-6 pb-2">
-            <div className="flex justify-between items-center mb-6">
+          <div className="p-5 pb-2">
+            <div className="flex justify-between items-center mb-5">
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => appBack('/')}
-                  className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white transition-all active:scale-95 cursor-pointer"
-                  title="Go Back"
+                  className="p-2 rounded-xl bg-[#121826] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+                  title="Back"
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
                 <div>
-                  <h1 className="text-2xl font-bold flex items-center gap-2">
-                    <Users className="w-6 h-6 text-emerald-400" />
-                    <span>Split with Friends</span>
+                  <h1 className="text-xl font-display font-bold flex items-center gap-2">
+                    <span>Split Bills</span>
                   </h1>
-                  <p className="text-xs text-white/60">Bill splitting, debt balances & 1-tap WhatsApp reminders</p>
+                  <p className="text-xs text-slate-400">Share bills with friends</p>
                 </div>
               </div>
               <button
                 onClick={() => setIsModalOpen(true)}
-                className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-black font-extrabold text-xs flex items-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.3)] active:scale-95 transition-all cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs flex items-center gap-1.5 active:scale-95 transition-colors cursor-pointer"
               >
-                <Plus className="w-4 h-4 stroke-[3]" />
+                <Plus className="w-4 h-4" />
                 <span>New Split</span>
               </button>
             </div>
 
             {/* Segmented Tabs */}
-            <div className="flex p-1 bg-white/5 border border-white/10 rounded-2xl mb-6">
+            <div className="flex p-1 bg-[#121826] border border-white/[0.07] rounded-xl mb-5">
               <button
                 onClick={() => setActiveTab('balances')}
-                className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all ${
+                className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors ${
                   activeTab === 'balances'
-                    ? 'bg-emerald-500 text-black shadow-md'
-                    : 'text-white/60 hover:text-white'
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'text-slate-400 hover:text-white'
                 }`}
               >
                 Balances ({balances.length})
               </button>
               <button
                 onClick={() => setActiveTab('activity')}
-                className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all ${
+                className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors ${
                   activeTab === 'activity'
-                    ? 'bg-emerald-500 text-black shadow-md'
-                    : 'text-white/60 hover:text-white'
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'text-slate-400 hover:text-white'
                 }`}
               >
                 Recent Bills ({splits.length})
@@ -200,23 +199,23 @@ export default function SplitsPage() {
           </div>
 
           {/* Content */}
-          <div className="px-6">
+          <div className="px-5">
             {loading ? (
-              <div className="text-center py-12 text-xs text-white/50">Loading splits...</div>
+              <div className="text-center py-12 text-xs text-slate-400">Loading...</div>
             ) : activeTab === 'balances' ? (
               <div className="space-y-3">
                 {balances.length === 0 ? (
-                  <div className="text-center py-16 bg-white/5 border border-white/10 rounded-3xl p-6">
-                    <Users className="w-12 h-12 text-white/20 mx-auto mb-3" />
-                    <h3 className="font-bold text-white text-base mb-1">All Settled Up!</h3>
-                    <p className="text-xs text-white/50 max-w-xs mx-auto mb-4">
-                      No one owes you money and you don't owe anyone. Tap 'New Split' to share your next bill!
+                  <div className="text-center py-12 bg-[#121826] border border-white/[0.07] rounded-2xl p-6">
+                    <Users className="w-10 h-10 text-slate-500 mx-auto mb-3" />
+                    <h3 className="font-semibold text-white text-base mb-1">All Settled</h3>
+                    <p className="text-xs text-slate-400 max-w-xs mx-auto mb-4">
+                      Nobody owes anything right now.
                     </p>
                     <button
                       onClick={() => setIsModalOpen(true)}
-                      className="px-4 py-2 bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 rounded-xl text-xs font-bold"
+                      className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl text-xs font-semibold"
                     >
-                      + Create First Split
+                      + Split a Bill
                     </button>
                   </div>
                 ) : (
@@ -225,15 +224,15 @@ export default function SplitsPage() {
                     return (
                       <div
                         key={idx}
-                        className="bg-white/5 border border-white/10 p-4 rounded-2xl flex justify-between items-center"
+                        className="bg-[#121826] border border-white/[0.07] p-4 rounded-2xl flex justify-between items-center"
                       >
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center font-bold text-sm text-emerald-400">
+                          <div className="w-10 h-10 rounded-xl bg-[#171F30] flex items-center justify-center font-bold text-sm text-emerald-400">
                             {b.name?.charAt(0).toUpperCase()}
                           </div>
                           <div>
-                            <h4 className="font-bold text-sm text-white">{b.name}</h4>
-                            <p className="text-[11px] text-white/50">
+                            <h4 className="font-semibold text-sm text-white">{b.name}</h4>
+                            <p className="text-[11px] text-slate-400">
                               {isOwed ? 'Owes you' : 'You owe'}
                             </p>
                           </div>
@@ -241,13 +240,13 @@ export default function SplitsPage() {
 
                         <div className="flex items-center gap-2">
                           <div className="text-right">
-                            <span className={`text-base font-black ${isOwed ? 'text-emerald-400' : 'text-rose-400'}`}>
+                            <span className={`text-sm font-bold tabular-nums ${isOwed ? 'text-emerald-400' : 'text-rose-400'}`}>
                               {formatCurrency(Math.abs(b.balance))}
                             </span>
                           </div>
                           <button
                             onClick={() => setSettleModalOpen(b)}
-                            className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-colors"
+                            className="px-3 py-1.5 rounded-xl bg-[#171F30] hover:bg-white/10 text-xs font-semibold text-white transition-colors"
                           >
                             Settle
                           </button>
@@ -369,13 +368,13 @@ export default function SplitsPage() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 onClick={() => setIsModalOpen(false)}
-                className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+                className="absolute inset-0 bg-black/80"
               />
               <motion.div
                 initial={{ opacity: 0, y: 150 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 150 }}
-                className="w-full sm:max-w-md bg-[#0F172A] border-t sm:border border-white/10 p-6 rounded-t-3xl sm:rounded-3xl shadow-2xl relative z-10 max-h-[90vh] overflow-y-auto"
+                className="w-full sm:max-w-md bg-[#121826] border-t sm:border border-white/[0.08] p-6 rounded-t-3xl sm:rounded-3xl shadow-2xl relative z-10 max-h-[90vh] overflow-y-auto"
               >
                 <div className="flex justify-between items-center mb-5 pb-3 border-b border-white/10">
                   <h2 className="text-base font-bold text-white flex items-center gap-2">
@@ -483,9 +482,9 @@ export default function SplitsPage() {
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full py-4 bg-gradient-to-r from-emerald-500 to-teal-500 text-black font-black text-sm rounded-2xl shadow-[0_0_20px_rgba(16,185,129,0.3)] active:scale-95 transition-all cursor-pointer"
+                    className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm rounded-xl active:scale-95 transition-colors cursor-pointer"
                   >
-                    {isSubmitting ? 'Creating...' : 'Save & Split Bill'}
+                    {isSubmitting ? 'Saving...' : 'Save Split'}
                   </button>
                 </form>
               </motion.div>
@@ -502,13 +501,13 @@ export default function SplitsPage() {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 onClick={() => setSettleModalOpen(null)}
-                className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+                className="absolute inset-0 bg-black/80"
               />
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="w-full max-w-sm bg-[#0F172A] p-6 rounded-3xl relative z-10 border border-white/10 shadow-2xl text-center space-y-4"
+                className="w-full max-w-sm bg-[#121826] p-6 rounded-2xl relative z-10 border border-white/[0.08] shadow-2xl text-center space-y-4"
               >
                 <div className="w-14 h-14 mx-auto rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
                   <ArrowRight className="w-7 h-7" />
@@ -539,10 +538,10 @@ export default function SplitsPage() {
                         toast.error('Failed to update balance');
                       }
                     }}
-                    className="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-teal-500 text-black font-black text-xs rounded-2xl shadow-[0_0_20px_rgba(16,185,129,0.3)] flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
+                    className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs rounded-xl flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
                   >
                     <Check className="w-4 h-4 stroke-[3]" />
-                    <span>Mark as Settled</span>
+                    <span>Mark Paid</span>
                   </button>
                   <button
                     onClick={() => setSettleModalOpen(null)}

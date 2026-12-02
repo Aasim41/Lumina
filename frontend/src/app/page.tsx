@@ -15,9 +15,7 @@ import { AnimatedCounter } from '@/components/AnimatedCounter';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 
-import { MiniCalendar } from '@/components/MiniCalendar';
 import { SaveMoneyModal } from '@/components/SaveMoneyModal';
-import { SecretVaultModal } from '@/components/SecretVaultModal';
 import { SubscriptionModal } from '@/components/SubscriptionModal';
 import { RolloverModal } from '@/components/RolloverModal';
 import { AchievementModal } from '@/components/AchievementModal';
@@ -28,8 +26,8 @@ import { HeroSpotlightBanner } from '@/components/HeroSpotlightBanner';
 import { PendingPaymentBanner } from '@/components/PendingPaymentBanner';
 import { SMSDisclosureModal } from '@/components/SMSDisclosureModal';
 import { LuminaLogo } from '@/components/LuminaLogo';
-import { Calendar, Trash2, Award, Plus, Rocket, Trophy, TrendingUp, Activity, Target, PiggyBank, Flame, Lightbulb, RefreshCw, Download, Sparkles, X, Settings, AlertTriangle, Bell, ArrowRight, ChevronRight, ArrowDownLeft, ArrowUpRight, Wallet, Shield, Zap, QrCode, MoreVertical, LogOut, Users } from 'lucide-react';
-import { deleteSubscription, createSubscription, apiFetch, getInsights, getTransactions, getAlerts, getGoals, updateUserProfile, autoDeductStealth } from '@/lib/api';
+import { Calendar, Trash2, Award, Plus, Rocket, Trophy, TrendingUp, Activity, Target, PiggyBank, Flame, RefreshCw, X, Settings, AlertTriangle, Bell, ArrowRight, Lock, MoreVertical, LogOut } from 'lucide-react';
+import { deleteSubscription, createSubscription, getTransactions, getAlerts, getGoals, updateUserProfile, autoDeductStealth } from '@/lib/api';
 import { detectRecurringSubscriptions, dismissSubscription, type DetectedSubscription } from '@/lib/subscriptionDetector';
 import { soundFX } from '@/lib/soundFx';
 import { App as CapApp } from '@capacitor/app';
@@ -176,7 +174,6 @@ export default function Dashboard() {
   const dailyAllowed = remaining > 0 ? remaining / daysLeft : 0;
   
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
-  const [isVaultModalOpen, setIsVaultModalOpen] = useState(false);
   const [isSubModalOpen, setIsSubModalOpen] = useState(false);
   const [showReviewBanner, setShowReviewBanner] = useState(true);
   const [detectedSubs, setDetectedSubs] = useState<DetectedSubscription[]>([]);
@@ -209,7 +206,6 @@ export default function Dashboard() {
     setDetectedSubs(prev => prev.filter(s => s.merchant !== merchant));
     toast('Suggestion dismissed', { icon: '👋' });
   };
-  const [insights, setInsights] = useState<any[]>([]);
   const [alerts, setAlerts] = useState<any[]>([]);
   const [goals, setGoals] = useState<any[]>([]);
   const [unlockedBadge, setUnlockedBadge] = useState<string | null>(null);
@@ -317,10 +313,9 @@ export default function Dashboard() {
   useEffect(() => {
     if (user) {
       const timer = setTimeout(() => {
-        getInsights().then(setInsights).catch(console.error);
         getAlerts().then(setAlerts).catch(console.error);
         getGoals().then(setGoals).catch(console.error);
-      }, 2000);
+      }, 1200);
       return () => clearTimeout(timer);
     }
   }, [user]);
@@ -368,13 +363,13 @@ export default function Dashboard() {
 
   const showInfoToast = (title: string, message: string, icon: React.ReactNode) => {
     toast.custom((t) => (
-      <div className={`${t.visible ? 'animate-enter' : 'animate-leave'} max-w-md w-full bg-[#12081C] border border-white/10 shadow-2xl rounded-2xl p-4 pointer-events-auto flex items-start space-x-4`}>
+      <div className={`${t.visible ? 'animate-enter' : 'animate-leave'} max-w-md w-full bg-[#121826] border border-white/15 shadow-xl rounded-2xl p-4 pointer-events-auto flex items-start space-x-3.5`}>
         <div className="flex-shrink-0 mt-0.5">
           {icon}
         </div>
         <div className="flex-1">
-          <p className="text-sm font-bold text-white mb-1">{title}</p>
-          <p className="text-xs text-text-secondary leading-relaxed">{message}</p>
+          <p className="text-sm font-semibold text-white mb-0.5">{title}</p>
+          <p className="text-xs text-slate-400 leading-relaxed">{message}</p>
         </div>
       </div>
     ), { duration: 4000, id: 'info-toast' });
@@ -423,14 +418,14 @@ export default function Dashboard() {
                 className="fixed bottom-0 left-0 right-0 z-[100] px-4 pb-8"
                 style={{ paddingBottom: 'calc(2rem + env(safe-area-inset-bottom))' }}
               >
-                <div className="mx-auto max-w-md bg-[#111827]/95  rounded-3xl border border-white/10 p-6 shadow-2xl">
+                <div className="mx-auto max-w-md bg-[#121826] rounded-3xl border border-white/[0.08] p-6 shadow-2xl">
                   <div className="flex justify-between items-center mb-5">
                     <div>
-                      <h3 className="text-lg font-display font-bold text-white">Choose Your Lifestyle</h3>
-                      <p className="text-xs text-white/40 mt-0.5">This personalizes your categories & tips</p>
+                      <h3 className="text-lg font-display font-bold text-white">Choose Profile</h3>
+                      <p className="text-xs text-slate-400 mt-0.5">Pick what fits you best</p>
                     </div>
-                    <button onClick={() => setIsPersonaPickerOpen(false)} className="p-2 bg-white/5 rounded-full">
-                      <X className="w-4 h-4 text-white/60" />
+                    <button onClick={() => setIsPersonaPickerOpen(false)} className="p-2 bg-white/[0.06] rounded-full">
+                      <X className="w-4 h-4 text-slate-300" />
                     </button>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
@@ -439,15 +434,15 @@ export default function Dashboard() {
                         key={key}
                         disabled={personaLoading}
                         onClick={() => handlePersonaChange(key)}
-                        className={`p-4 rounded-2xl border text-left transition-all duration-200 hover:scale-[1.02] active:scale-95 ${
+                        className={`p-4 rounded-2xl border text-left transition-colors active:scale-95 ${
                           user?.user_persona === key
-                            ? 'bg-white/10 border-white/30 shadow-lg ring-2 ring-primary/40'
-                            : 'bg-white/5 border-white/5 hover:bg-white/10'
+                            ? 'bg-emerald-500/15 border-emerald-500/50'
+                            : 'bg-[#171F30] border-white/[0.06] hover:border-white/15'
                         }`}
                       >
                         <span className="text-2xl block mb-2">{config.icon}</span>
-                        <p className="text-sm font-bold text-white">{config.label}</p>
-                        <p className="text-[10px] text-white/40 mt-0.5">₹{config.budgetRange[0].toLocaleString()} - ₹{config.budgetRange[1].toLocaleString()}</p>
+                        <p className="text-sm font-semibold text-white">{config.label}</p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">₹{config.budgetRange[0].toLocaleString()} - ₹{config.budgetRange[1].toLocaleString()}</p>
                       </button>
                     ))}
                   </div>
@@ -457,44 +452,33 @@ export default function Dashboard() {
           )}
         </AnimatePresence>
         
-        <div ref={dashboardRef} className="min-h-screen bg-[#0B1021] pb-24 overflow-x-hidden">
+        <div ref={dashboardRef} className="min-h-screen bg-[#0A0E17] pb-24 overflow-x-hidden">
           {/* Header with Budget Tracker */}
-          <header className="px-5 sm:px-6 pb-8 pt-14 safe-pt bg-gradient-to-b from-primary/10 to-transparent relative">
-            <div className="absolute top-5 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 z-10">
+          <header className="px-4 sm:px-6 pb-4 pt-12 safe-pt relative">
+            <div className="flex flex-col items-center gap-1.5 mb-5">
               <LuminaLogo size={24} showText={true} />
-              {user?.user_persona && (
-                <button
-                  onClick={() => setIsPersonaPickerOpen(true)}
-                  className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 hover:bg-white/10 transition-all text-[11px] font-medium text-white/70 hover:text-white shadow-sm"
-                >
-                  <span>{PERSONA_CONFIGS[user.user_persona]?.icon || '👤'}</span>
-                  <span>{PERSONA_CONFIGS[user.user_persona]?.label || 'Set Profile'}</span>
-                </button>
-              )}
-              {!user?.user_persona && (
-                <button
-                  onClick={() => setIsPersonaPickerOpen(true)}
-                  className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 hover:bg-primary/20 transition-all text-[11px] font-medium text-primary animate-pulse shadow-sm"
-                >
-                  <span>👤</span>
-                  <span>Set Your Profile</span>
-                </button>
-              )}
+              <button
+                onClick={() => setIsPersonaPickerOpen(true)}
+                className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#121826] border border-white/[0.08] hover:border-white/15 transition-colors text-[11px] font-medium text-slate-300"
+              >
+                <span>{user?.user_persona ? (PERSONA_CONFIGS[user.user_persona]?.icon || '👤') : '👤'}</span>
+                <span>{user?.user_persona ? (PERSONA_CONFIGS[user.user_persona]?.label || 'Profile') : 'Choose Profile'}</span>
+              </button>
             </div>
             
-            {/* Main Header Action Row - Perfectly fits all screen sizes without overflow */}
-            <div className="flex justify-between items-center mb-6 mt-12 relative z-20 gap-2">
+            {/* Main Header Action Row */}
+            <div className="flex justify-between items-center mb-5 relative z-20 gap-2">
               {/* Left: User Profile + Name + Streak Badge */}
               <div className="flex items-center space-x-2.5 min-w-0">
                 <button 
                   onClick={() => { appNavigate('/create-avatar'); }}
-                  className="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-400 to-cyan-400 p-0.5 shrink-0 overflow-hidden shadow-[0_0_15px_rgba(52,211,153,0.3)] border border-white/20 relative group cursor-pointer"
+                  className="w-10 h-10 rounded-full border-2 border-emerald-500/60 bg-[#121826] shrink-0 overflow-hidden relative group cursor-pointer"
                 >
                   {user?.avatar_url ? (
                     <img src={user.avatar_url} alt="Profile" className="w-full h-full rounded-full object-cover" />
                   ) : (
-                    <div className="w-full h-full bg-surface rounded-full flex items-center justify-center">
-                      <span className="text-sm font-bold text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400">
+                    <div className="w-full h-full bg-[#121826] rounded-full flex items-center justify-center">
+                      <span className="text-sm font-bold text-emerald-400">
                         {user?.name?.charAt(0).toUpperCase()}
                       </span>
                     </div>
@@ -504,15 +488,15 @@ export default function Dashboard() {
                   </div>
                 </button>
                 <div className="min-w-0">
-                  <p className="text-[11px] text-text-secondary leading-tight truncate">Welcome back,</p>
+                  <p className="text-[11px] text-slate-400 leading-tight truncate">Hi,</p>
                   <div className="flex items-center gap-1.5">
-                    <p className="font-semibold text-text-primary text-sm leading-tight truncate">{user?.name?.split(' ')[0]}</p>
+                    <p className="font-semibold text-white text-sm leading-tight truncate">{user?.name?.split(' ')[0]}</p>
                     {summary && summary.current_streak > 0 && (
                       <span 
-                        onClick={() => showInfoToast("Current Streak 🔥", `You have logged an expense ${summary.current_streak} day(s) in a row! Keep it up!`, <Flame className="w-3.5 h-3.5 text-orange-500" />)}
-                        className="inline-flex items-center gap-0.5 bg-orange-500/15 px-1.5 py-0.5 rounded-full border border-orange-500/25 text-[10px] font-bold text-orange-400 cursor-pointer shrink-0"
+                        onClick={() => showInfoToast("Streak", `You tracked spending ${summary.current_streak} day(s) in a row.`, <Flame className="w-4 h-4 text-orange-400" />)}
+                        className="inline-flex items-center gap-0.5 bg-orange-500/12 px-1.5 py-0.5 rounded-full text-[10px] font-semibold text-orange-400 cursor-pointer shrink-0"
                       >
-                        <Flame className="w-2.5 h-2.5 text-orange-500" />
+                        <Flame className="w-2.5 h-2.5 text-orange-400" />
                         {summary.current_streak}
                       </span>
                     )}
@@ -520,23 +504,21 @@ export default function Dashboard() {
                 </div>
               </div>
               
-              {/* Right: Modern Compact Action Pill Hub */}
+              {/* Right: Action Icons */}
               <div className="flex items-center space-x-1.5 shrink-0">
-                {/* Settings Quick Access Button */}
                 <button
                   onClick={() => setIsSettingsOpen(true)}
-                  className="p-2 bg-white/5 border border-white/10 text-white/80 rounded-2xl hover:bg-white/10 hover:text-white transition-all active:scale-95 cursor-pointer flex items-center justify-center shadow-sm"
-                  title="Settings & Preferences"
+                  className="p-2 bg-[#121826] border border-white/[0.08] text-slate-300 rounded-xl hover:text-white transition-colors active:scale-95 cursor-pointer flex items-center justify-center"
+                  title="Settings"
                 >
                   <Settings className="w-4 h-4" />
                 </button>
 
-                {/* Sleek Quick Utility Menu (Security, Save, Logout) */}
                 <div className="relative">
                   <button 
                     onClick={() => setIsHeaderMenuOpen(!isHeaderMenuOpen)}
-                    className="p-2 bg-white/5 border border-white/10 text-white/70 rounded-2xl hover:bg-white/10 hover:text-white transition-all active:scale-95 cursor-pointer flex items-center justify-center"
-                    title="Quick Tools & Actions"
+                    className="p-2 bg-[#121826] border border-white/[0.08] text-slate-300 rounded-xl hover:text-white transition-colors active:scale-95 cursor-pointer flex items-center justify-center"
+                    title="Menu"
                   >
                     <MoreVertical className="w-4 h-4" />
                   </button>
@@ -553,38 +535,27 @@ export default function Dashboard() {
                           animate={{ opacity: 1, scale: 1, y: 0 }}
                           exit={{ opacity: 0, scale: 0.95, y: -10 }}
                           transition={{ duration: 0.15 }}
-                          className="absolute right-0 top-11 z-40 w-48 rounded-2xl bg-[#111827]/95 backdrop-blur-xl border border-white/15 shadow-2xl p-1.5 space-y-1 text-xs text-white"
+                          className="absolute right-0 top-11 z-40 w-44 rounded-2xl bg-[#121826] border border-white/[0.1] shadow-xl p-1.5 space-y-1 text-xs text-white"
                         >
-                          <button
-                            onClick={() => {
-                              setIsHeaderMenuOpen(false);
-                              setIsSaveModalOpen(true);
-                            }}
-                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 transition-colors text-left"
-                          >
-                            <PiggyBank className="w-3.5 h-3.5 text-amber-400" />
-                            <span>Quick Savings Goal</span>
-                          </button>
-
                           <button
                             onClick={() => {
                               setIsHeaderMenuOpen(false);
                               setIsSettingsOpen(true);
                             }}
-                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 transition-colors text-left"
+                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/[0.06] transition-colors text-left"
                           >
-                            <Settings className="w-3.5 h-3.5 text-blue-400" />
+                            <Settings className="w-3.5 h-3.5 text-slate-300" />
                             <span>Settings & Backup</span>
                           </button>
 
-                          <div className="h-px bg-white/10 my-1" />
+                          <div className="h-px bg-white/[0.08] my-1" />
 
                           <button
                             onClick={() => {
                               setIsHeaderMenuOpen(false);
                               logout();
                             }}
-                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-rose-500/20 text-rose-400 transition-colors text-left"
+                            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-rose-500/15 text-rose-400 transition-colors text-left"
                           >
                             <LogOut className="w-3.5 h-3.5" />
                             <span>Sign Out</span>
@@ -600,7 +571,7 @@ export default function Dashboard() {
             {/* Pending Payment Verification Banner */}
             <PendingPaymentBanner onReconciled={refresh} />
 
-            {/* Dynamic Spotlight Banner: Cycles Wrapped (27th-3rd window), Streak & Badges */}
+            {/* Monthly Summary / Streak Spotlight */}
             <HeroSpotlightBanner
               summary={summary}
               isLastWeekOfMonth={wrapWindowInfo.isAvailable}
@@ -609,144 +580,94 @@ export default function Dashboard() {
               getBadgeConfig={getBadgeConfig}
             />
 
-            <div className="gsap-budget-card glass p-5 rounded-3xl border border-indigo-500/30 shadow-[0_0_40px_rgba(99,102,241,0.15)] relative overflow-hidden bg-indigo-500/10">
-              <div className="flex justify-between items-end mb-2">
+            {/* Main Monthly Budget Card */}
+            <div className="gsap-budget-card bg-[#121826] p-5 rounded-2xl border border-white/[0.07]">
+              <div className="flex justify-between items-end mb-3">
                 <div>
-                  <p className="text-xs text-text-secondary mb-1">Spent this month</p>
-                  <div className="flex items-baseline space-x-1">
-                    <span className="text-2xl font-display font-bold text-text-primary">
+                  <p className="text-xs text-slate-400 mb-1">Spent this month</p>
+                  <div className="flex items-baseline space-x-1.5">
+                    <span className="text-2xl font-display font-bold text-white tabular-nums">
                       <AnimatedCounter value={totalSpent + totalSubscriptions} />
                     </span>
-                    <span className="text-sm text-text-secondary">/ {formatCurrency(budget)}</span>
+                    <span className="text-xs text-slate-400">/ {formatCurrency(budget)}</span>
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className="text-xs text-text-secondary mb-1">Left to spend</p>
-                  <p className={`font-semibold ${remaining < 0 ? 'text-error' : 'text-success'}`}>
+                  <p className="text-xs text-slate-400 mb-1">Left to spend</p>
+                  <p className={`text-base font-display font-bold tabular-nums ${remaining < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
                     <AnimatedCounter value={remaining} />
                   </p>
                 </div>
               </div>
               
-              <div className="h-2 bg-black/40 rounded-full overflow-hidden flex mt-4 border border-white/5">
+              <div className="h-2 bg-[#0A0E17] rounded-full overflow-hidden flex">
                 <motion.div 
                   className="h-full bg-indigo-500"
                   initial={{ width: 0 }}
                   animate={{ width: `${budget > 0 ? (totalSpent / Math.max(budget, totalSpent + totalSubscriptions)) * 100 : 0}%` }}
-                  transition={{ duration: 1, ease: 'easeOut' }}
+                  transition={{ duration: 0.8, ease: 'easeOut' }}
                 />
                 <motion.div 
-                  className="h-full bg-purple-500"
+                  className="h-full bg-purple-400"
                   initial={{ width: 0 }}
                   animate={{ width: `${budget > 0 ? (totalSubscriptions / Math.max(budget, totalSpent + totalSubscriptions)) * 100 : 0}%` }}
-                  transition={{ duration: 1, delay: 0.2, ease: 'easeOut' }}
+                  transition={{ duration: 0.8, delay: 0.15, ease: 'easeOut' }}
                 />
               </div>
               
-              {/* Legend for other categories */}
               {totalSubscriptions > 0 && (
-                <div className="flex justify-between mt-4 text-[10px] bg-black/20 p-2 rounded-xl">
-                  <span className="text-indigo-400"><AnimatedCounter value={totalSpent} /> spent</span>
-                  <span className="text-purple-400 font-medium">{formatCurrency(totalSubscriptions)} subs</span>
+                <div className="flex justify-between mt-3 text-[11px] text-slate-400">
+                  <span>Expenses: <strong className="text-slate-200">{formatCurrency(totalSpent)}</strong></span>
+                  <span>Subscriptions: <strong className="text-slate-200">{formatCurrency(totalSubscriptions)}</strong></span>
                 </div>
               )}
             </div>
 
-                        {/* Today's Spending & Daily Balance Widget */}
+            {/* Today's Spending */}
             <TodaySpendingCard 
               spentToday={summary?.spent_today || 0}
-              balanceLeftToday={summary?.balance_left_today ?? (dailyAllowed || 0)}
-              dailyAllowance={summary?.daily_allowance ?? (dailyAllowed || 0)}
               todayTxCount={summary?.today_tx_count || 0}
               onInfoClick={showInfoToast}
             />
           </header>
 
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, staggerChildren: 0.1 }}
-            className="px-4 space-y-6 pb-24 -mt-2"
-          >
-            <MiniCalendar />
+          <div className="px-4 sm:px-6 space-y-4 pb-24">
             <UpcomingBillsCard />
 
             <AnimatePresence>
               {alerts.map((alert, i) => {
-                let colorClass = 'bg-blue-500/10 border-blue-500/30 text-blue-400';
-                if (alert.severity === 'danger') colorClass = 'bg-red-500/10 border-red-500/30 text-red-400';
-                else if (alert.severity === 'warning') colorClass = 'bg-amber-500/10 border-amber-500/30 text-amber-400';
-                else if (alert.severity === 'reminder') colorClass = 'bg-purple-500/10 border-purple-500/30 text-purple-400';
+                let borderClass = 'border-blue-500/30 text-blue-300';
+                if (alert.severity === 'danger') borderClass = 'border-rose-500/30 text-rose-300';
+                else if (alert.severity === 'warning') borderClass = 'border-amber-500/30 text-amber-300';
+                else if (alert.severity === 'reminder') borderClass = 'border-purple-500/30 text-purple-300';
                 
                 return (
                   <motion.div 
                     key={alert.id || i}
-                    initial={{ opacity: 0, height: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, height: 'auto', scale: 1 }}
-                    exit={{ opacity: 0, height: 0, scale: 0.95 }}
-                    className={`p-4 rounded-2xl border ${colorClass} shadow-lg relative overflow-hidden mb-4`}
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className={`p-4 rounded-2xl bg-[#121826] border ${borderClass} relative overflow-hidden`}
                   >
                     <button 
                       onClick={() => setAlerts(alerts.filter(a => a.id !== alert.id))}
-                      className="absolute top-2 right-2 p-1 bg-white/5 rounded-full hover:bg-white/10 transition-colors"
+                      className="absolute top-2.5 right-2.5 p-1 text-slate-400 hover:text-white rounded-full"
                     >
                       <X className="w-4 h-4" />
                     </button>
                     <div className="flex gap-3 items-start pr-6">
                       <div className="mt-0.5">
-                        {alert.severity === 'danger' || alert.severity === 'warning' ? <AlertTriangle className="w-5 h-5" /> : <Bell className="w-5 h-5" />}
+                        {alert.severity === 'danger' || alert.severity === 'warning' ? <AlertTriangle className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
                       </div>
                       <div>
-                        <h4 className="font-bold text-sm mb-1">{alert.title}</h4>
-                        <p className="text-xs opacity-90">{alert.message}</p>
+                        <h4 className="font-semibold text-sm text-white mb-0.5">{alert.title}</h4>
+                        <p className="text-xs text-slate-300">{alert.message}</p>
                       </div>
                     </div>
                   </motion.div>
                 );
               })}
             </AnimatePresence>
-
-            {insights.length > 0 && (
-              <div className="mb-4">
-                <h3 className="text-sm font-display font-semibold text-white/80 mb-3 flex items-center gap-2">
-                  <Lightbulb className="w-4 h-4 text-yellow-400" /> Smart Insights
-                </h3>
-                <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 scrollbar-hide">
-                  {insights.map((insight: any, i: number) => (
-                    <div 
-                      key={i} 
-                      onClick={() => showInfoToast(insight.title || "Smart Insight", insight.explanation || insight.message, <span className="text-2xl">{insight.icon || "💡"}</span>)}
-                      className={`flex-shrink-0 w-64 p-4 rounded-2xl border cursor-pointer transition-all duration-200 active:scale-[0.98] hover:scale-[1.01] ${
-                        insight.type === 'warning' ? 'bg-red-500/10 border-red-500/25 hover:border-red-500/40' :
-                        insight.type === 'positive' ? 'bg-emerald-500/10 border-emerald-500/25 hover:border-emerald-500/40' :
-                        'bg-blue-500/10 border-blue-500/25 hover:border-blue-500/40'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          <span className="text-lg">{insight.icon || '💡'}</span>
-                          <span className="text-xs font-bold text-white tracking-wide">
-                            {formatTitleCase(insight.title || 'Insight')}
-                          </span>
-                        </div>
-                        <span className={`text-[9px] font-semibold uppercase px-2 py-0.5 rounded-full ${
-                          insight.type === 'warning' ? 'bg-red-500/20 text-red-300' :
-                          insight.type === 'positive' ? 'bg-emerald-500/20 text-emerald-300' :
-                          'bg-blue-500/20 text-blue-300'
-                        }`}>
-                          {insight.type === 'warning' ? 'Alert' : insight.type === 'positive' ? 'Great' : 'Info'}
-                        </span>
-                      </div>
-                      <p className="text-xs text-white/80 leading-relaxed line-clamp-2">{insight.message}</p>
-                      <div className="mt-2.5 pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-white/50">
-                        <span>Tap to learn more</span>
-                        <ChevronRight className="w-3 h-3 text-white/40" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
 
             {loading ? (
               <div className="flex justify-center p-12">
@@ -755,117 +676,90 @@ export default function Dashboard() {
             ) : (
               <>
                 {summary && (
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-2 gap-3">
                     <MetricCard
                       className="gsap-metric-card"
-                      title="Daily Spending"
+                      title="Daily Average"
                       value={<AnimatedCounter value={summary.daily_average} />}
-                      icon={<Activity className="w-5 h-5 text-error" />}
+                      icon={<Activity className="w-4 h-4" />}
                       theme="red"
-                      onClick={() => showInfoToast("Daily Spending", "How much you spend on average each day this month.", <Activity className="w-6 h-6 text-error" />)}
-                    />
-                    <MetricCard
-                      className="gsap-metric-card"
-                      title="Daily Limit Left"
-                      value={<AnimatedCounter value={dailyAllowed} />}
-                      icon={<PiggyBank className="w-5 h-5 text-success" />}
-                      theme="green"
-                      onClick={() => showInfoToast("Daily Limit Left", "How much you can safely spend each day without exceeding your monthly budget.", <PiggyBank className="w-6 h-6 text-success" />)}
+                      onClick={() => showInfoToast("Daily Average", "Average money you spend per day this month.", <Activity className="w-5 h-5 text-rose-400" />)}
                     />
                     <MetricCard
                       className="gsap-metric-card"
                       title="Top Category"
                       value={summary.top_category || 'None'}
-                      icon={<Target className="w-5 h-5 text-primary" />}
+                      icon={<Target className="w-4 h-4" />}
                       theme="purple"
-                      onClick={() => showInfoToast("Top Category", "Where you spent the most money this month.", <Target className="w-6 h-6 text-primary" />)}
+                      onClick={() => showInfoToast("Top Category", "Where most of your money went this month.", <Target className="w-5 h-5 text-purple-400" />)}
                     />
                     <MetricCard
                       className="gsap-metric-card"
-                      title="Transactions"
+                      title="Expenses"
                       value={<AnimatedCounter value={summary.transaction_count || 0} />}
-                      icon={<Activity className="w-5 h-5 text-purple-500" />}
+                      icon={<RefreshCw className="w-4 h-4" />}
                       theme="blue"
-                      onClick={() => showInfoToast("Transactions", "Total number of expenses logged this month.", <Activity className="w-6 h-6 text-purple-500" />)}
-                    />
-                    <MetricCard
-                      className="gsap-metric-card"
-                      title="Money Saved"
-                      value={<AnimatedCounter value={totalSaved} />}
-                      icon={<Shield className="w-5 h-5 text-emerald-400" />}
-                      theme="green"
-                      onClick={() => showInfoToast("Money Saved", "Total savings set aside this month.", <Shield className="w-6 h-6 text-emerald-400" />)}
+                      onClick={() => showInfoToast("Expenses", "Total number of expenses recorded this month.", <RefreshCw className="w-5 h-5 text-blue-400" />)}
                     />
                     <MetricCard
                       className="gsap-metric-card"
                       title="Secret Vault"
-                      value="₹ • • • •"
-                      icon={<Trophy className="w-5 h-5 text-yellow-500" />}
-                      theme="green"
-                      onClick={() => setIsVaultModalOpen(true)}
+                      value="Hidden"
+                      subtitle="Auto-saving quietly"
+                      icon={<Lock className="w-4 h-4" />}
+                      theme="yellow"
+                      onClick={() => showInfoToast("Secret Vault", "Automatically saves tiny amounts of spare change in the background without showing in your expenses.", <Lock className="w-5 h-5 text-amber-400" />)}
                     />
                   </div>
                 )}
 
-
                 {/* Subscriptions Section */}
-                <motion.div 
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.4 }}
-                  className="glass p-5 rounded-3xl border border-purple-500/30 bg-purple-500/10 shadow-[0_0_30px_rgba(168,85,247,0.15)]"
-                >
+                <div className="bg-[#121826] p-5 rounded-2xl border border-white/[0.07]">
                   <div className="flex justify-between items-center mb-4">
-                    <h3 className="text-lg font-display font-semibold text-purple-100">Active Subscriptions</h3>
-                    <button onClick={() => setIsSubModalOpen(true)} className="p-1.5 bg-purple-500/20 text-purple-400 rounded-full hover:bg-purple-500/30 transition-transform active:scale-95 cursor-pointer">
+                    <h3 className="text-base font-display font-semibold text-white">Subscriptions</h3>
+                    <button onClick={() => setIsSubModalOpen(true)} className="p-1.5 bg-white/[0.06] text-slate-300 rounded-lg hover:bg-white/10 hover:text-white transition-colors cursor-pointer">
                       <Plus className="w-4 h-4" />
                     </button>
                   </div>
 
-                  {/* Smart AI Detected Subscriptions Card */}
+                  {/* Detected Recurring Subscriptions */}
                   {detectedSubs.length > 0 && (
                     <div className="mb-4 space-y-2.5">
                       {detectedSubs.slice(0, 2).map((detected) => (
                         <div
                           key={detected.merchant}
-                          className="p-3.5 rounded-2xl bg-gradient-to-r from-purple-500/20 via-indigo-500/15 to-transparent border border-purple-500/40 shadow-lg relative overflow-hidden"
+                          className="p-3.5 rounded-xl bg-[#171F30] border border-purple-500/25 relative"
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <div className="flex items-start gap-2.5">
-                              <div className="w-8 h-8 rounded-xl bg-purple-500/30 text-purple-300 flex items-center justify-center shrink-0 mt-0.5">
-                                <Sparkles className="w-4 h-4" />
-                              </div>
-                              <div>
-                                <div className="flex items-center gap-1.5">
-                                  <span className="text-[10px] font-bold uppercase tracking-wider text-purple-400 bg-purple-500/20 px-1.5 py-0.5 rounded-md">AI Detected</span>
-                                  <span className="text-[10px] text-white/50">{detected.reason}</span>
-                                </div>
-                                <p className="text-xs text-white/90 mt-1">
-                                  Recurring spends for <strong className="text-white">{detected.merchant}</strong> ({formatCurrency(detected.amount)}/mo, day {detected.billing_day}). Add to Active Subscriptions with renewal reminders?
-                                </p>
-                              </div>
+                            <div>
+                              <span className="text-[10px] font-semibold uppercase tracking-wide text-purple-300">
+                                Monthly Bill Found
+                              </span>
+                              <p className="text-xs text-slate-200 mt-1">
+                                Add <strong className="text-white">{detected.merchant}</strong> ({formatCurrency(detected.amount)}/mo) to get renewal reminders?
+                              </p>
                             </div>
                             <button
                               onClick={() => handleDismissDetectedSubscription(detected.merchant)}
-                              className="p-1 text-white/40 hover:text-white rounded-lg transition-colors cursor-pointer"
+                              className="p-1 text-slate-400 hover:text-white rounded-lg"
                               title="Dismiss"
                             >
                               <X className="w-3.5 h-3.5" />
                             </button>
                           </div>
-                          <div className="flex gap-2 mt-3 pl-10">
+                          <div className="flex gap-2 mt-3">
                             <button
                               onClick={() => handleAcceptDetectedSubscription(detected)}
-                              className="px-3 py-1.5 rounded-xl bg-purple-500 hover:bg-purple-600 text-white font-bold text-xs flex items-center gap-1.5 shadow-md active:scale-95 transition-all cursor-pointer"
+                              className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs flex items-center gap-1 active:scale-95 transition-all cursor-pointer"
                             >
-                              <Plus className="w-3.5 h-3.5 stroke-[3]" />
+                              <Plus className="w-3.5 h-3.5" />
                               <span>Add {formatCurrency(detected.amount)}/mo</span>
                             </button>
                             <button
                               onClick={() => handleDismissDetectedSubscription(detected.merchant)}
-                              className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 hover:text-white text-xs font-semibold transition-all cursor-pointer"
+                              className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 text-slate-300 text-xs font-medium cursor-pointer"
                             >
-                              Not a Subscription
+                              Ignore
                             </button>
                           </div>
                         </div>
@@ -874,29 +768,29 @@ export default function Dashboard() {
                   )}
                   
                   {(!subscriptions || subscriptions.length === 0) ? (
-                    <p className="text-text-secondary text-sm text-center py-4">No subscriptions added yet.</p>
+                    <p className="text-slate-400 text-xs text-center py-3">No subscriptions added yet.</p>
                   ) : (
-                    <div className="space-y-3">
+                    <div className="space-y-2">
                       {subscriptions.map((sub: any) => (
-                        <div key={sub.id} className="flex justify-between items-center p-3 bg-white/5 rounded-xl hover:bg-white/10 transition-colors">
+                        <div key={sub.id} className="flex justify-between items-center p-3 bg-[#171F30] rounded-xl">
                           <div className="flex items-center space-x-3">
                             <div 
-                              className="w-10 h-10 rounded-full flex items-center justify-center"
+                              className="w-9 h-9 rounded-lg flex items-center justify-center"
                               style={{ backgroundColor: `${getCategoryColor(sub.category || 'Miscellaneous')}20`, color: getCategoryColor(sub.category || 'Miscellaneous') }}
                             >
-                              <CategoryIcon category={sub.category || 'Miscellaneous'} className="w-5 h-5" />
+                              <CategoryIcon category={sub.category || 'Miscellaneous'} className="w-4 h-4" />
                             </div>
                             <div>
-                              <p className="font-medium">{sub.merchant}</p>
-                              <p className="text-xs text-text-secondary flex items-center">
+                              <p className="text-sm font-medium text-white">{sub.merchant}</p>
+                              <p className="text-[11px] text-slate-400 flex items-center">
                                 <Calendar className="w-3 h-3 mr-1" />
-                                Billing on day {sub.billing_day}
+                                Day {sub.billing_day} every month
                               </p>
                             </div>
                           </div>
                           <div className="flex items-center space-x-3">
-                            <span className="font-semibold">{formatCurrency(sub.amount)}</span>
-                            <button onClick={() => handleDeleteSubscription(sub.id)} className="text-text-secondary hover:text-error transition-colors">
+                            <span className="text-sm font-semibold tabular-nums">{formatCurrency(sub.amount)}</span>
+                            <button onClick={() => handleDeleteSubscription(sub.id)} className="text-slate-400 hover:text-rose-400 transition-colors">
                               <Trash2 className="w-4 h-4" />
                             </button>
                           </div>
@@ -904,19 +798,15 @@ export default function Dashboard() {
                       ))}
                     </div>
                   )}
-                </motion.div>
+                </div>
 
                 {/* Goals Widget */}
                 {goals.length > 0 && (
-                  <motion.div 
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className="glass p-5 rounded-3xl border border-emerald-500/30 bg-emerald-500/5 shadow-[0_0_30px_rgba(16,185,129,0.1)]"
-                  >
+                  <div className="bg-[#121826] p-5 rounded-2xl border border-white/[0.07]">
                     <div className="flex justify-between items-center mb-4">
-                      <h3 className="text-lg font-display font-semibold text-emerald-100 flex items-center">
-                        <Target className="w-5 h-5 mr-2 text-emerald-400" />
-                        Financial Goals
+                      <h3 className="text-base font-display font-semibold text-white flex items-center">
+                        <Target className="w-4 h-4 mr-2 text-emerald-400" />
+                        Savings Goals
                       </h3>
                       <button 
                         onClick={() => appNavigate('/goals')} 
@@ -931,15 +821,15 @@ export default function Dashboard() {
                         const progress = Math.min((goal.current_amount / goal.target_amount) * 100, 100);
                         return (
                           <div key={goal.id}>
-                            <div className="flex justify-between items-end mb-1 text-sm">
-                              <span className="font-medium flex items-center gap-2">
+                            <div className="flex justify-between items-end mb-1.5 text-sm">
+                              <span className="font-medium flex items-center gap-2 text-slate-200">
                                 <span>{goal.icon}</span> {goal.name}
                               </span>
-                              <span className="text-emerald-400 font-bold">{progress.toFixed(0)}%</span>
+                              <span className="text-emerald-400 text-xs font-semibold">{progress.toFixed(0)}%</span>
                             </div>
-                            <div className="h-2 bg-black/40 rounded-full overflow-hidden">
+                            <div className="h-2 bg-[#0A0E17] rounded-full overflow-hidden">
                               <div 
-                                className="h-full bg-gradient-to-r from-emerald-500 to-teal-400"
+                                className="h-full bg-emerald-500 rounded-full"
                                 style={{ width: `${progress}%` }}
                               />
                             </div>
@@ -947,29 +837,23 @@ export default function Dashboard() {
                         );
                       })}
                     </div>
-                  </motion.div>
+                  </div>
                 )}
 
                 {categories && categories.length > 0 && (
                   <CategoryDonutChart data={categories} />
                 )}
 
-
                 {trends && trends.length > 0 && (
                   <SpendingLineChart data={trends} />
                 )}
               </>
             )}
-          </motion.div>
+          </div>
         </div>
 
         {/* Modals & Overlays */}
         <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
-        <SecretVaultModal
-          isOpen={isVaultModalOpen}
-          onClose={() => setIsVaultModalOpen(false)}
-          onSuccess={refresh}
-        />
         <SMSDisclosureModal
           isOpen={isSMSDisclosureOpen}
           onAccept={handleAcceptSMS}

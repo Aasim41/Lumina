@@ -44,7 +44,7 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
     const files = e.target.files;
     if (!files || files.length === 0) return;
     setIsScanning(true);
-    const toastId = toast.loading('Scanning receipt with AI Vision...', { icon: '📸' });
+    const toastId = toast.loading('Reading receipt...', { icon: '📸' });
     try {
       const { scanReceiptWithAI } = await import('@/lib/aiReceiptScanner');
       const result = await scanReceiptWithAI(files[0]);
@@ -199,7 +199,7 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 100 }}
                 transition={{ type: "spring", damping: 25, stiffness: 300 }}
-                className="w-full max-w-md glass p-6 pt-5 rounded-t-3xl border border-white/10 border-b-0 shadow-2xl shadow-primary/20 pointer-events-auto max-h-[85vh] overflow-y-auto"
+                className="w-full max-w-md bg-[#121826] p-6 pt-5 rounded-t-3xl border border-white/[0.08] border-b-0 shadow-2xl pointer-events-auto max-h-[85vh] overflow-y-auto"
               >
                 <div className="flex justify-between items-center mb-4">
                   <h2 className="text-xl font-display font-bold text-white">
@@ -328,7 +328,7 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
                       onChange={(e) => setCategory(e.target.value)}
                       className="w-full px-4 py-2.5 bg-slate-800/90 border border-white/10 rounded-xl text-sm text-white focus:outline-none focus:border-indigo-500/70 transition-all"
                     >
-                      <option value="">Auto-predict</option>
+                      <option value="">Automatic</option>
                       {txnType === 'credit' ? (
                         <>
                           <option value="Income">Income</option>
@@ -360,7 +360,7 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
                     <button
                       type="submit"
                       disabled={loading}
-                      className="w-full py-3.5 rounded-2xl font-bold text-sm bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white shadow-lg shadow-indigo-500/25 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50"
+                      className="w-full py-3.5 rounded-2xl font-semibold text-sm bg-emerald-500 hover:bg-emerald-400 text-slate-950 active:scale-[0.98] transition-colors cursor-pointer disabled:opacity-50"
                     >
                       {loading ? "Saving..." : (overdraftWarning !== null ? "Confirm & Deduct from Savings" : (txnType === 'credit' ? "Save Income" : "Save Expense"))}
                     </button>

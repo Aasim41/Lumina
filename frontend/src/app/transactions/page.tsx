@@ -95,57 +95,52 @@ export default function TransactionsPage() {
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-[#061813] pb-24">
-        <header className="px-6 pb-6 pt-14 safe-pt sticky top-0 z-20 bg-emerald-500/10  border-b border-emerald-500/30 flex justify-between items-end shadow-[0_4px_30px_rgba(16,185,129,0.15)]">
+      <div className="min-h-screen bg-[#0A0E17] pb-24">
+        <header className="px-5 pb-5 pt-14 safe-pt sticky top-0 z-20 bg-[#0A0E17] border-b border-white/[0.06] flex justify-between items-center">
           <div className="flex items-center gap-3">
             <button
               onClick={() => appBack('/')}
-              className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white transition-all active:scale-95 cursor-pointer"
-              title="Go Back"
+              className="p-2 rounded-xl bg-[#121826] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+              title="Back"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <h1 className="text-3xl font-display font-bold">Transactions</h1>
+            <h1 className="text-xl font-display font-bold text-white">Expenses</h1>
           </div>
           <div className="flex space-x-2 items-center">
             <button 
               onClick={() => setIsUploadOpen(true)}
-              className="w-10 h-10 shrink-0 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center hover:bg-amber-500/30 transition-colors"
+              className="w-9 h-9 shrink-0 rounded-xl bg-[#121826] border border-white/[0.08] text-amber-400 flex items-center justify-center hover:border-white/15 transition-colors"
               title="Upload Bill"
             >
-              <Upload className="w-5 h-5" />
+              <Upload className="w-4 h-4" />
             </button>
             <button 
               onClick={handleExport}
               disabled={exporting}
-              className="w-10 h-10 shrink-0 rounded-full bg-white/5 flex items-center justify-center text-text-secondary hover:bg-white/10 hover:text-white transition-colors disabled:opacity-50"
-              title="Download Statement"
+              className="w-9 h-9 shrink-0 rounded-xl bg-[#121826] border border-white/[0.08] flex items-center justify-center text-slate-300 hover:text-white transition-colors disabled:opacity-50"
+              title="Download PDF"
             >
-              {exporting ? <Spinner className="w-5 h-5 text-white" /> : <Download className="w-5 h-5" />}
+              {exporting ? <Spinner className="w-4 h-4 text-white" /> : <Download className="w-4 h-4" />}
             </button>
             <button 
               onClick={() => setIsFormOpen(true)}
-              className="w-10 h-10 shrink-0 rounded-full bg-[#10b981] flex items-center justify-center text-background shadow-lg shadow-[#10b981]/20 hover:bg-[#10b981]/90 transition-colors"
-              title="Add Transaction"
+              className="w-9 h-9 shrink-0 rounded-xl bg-emerald-500 flex items-center justify-center text-slate-950 hover:bg-emerald-400 transition-colors"
+              title="Add Expense"
             >
               <Plus className="w-5 h-5" />
             </button>
           </div>
         </header>
 
-        <motion.div 
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          className="px-4 py-6"
-        >
+        <div className="px-4 py-5">
           <TransactionList 
             transactions={transactions} 
             onUpdate={handleUpdate} 
             onDelete={handleDelete}
             loading={loading}
           />
-        </motion.div>
+        </div>
       </div>
 
       <ManualEntryForm 
@@ -177,7 +172,7 @@ export default function TransactionsPage() {
               initial={{ opacity: 0, y: '100%' }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: '100%' }}
-              className="fixed bottom-0 left-0 right-0 bg-[#12081C] rounded-t-3xl border-t border-white/10 p-6 z-[100] max-h-[85vh] overflow-y-auto"
+              className="fixed bottom-0 left-0 right-0 bg-[#121826] rounded-t-3xl border-t border-white/10 p-6 z-[100] max-h-[85vh] overflow-y-auto"
             >
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-xl font-display font-bold text-white">Upload Bill/CSV</h2>

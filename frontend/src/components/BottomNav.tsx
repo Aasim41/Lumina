@@ -23,24 +23,19 @@ import { soundFX } from '@/lib/soundFx';
 import toast from 'react-hot-toast';
 
 const MORE_TABS = [
-  { name: 'Forecast', href: '/forecast/', path: '/forecast', icon: Sparkles, color: '#ec4899', desc: 'Future spending estimate' },
-  { name: 'Goals', href: '/goals/', path: '/goals', icon: Target, color: '#f59e0b', desc: 'Savings targets & dreams' },
-  { name: 'Splits', href: '/splits/', path: '/splits', icon: Users, color: '#a855f7', desc: 'Split bills with friends' },
-  { name: 'Debts', href: '/debts/', path: '/debts', icon: Landmark, color: '#3b82f6', desc: 'Track loans & money owed' },
-  { name: 'Analytics', href: '/analytics/', path: '/analytics', icon: TrendingUp, color: '#06b6d4', desc: 'Detailed spending patterns' },
+  { name: 'Estimate', href: '/forecast/', path: '/forecast', icon: Sparkles, color: '#a855f7', desc: 'Next month spending' },
+  { name: 'Goals', href: '/goals/', path: '/goals', icon: Target, color: '#f59e0b', desc: 'Savings targets' },
+  { name: 'Splits', href: '/splits/', path: '/splits', icon: Users, color: '#10b981', desc: 'Split bills with friends' },
+  { name: 'Loans', href: '/debts/', path: '/debts', icon: Landmark, color: '#3b82f6', desc: 'EMIs & money owed' },
+  { name: 'Trends', href: '/analytics/', path: '/analytics', icon: TrendingUp, color: '#06b6d4', desc: 'Spending patterns' },
 ];
 
 const GLIDER_STYLES = [
-  // 0: Home - Indigo
-  { bg: 'linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(79, 70, 229, 0.55))', shadow: '0 0 18px rgba(99, 102, 241, 0.4), 0 0 10px rgba(165, 180, 252, 0.2) inset' },
-  // 1: Expenses - Green
-  { bg: 'linear-gradient(135deg, rgba(34, 197, 94, 0.25), rgba(22, 163, 74, 0.55))', shadow: '0 0 18px rgba(34, 197, 94, 0.4), 0 0 10px rgba(134, 239, 172, 0.2) inset' },
-  // 2: Add Expense (Center) - Neon Emerald Glow
-  { bg: 'linear-gradient(135deg, rgba(16, 185, 129, 0.35), rgba(13, 148, 136, 0.65))', shadow: '0 0 22px rgba(16, 185, 129, 0.5), 0 0 12px rgba(110, 231, 183, 0.3) inset' },
-  // 3: Budget - Rose
-  { bg: 'linear-gradient(135deg, rgba(244, 63, 94, 0.25), rgba(225, 29, 72, 0.55))', shadow: '0 0 18px rgba(244, 63, 94, 0.4), 0 0 10px rgba(251, 113, 133, 0.2) inset' },
-  // 4: More - Slate
-  { bg: 'linear-gradient(135deg, rgba(148, 163, 184, 0.25), rgba(100, 116, 139, 0.55))', shadow: '0 0 18px rgba(148, 163, 184, 0.4), 0 0 10px rgba(203, 213, 225, 0.2) inset' },
+  { bg: 'rgba(255, 255, 255, 0.08)' },
+  { bg: 'rgba(255, 255, 255, 0.08)' },
+  { bg: 'rgba(16, 185, 129, 0.16)' },
+  { bg: 'rgba(255, 255, 255, 0.08)' },
+  { bg: 'rgba(255, 255, 255, 0.08)' },
 ];
 
 export function BottomNav() {
@@ -136,9 +131,9 @@ export function BottomNav() {
               className="fixed bottom-0 left-0 right-0 z-[95] px-4 pb-8"
               style={{ paddingBottom: 'calc(2rem + env(safe-area-inset-bottom, 1rem))' }}
             >
-              <div className="mx-auto max-w-md bg-[#111827]/95 rounded-3xl border border-white/10 p-5 shadow-2xl">
+              <div className="mx-auto max-w-md bg-[#121826] rounded-3xl border border-white/[0.08] p-5 shadow-2xl">
                 <div className="flex justify-between items-center mb-4">
-                  <h3 className="text-lg font-display font-bold text-white">More Features</h3>
+                  <h3 className="text-base font-display font-bold text-white">More</h3>
                   <button 
                     onClick={() => setMoreOpen(false)}
                     className="p-2 bg-white/5 rounded-full hover:bg-white/10 transition-colors"
@@ -158,10 +153,10 @@ export function BottomNav() {
                           setMoreOpen(false);
                           handleTabClick(e, item.href, item.path);
                         }}
-                        className={`flex items-center gap-3 p-3.5 rounded-2xl border transition-all duration-200 hover:scale-[1.02] active:scale-95 cursor-pointer ${
+                        className={`flex items-center gap-3 p-3.5 rounded-2xl border transition-colors active:scale-95 cursor-pointer ${
                           isActive 
-                            ? 'bg-white/10 border-white/20 shadow-lg' 
-                            : 'bg-white/5 border-white/5 hover:bg-white/10'
+                            ? 'bg-[#1A2234] border-white/15' 
+                            : 'bg-[#171F30] border-white/[0.05] hover:bg-[#1A2234]'
                         }`}
                       >
                         <div 
@@ -221,13 +216,13 @@ export function BottomNav() {
           <button
             type="button"
             onClick={() => setIsAddExpenseOpen(true)}
-            className="flex-1 flex flex-col items-center justify-center text-[10px] p-1.5 cursor-pointer font-bold tracking-wide relative z-10 h-16 transition-all duration-300 select-none touch-manipulation text-emerald-400 hover:text-emerald-300 active:scale-95"
-            title="Log Expense"
+            className="flex-1 flex flex-col items-center justify-center text-[10px] p-1.5 cursor-pointer font-bold tracking-wide relative z-10 h-16 transition-transform select-none touch-manipulation text-emerald-400 hover:text-emerald-300 active:scale-95"
+            title="Add Expense"
           >
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-emerald-500/30 to-teal-400/30 border border-emerald-400/50 flex items-center justify-center shadow-[0_0_12px_rgba(16,185,129,0.35)] mb-0.5">
-              <Plus className="w-4 h-4 text-emerald-300" strokeWidth={2.5} />
+            <div className="w-8 h-8 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center mb-0.5">
+              <Plus className="w-4 h-4" strokeWidth={2.75} />
             </div>
-            <span className="text-[10px] font-bold text-emerald-300">Add</span>
+            <span className="text-[10px] font-bold text-emerald-400">Add</span>
           </button>
 
           {/* Button 4: Budget */}
@@ -263,8 +258,7 @@ export function BottomNav() {
             className="glass-glider pointer-events-none"
             style={{
               transform: `translateX(${activeIndex * 100}%)`,
-              background: activeStyle.bg,
-              boxShadow: activeStyle.shadow,
+              backgroundColor: activeStyle.bg,
             }}
           />
         </div>

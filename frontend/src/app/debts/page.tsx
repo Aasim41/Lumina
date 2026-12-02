@@ -136,37 +136,39 @@ export default function DebtsPage() {
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-[#0B1021] pb-24 text-white">
-        <header className="px-6 pb-8 pt-14 safe-pt bg-gradient-to-b from-indigo-500/20 to-transparent">
-          <div className="flex justify-between items-center mb-2">
+      <div className="min-h-screen bg-[#0A0E17] pb-24 text-white">
+        <header className="px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#0A0E17] border-b border-white/[0.06]">
+          <div className="flex justify-between items-center">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => appBack('/')}
-                className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white transition-all active:scale-95 cursor-pointer"
-                title="Go Back"
+                className="p-2 rounded-xl bg-[#121826] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+                title="Back"
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
-              <h1 className="text-2xl font-display font-bold">Debts & EMIs 🏦</h1>
+              <div>
+                <h1 className="text-xl font-display font-bold">Loans & EMIs</h1>
+                <p className="text-xs text-slate-400">Track money you need to pay back</p>
+              </div>
             </div>
             <button
               onClick={() => setIsModalOpen(true)}
-              className="p-2 bg-indigo-500/20 text-indigo-400 rounded-full hover:bg-indigo-500/30 transition-colors"
+              className="p-2 bg-emerald-500 text-slate-950 rounded-xl hover:bg-emerald-400 transition-colors"
             >
-              <Plus className="w-6 h-6" />
+              <Plus className="w-5 h-5" />
             </button>
           </div>
-          <p className="text-sm text-text-secondary">Track loans, EMIs, and borrowed money</p>
         </header>
 
-        <div className="px-4 space-y-4 -mt-4">
+        <div className="px-4 pt-4 space-y-4">
           {loading ? (
-            <div className="text-center py-10 text-white/50">Loading...</div>
+            <div className="text-center py-10 text-slate-400">Loading...</div>
           ) : debts.length === 0 ? (
-            <div className="text-center py-12 px-4 glass rounded-3xl border border-white/5">
-              <Landmark className="w-12 h-12 text-indigo-500/40 mx-auto mb-4" />
-              <p className="text-white/80 font-medium">No active debts</p>
-              <p className="text-sm text-text-secondary mt-1">Add a loan or EMI to track your progress.</p>
+            <div className="text-center py-12 px-4 bg-[#121826] rounded-2xl border border-white/[0.07]">
+              <Landmark className="w-10 h-10 text-slate-500 mx-auto mb-3" />
+              <p className="text-white font-medium text-sm">No active loans</p>
+              <p className="text-xs text-slate-400 mt-1">Add a loan or EMI to track payments.</p>
             </div>
           ) : (
             debts.map((debt) => {
@@ -182,26 +184,24 @@ export default function DebtsPage() {
               }
               
               return (
-                <motion.div
+                <div
                   key={debt.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className={`glass p-5 rounded-3xl border ${isPaidOff ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-indigo-500/30 bg-indigo-500/10'} shadow-[0_0_30px_rgba(99,102,241,0.1)] relative overflow-hidden`}
+                  className={`bg-[#121826] p-5 rounded-2xl border ${isPaidOff ? 'border-emerald-500/30' : 'border-white/[0.07]'} relative`}
                 >
                   <div className="flex justify-between items-start mb-4">
                     <div>
-                      <h3 className="text-lg font-display font-semibold text-white/90">{debt.name}</h3>
-                      <div className="flex items-center gap-3 mt-1">
+                      <h3 className="text-base font-display font-semibold text-white">{debt.name}</h3>
+                      <div className="flex items-center gap-2 mt-1.5">
                         {debt.interest_rate && (
-                          <span className="text-xs text-text-secondary flex items-center bg-black/20 px-2 py-1 rounded-lg">
+                          <span className="text-xs text-slate-300 flex items-center bg-[#171F30] px-2 py-1 rounded-lg">
                             <Percent className="w-3 h-3 mr-1 text-indigo-400" />
-                            {debt.interest_rate}% APR
+                            {debt.interest_rate}% interest
                           </span>
                         )}
                         {daysUntilDue !== null && !isPaidOff && (
-                          <span className={`text-xs flex items-center bg-black/20 px-2 py-1 rounded-lg ${daysUntilDue <= 3 ? 'text-orange-400' : 'text-text-secondary'}`}>
+                          <span className={`text-xs flex items-center bg-[#171F30] px-2 py-1 rounded-lg ${daysUntilDue <= 3 ? 'text-amber-400' : 'text-slate-300'}`}>
                             <Calendar className="w-3 h-3 mr-1" />
-                            {daysUntilDue < 0 ? 'Overdue' : `${daysUntilDue} days left`}
+                            {daysUntilDue < 0 ? 'Overdue' : `${daysUntilDue}d left`}
                           </span>
                         )}
                       </div>
@@ -209,37 +209,35 @@ export default function DebtsPage() {
                     <CircleProgress progress={progress} />
                   </div>
                   
-                  <div className="flex justify-between items-end mt-6 bg-black/20 p-3 rounded-2xl">
+                  <div className="flex justify-between items-end mt-4 bg-[#171F30] p-3 rounded-xl">
                     <div>
-                      <p className="text-xs text-text-secondary mb-1">Paid off</p>
-                      <p className="font-semibold text-indigo-400">{formatCurrency(debt.paid_amount)}</p>
+                      <p className="text-xs text-slate-400 mb-0.5">Paid</p>
+                      <p className="font-semibold text-emerald-400 tabular-nums">{formatCurrency(debt.paid_amount)}</p>
                     </div>
-                    <div className="text-center">
-                      <ArrowRight className="w-4 h-4 text-white/20 mx-2" />
-                    </div>
+                    <ArrowRight className="w-4 h-4 text-slate-500 mx-2" />
                     <div className="text-right">
-                      <p className="text-xs text-text-secondary mb-1">Total Loan</p>
-                      <p className="font-semibold">{formatCurrency(debt.total_amount)}</p>
+                      <p className="text-xs text-slate-400 mb-0.5">Total</p>
+                      <p className="font-semibold tabular-nums">{formatCurrency(debt.total_amount)}</p>
                     </div>
                   </div>
 
                   <div className="mt-4 flex justify-between items-center">
                     <button 
                       onClick={() => handleDelete(debt.id)}
-                      className="p-2 text-text-secondary hover:text-error transition-colors"
+                      className="p-2 text-slate-400 hover:text-rose-400 transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                     {!isPaidOff ? (
                       <button 
                         onClick={() => setPaymentModalOpen(debt.id)}
-                        className="px-4 py-2 bg-indigo-500 hover:bg-indigo-600 text-white text-sm font-medium rounded-xl transition-colors"
+                        className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold rounded-xl transition-colors"
                       >
-                        Log Payment
+                        Add Payment
                       </button>
                     ) : (
-                      <span className="px-4 py-2 bg-emerald-500/20 text-emerald-400 text-sm font-medium rounded-xl flex items-center gap-1">
-                        <CheckCircle2 className="w-4 h-4" /> Fully Paid
+                      <span className="px-3 py-1.5 bg-emerald-500/15 text-emerald-400 text-xs font-medium rounded-xl flex items-center gap-1">
+                        <CheckCircle2 className="w-4 h-4" /> Paid Off
                       </span>
                     )}
                   </div>
@@ -252,9 +250,9 @@ export default function DebtsPage() {
                           initial={{ opacity: 0, scale: 0.95 }}
                           animate={{ opacity: 1, scale: 1 }}
                           exit={{ opacity: 0, scale: 0.95 }}
-                          className="w-full max-w-sm glass border border-white/10 rounded-3xl p-6"
+                          className="w-full max-w-sm bg-[#121826] border border-white/[0.08] rounded-2xl p-6 shadow-2xl"
                         >
-                          <h3 className="text-xl font-display font-semibold mb-4 text-white">Log Payment</h3>
+                          <h3 className="text-lg font-display font-semibold mb-4 text-white">Add Payment</h3>
                           <form onSubmit={(e) => handlePaymentSubmit(e, debt.id, debt.paid_amount, debt.total_amount)}>
                             <div className="mb-4">
                               <label className="block text-sm text-text-secondary mb-2">Amount Paid</label>
@@ -281,7 +279,7 @@ export default function DebtsPage() {
                               </button>
                               <button
                                 type="submit"
-                                className="flex-1 py-3 bg-indigo-500 text-white rounded-2xl font-medium shadow-[0_0_20px_rgba(99,102,241,0.4)]"
+                                className="flex-1 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl font-semibold"
                               >
                                 Save
                               </button>
@@ -291,7 +289,7 @@ export default function DebtsPage() {
                       </div>
                     )}
                   </AnimatePresence>
-                </motion.div>
+                </div>
               );
             })
           )}
@@ -368,9 +366,9 @@ export default function DebtsPage() {
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="w-full py-4 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-2xl font-semibold shadow-[0_0_20px_rgba(99,102,241,0.4)] disabled:opacity-50"
+                      className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl font-semibold disabled:opacity-50"
                     >
-                      {isSubmitting ? 'Creating...' : 'Track Debt'}
+                      {isSubmitting ? 'Saving...' : 'Save Loan'}
                     </button>
                   </div>
                 </form>

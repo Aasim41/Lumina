@@ -169,29 +169,29 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100]"
+            className="fixed inset-0 bg-black/75 z-[100]"
           />
           <motion.div
             initial={{ opacity: 0, y: 100 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: "100%" }}
-            className="fixed inset-x-0 bottom-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:max-w-md w-full bg-surface border border-white/10 rounded-t-3xl sm:rounded-3xl p-6 z-[100] flex flex-col shadow-2xl pb-safe max-h-[85dvh] overflow-y-auto"
+            className="fixed inset-x-0 bottom-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:max-w-md w-full bg-[#121826] border border-white/[0.08] rounded-t-3xl sm:rounded-3xl p-6 z-[100] flex flex-col shadow-2xl pb-safe max-h-[85dvh] overflow-y-auto"
           >
             <div className="flex justify-between items-center mb-6">
               <div className="flex items-center space-x-2">
                 <Settings className="w-5 h-5 text-emerald-400" />
-                <h2 className="text-xl font-bold text-white">App Settings</h2>
+                <h2 className="text-lg font-bold text-white">Settings</h2>
               </div>
-              <button onClick={onClose} className="p-2 bg-white/5 rounded-full text-text-secondary hover:text-white transition-colors">
+              <button onClick={onClose} className="p-2 bg-white/[0.06] rounded-full text-slate-400 hover:text-white transition-colors">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="space-y-4">
               {/* Currency Selector */}
-              <div className="bg-white/5 border border-white/10 p-4 rounded-2xl">
-                <h3 className="text-sm font-semibold text-white mb-4">Preferred Currency</h3>
-                <div className="grid grid-cols-2 gap-3">
+              <div className="bg-[#171F30] border border-white/[0.06] p-4 rounded-2xl">
+                <h3 className="text-sm font-semibold text-white mb-3">Currency</h3>
+                <div className="grid grid-cols-2 gap-2.5">
                   {currencies.map(c => {
                     const Icon = c.icon;
                     const isActive = (user?.preferred_currency || 'INR') === c.code;
@@ -200,10 +200,10 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
                         key={c.code}
                         onClick={() => handleCurrencyChange(c.code)}
                         disabled={loading}
-                        className={`p-3 rounded-xl flex items-center space-x-2 border transition-all ${
+                        className={`p-3 rounded-xl flex items-center space-x-2 border transition-colors ${
                           isActive 
-                            ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.2)]'
-                            : 'bg-white/5 border-white/10 text-text-secondary hover:bg-white/10 hover:text-white'
+                            ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-400'
+                            : 'bg-[#121826] border-white/[0.06] text-slate-400 hover:text-white'
                         }`}
                       >
                         {loading && !isActive ? (
@@ -219,42 +219,42 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
               </div>
 
               {/* Budget Settings */}
-              <div className="bg-white/5 border border-white/10 p-4 rounded-2xl space-y-4">
-                <h3 className="text-sm font-semibold text-white">Active Budget</h3>
+              <div className="bg-[#171F30] border border-white/[0.06] p-4 rounded-2xl space-y-3.5">
+                <h3 className="text-sm font-semibold text-white">Monthly Budget</h3>
                 
                 <div>
-                  <label className="block text-xs font-medium text-text-secondary mb-1">Budget Amount</label>
+                  <label className="block text-xs font-medium text-slate-400 mb-1">Budget Amount</label>
                   <input
                     type="number"
                     value={budgetAmount}
                     onChange={(e) => setBudgetAmount(e.target.value)}
-                    className="w-full bg-black/20 border border-white/10 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-1 focus:ring-emerald-500/50"
+                    className="w-full bg-[#0A0E17] border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-emerald-500/50"
                   />
                 </div>
                 
                 <div>
-                  <label className="block text-xs font-medium text-text-secondary mb-1">Cycle Duration (Days)</label>
+                  <label className="block text-xs font-medium text-slate-400 mb-1">Budget Days</label>
                   <input
                     type="number"
                     value={budgetDays}
                     onChange={(e) => setBudgetDays(e.target.value)}
-                    className="w-full bg-black/20 border border-white/10 rounded-xl px-3 py-2 text-white focus:outline-none focus:ring-1 focus:ring-emerald-500/50"
+                    className="w-full bg-[#0A0E17] border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-emerald-500/50"
                   />
                 </div>
 
                 <button
                   onClick={handleUpdateBudget}
                   disabled={savingBudget}
-                  className="w-full py-2 bg-emerald-500/20 text-emerald-400 border border-emerald-500/50 rounded-xl font-medium flex items-center justify-center transition-all hover:bg-emerald-500/30"
+                  className="w-full py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl font-semibold text-sm flex items-center justify-center transition-colors"
                 >
                   {savingBudget ? <Spinner className="w-4 h-4 mr-2" /> : null}
-                  Update Active Budget
+                  Save Budget
                 </button>
               </div>
 
               {/* Audio & Haptic Feedback */}
-              <div className="bg-white/5 border border-white/10 p-4 rounded-2xl space-y-3">
-                <h3 className="text-sm font-semibold text-white">Audio & Haptic Feedback</h3>
+              <div className="bg-[#171F30] border border-white/[0.06] p-4 rounded-2xl space-y-3">
+                <h3 className="text-sm font-semibold text-white">Sound & Vibration</h3>
                 
                 {/* Sound Effects Toggle */}
                 <div className="flex items-center justify-between py-1">

@@ -42,16 +42,16 @@ export function SaveMoneyModal({ isOpen, onClose, onSuccess }: { isOpen: boolean
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/80 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/80"
             onClick={onClose}
           />
           
           <motion.div
-            initial={{ scale: 0.9, opacity: 0, y: 20 }}
+            initial={{ scale: 0.94, opacity: 0, y: 20 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
-            exit={{ scale: 0.9, opacity: 0, y: 20 }}
+            exit={{ scale: 0.94, opacity: 0, y: 20 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="w-full max-w-sm glass p-8 rounded-3xl border border-[#10b981]/20 shadow-2xl shadow-[#10b981]/20 relative z-10 text-center"
+            className="w-full max-w-sm bg-[#121826] p-7 rounded-2xl border border-white/[0.08] shadow-2xl relative z-10 text-center"
           >
             <div className="w-16 h-16 bg-[#10b981]/20 rounded-full flex items-center justify-center mx-auto mb-4">
               <span className="text-3xl">🐷</span>

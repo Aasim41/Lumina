@@ -78,90 +78,87 @@ export default function BudgetDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground pb-24">
+    <div className="min-h-screen bg-[#0A0E17] text-white pb-24">
       {/* Header */}
-      <div className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-white/5 p-4 pt-14 flex items-center justify-between">
+      <div className="sticky top-0 z-30 bg-[#0A0E17] border-b border-white/[0.06] px-5 pb-4 pt-14 safe-pt flex items-center justify-between">
         <div className="flex items-center gap-3">
           <button
             onClick={() => appBack('/')}
-            className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white transition-all active:scale-95 cursor-pointer"
-            title="Go Back"
+            className="p-2 rounded-xl bg-[#121826] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+            title="Back"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
-            <h1 className="text-xl font-bold font-space-grotesk tracking-tight">Category Budgets & Bills</h1>
-            <p className="text-xs text-white/50">Spending limits & recurring subscriptions</p>
+            <h1 className="text-xl font-display font-bold">Budgets & Bills</h1>
+            <p className="text-xs text-slate-400">Monthly category limits & subscriptions</p>
           </div>
         </div>
-        <button onClick={fetchData} className="p-2 glass-panel rounded-full hover:bg-white/10 transition-colors">
-          <RefreshCw className="w-5 h-5" />
+        <button onClick={fetchData} className="p-2 bg-[#121826] border border-white/[0.08] rounded-xl text-slate-300 hover:text-white transition-colors">
+          <RefreshCw className="w-4 h-4" />
         </button>
       </div>
 
-      <div className="p-4 space-y-8">
+      <div className="p-4 space-y-6">
         
         {/* Category Spending Limits Section */}
         <section>
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-space-grotesk font-semibold flex items-center gap-2">
-              <Target className="w-5 h-5 text-purple-400" />
+          <div className="flex justify-between items-center mb-3">
+            <h2 className="text-base font-display font-semibold flex items-center gap-2">
+              <Target className="w-4 h-4 text-purple-400" />
               Category Limits
             </h2>
             <button 
               onClick={() => setIsAddingBudget(!isAddingBudget)}
-              className="text-xs bg-purple-500/20 text-purple-300 px-3 py-1.5 rounded-full flex items-center gap-1 font-medium hover:bg-purple-500/30 transition-colors"
+              className="text-xs bg-emerald-500 text-slate-950 px-3 py-1.5 rounded-xl flex items-center gap-1 font-semibold hover:bg-emerald-400 transition-colors"
             >
-              <Plus className="w-3 h-3" /> New
+              <Plus className="w-3.5 h-3.5" /> Add Limit
             </button>
           </div>
 
           {isAddingBudget && (
-            <div className="glass-panel p-4 mb-4 space-y-3 relative overflow-hidden rounded-2xl">
-              <div className="absolute inset-0 bg-gradient-to-br from-purple-500/10 to-blue-500/10 pointer-events-none" />
-              <div className="relative">
-                <select 
-                  className="w-full bg-slate-900/50 border border-white/10 rounded-xl px-4 py-2 text-sm focus:outline-none focus:border-purple-500/50"
-                  value={newBudgetCategory}
-                  onChange={e => setNewBudgetCategory(e.target.value)}
+            <div className="bg-[#121826] border border-white/[0.08] p-4 mb-4 space-y-3 rounded-2xl">
+              <select 
+                className="w-full bg-[#0A0E17] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500/50"
+                value={newBudgetCategory}
+                onChange={e => setNewBudgetCategory(e.target.value)}
+              >
+                <option value="">Choose category...</option>
+                {availableCategories.map(c => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+              <input 
+                type="number" 
+                placeholder="Monthly limit (₹)"
+                className="w-full bg-[#0A0E17] border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-emerald-500/50"
+                value={newBudgetAmount}
+                onChange={e => setNewBudgetAmount(e.target.value)}
+              />
+              <div className="flex gap-2">
+                <button 
+                  onClick={handleAddBudget}
+                  className="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm py-2.5 rounded-xl transition-colors font-semibold"
                 >
-                  <option value="">Select Category...</option>
-                  {availableCategories.map(c => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-                <input 
-                  type="number" 
-                  placeholder="Monthly Limit (₹)"
-                  className="w-full bg-slate-900/50 border border-white/10 rounded-xl px-4 py-2 text-sm mt-3 focus:outline-none focus:border-purple-500/50"
-                  value={newBudgetAmount}
-                  onChange={e => setNewBudgetAmount(e.target.value)}
-                />
-                <div className="flex gap-2 mt-3">
-                  <button 
-                    onClick={handleAddBudget}
-                    className="flex-1 bg-purple-600 hover:bg-purple-500 text-white text-sm py-2 rounded-xl transition-colors font-medium"
-                  >
-                    Save
-                  </button>
-                  <button 
-                    onClick={() => setIsAddingBudget(false)}
-                    className="px-4 bg-slate-800 hover:bg-slate-700 text-white text-sm py-2 rounded-xl transition-colors"
-                  >
-                    Cancel
-                  </button>
-                </div>
+                  Save
+                </button>
+                <button 
+                  onClick={() => setIsAddingBudget(false)}
+                  className="px-4 bg-[#171F30] hover:bg-white/10 text-slate-300 text-sm py-2.5 rounded-xl transition-colors"
+                >
+                  Cancel
+                </button>
               </div>
             </div>
           )}
 
           {!loading && budgets.length === 0 && !isAddingBudget && (
-            <div className="text-center py-8 text-white/40 text-sm">
-              No category budgets set yet.<br/>Click "New" to start the envelope system.
+            <div className="bg-[#121826] border border-white/[0.07] rounded-2xl text-center py-8 px-4 text-slate-400 text-sm">
+              No category limits set yet.
             </div>
           )}
 
-          <div className="space-y-4">
+          <div className="space-y-3">
             {budgets.map(b => {
               const totalLimit = b.amount + b.rollover_balance;
               const percent = Math.min((b.spent_this_month / totalLimit) * 100, 100);
@@ -169,47 +166,46 @@ export default function BudgetDashboard() {
               const isDanger = percent >= 100;
               
               let barColor = "bg-emerald-500";
-              if (isWarning) barColor = "bg-orange-500";
+              if (isWarning) barColor = "bg-amber-500";
               if (isDanger) barColor = "bg-rose-500";
 
               return (
-                <div key={b.id} className="glass-panel p-4 rounded-2xl relative overflow-hidden group">
-                  {/* Delete Button (visible on hover or focus) */}
+                <div key={b.id} className="bg-[#121826] border border-white/[0.07] p-4 rounded-2xl relative">
                   <button 
                     onClick={() => handleDeleteBudget(b.id)}
-                    className="absolute top-4 right-4 text-white/30 hover:text-rose-400 transition-colors"
+                    className="absolute top-4 right-4 text-slate-500 hover:text-rose-400 transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
 
-                  <div className="flex justify-between mb-2 pr-8">
-                    <span className="font-medium text-sm">{b.category}</span>
-                    <span className="text-sm font-semibold">
-                      {formatCurrency(b.spent_this_month)} <span className="text-white/40 font-normal">/ {formatCurrency(totalLimit)}</span>
+                  <div className="flex justify-between mb-2.5 pr-8">
+                    <span className="font-medium text-sm text-white">{b.category}</span>
+                    <span className="text-sm font-semibold tabular-nums">
+                      {formatCurrency(b.spent_this_month)} <span className="text-slate-400 font-normal">/ {formatCurrency(totalLimit)}</span>
                     </span>
                   </div>
                   
                   {/* Progress Bar */}
-                  <div className="h-2 w-full bg-slate-900 rounded-full overflow-hidden mb-2">
-                    <div className={`h-full ${barColor} transition-all duration-1000 ease-out`} style={{ width: `${percent}%` }} />
+                  <div className="h-2 w-full bg-[#0A0E17] rounded-full overflow-hidden">
+                    <div className={`h-full ${barColor} transition-all duration-700`} style={{ width: `${percent}%` }} />
                   </div>
                   
-                  <div className="flex justify-between items-center text-xs">
-                    {b.rollover_balance > 0 ? (
-                      <span className="text-emerald-400/80">+{formatCurrency(b.rollover_balance)} rollover</span>
-                    ) : b.rollover_balance < 0 ? (
-                      <span className="text-rose-400/80">-{formatCurrency(Math.abs(b.rollover_balance))} debt</span>
-                    ) : (
-                      <span className="text-white/40">No rollover</span>
-                    )}
+                  {(b.rollover_balance !== 0 || isWarning || isDanger) && (
+                    <div className="flex justify-between items-center text-xs mt-2.5">
+                      {b.rollover_balance > 0 ? (
+                        <span className="text-emerald-400">+{formatCurrency(b.rollover_balance)} left from last month</span>
+                      ) : b.rollover_balance < 0 ? (
+                        <span className="text-rose-400">-{formatCurrency(Math.abs(b.rollover_balance))} over last month</span>
+                      ) : <span />}
 
-                    {(isWarning || isDanger) && (
-                      <span className={`flex items-center gap-1 ${isDanger ? 'text-rose-400' : 'text-orange-400'}`}>
-                        <AlertCircle className="w-3 h-3" />
-                        {isDanger ? 'Limit Exceeded' : 'Nearing Limit'}
-                      </span>
-                    )}
-                  </div>
+                      {(isWarning || isDanger) && (
+                        <span className={`flex items-center gap-1 ${isDanger ? 'text-rose-400' : 'text-amber-400'}`}>
+                          <AlertCircle className="w-3 h-3" />
+                          {isDanger ? 'Over limit' : 'Close to limit'}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
               )
             })}
@@ -218,31 +214,31 @@ export default function BudgetDashboard() {
 
         {/* Subscriptions Section */}
         <section>
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-lg font-space-grotesk font-semibold flex items-center gap-2">
-              <RefreshCw className="w-5 h-5 text-sky-400" />
-              Active Subscriptions
+          <div className="flex justify-between items-center mb-3">
+            <h2 className="text-base font-display font-semibold flex items-center gap-2">
+              <RefreshCw className="w-4 h-4 text-sky-400" />
+              Subscriptions
             </h2>
           </div>
 
           {!loading && subscriptions.length === 0 && (
-            <div className="text-center py-8 text-white/40 text-sm">
-              No active subscriptions found.
+            <div className="bg-[#121826] border border-white/[0.07] rounded-2xl text-center py-8 text-slate-400 text-sm">
+              No subscriptions added yet.
             </div>
           )}
 
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {subscriptions.map(s => (
-              <div key={s.id} className="glass-panel p-4 flex items-center justify-between rounded-2xl group">
+              <div key={s.id} className="bg-[#121826] border border-white/[0.07] p-4 flex items-center justify-between rounded-2xl">
                 <div>
-                  <h3 className="font-medium">{s.merchant}</h3>
-                  <p className="text-xs text-white/50">Bills on day {s.billing_day}</p>
+                  <h3 className="font-medium text-sm text-white">{s.merchant}</h3>
+                  <p className="text-xs text-slate-400">Day {s.billing_day} every month</p>
                 </div>
-                <div className="flex items-center gap-4">
-                  <span className="font-semibold text-sky-300">{formatCurrency(s.amount)}</span>
+                <div className="flex items-center gap-3">
+                  <span className="font-semibold text-sm text-white tabular-nums">{formatCurrency(s.amount)}</span>
                   <button 
                     onClick={() => handleDeleteSub(s.id)}
-                    className="p-2 text-white/30 hover:text-rose-400 hover:bg-rose-500/10 rounded-full transition-colors"
+                    className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg transition-colors"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
