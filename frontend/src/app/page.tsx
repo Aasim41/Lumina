@@ -15,6 +15,7 @@ import { AnimatedCounter } from '@/components/AnimatedCounter';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 
+import { MiniCalendar } from '@/components/MiniCalendar';
 import { SaveMoneyModal } from '@/components/SaveMoneyModal';
 import { SubscriptionModal } from '@/components/SubscriptionModal';
 import { RolloverModal } from '@/components/RolloverModal';
@@ -141,7 +142,7 @@ export default function Dashboard() {
   const totalSaved = summary?.total_saved_this_month || 0;
   const totalSubscriptions = summary?.total_subscriptions_this_month || 0;
   const budget = user?.monthly_budget || 0;
-  const remaining = budget - totalSpent - totalSubscriptions;
+  const remaining = Math.round((budget - totalSpent - totalSubscriptions) * 100) / 100;
   const progressPercent = budget > 0 ? Math.min(((totalSpent + totalSubscriptions) / budget) * 100, 100) : 0;
   
   useEffect(() => {
@@ -632,6 +633,7 @@ export default function Dashboard() {
           </header>
 
           <div className="px-4 sm:px-6 space-y-4 pb-24">
+            <MiniCalendar />
             <UpcomingBillsCard />
 
             <AnimatePresence>
@@ -818,7 +820,8 @@ export default function Dashboard() {
                     
                     <div className="space-y-4">
                       {goals.slice(0, 2).map((goal: any) => {
-                        const progress = Math.min((goal.current_amount / goal.target_amount) * 100, 100);
+                        const saved = goal.saved_amount ?? goal.current_amount ?? 0;
+                        const progress = goal.target_amount > 0 ? Math.min((saved / goal.target_amount) * 100, 100) : 0;
                         return (
                           <div key={goal.id}>
                             <div className="flex justify-between items-end mb-1.5 text-sm">

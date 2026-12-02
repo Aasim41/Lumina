@@ -3,7 +3,7 @@ import { parseMultipleSMS, ParsedTransaction } from '@/lib/smsParser';
 import { categorize } from '@/lib/categorizer';
 import { cleanMerchantName, normalizeAmount } from '@/lib/cleaner';
 import { db, DBTransaction, generateId, nowISO, toPaise } from '@/lib/db';
-import { invalidateTransactionCache } from '@/lib/api';
+import { invalidateTransactionCache, isVaultRoundUpEnabled } from '@/lib/api';
 import { isAuthenticated, getUser } from '@/lib/auth';
 import { parseBillFromSMS, saveTrackedBill } from '@/lib/billTracker';
 import toast from 'react-hot-toast';
@@ -219,7 +219,31 @@ async function syncTransactions(parsed: ParsedTransaction[]): Promise<{
 
   // C. Atomic batch write to Dexie
   if (txnsToInsert.length > 0) {
-    await db.transactions.bulkAdd(txnsToInsert);
+    // Also queue anonymous spare-change round-ups for real SMS expenses
+    const vaultRoundUpTxns: DBTransaction[] = [];
+    if (isVaultRoundUpEnabled()) {
+      for (const realTxn of txnsToInsert) {
+        if (realTxn.type === 'debit' && !['Savings', 'SecretVault', 'SecretVault_Processed'].includes(realTxn.category)) {
+          const roundUp = Math.round((Math.ceil(realTxn.amount / 10) * 10 - realTxn.amount) * 100) / 100;
+          if (roundUp > 0 && roundUp < 10) {
+            vaultRoundUpTxns.push({
+              id: generateId(),
+              user_id: userId,
+              date: realTxn.date,
+              merchant_raw: 'Spare Change Round-Up',
+              merchant_clean: 'Spare Change Stash',
+              amount: roundUp,
+              currency: 'INR',
+              category: 'SecretVault',
+              type: 'debit',
+              source: 'auto_roundup',
+              created_at: nowISO(),
+            });
+          }
+        }
+      }
+    }
+    await db.transactions.bulkAdd([...txnsToInsert, ...vaultRoundUpTxns]);
   }
 
   // D. Update reconciled pending items

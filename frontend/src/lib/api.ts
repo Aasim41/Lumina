@@ -6,7 +6,7 @@
  * calling the FastAPI backend.
  */
 
-import { db, generateId, nowISO, todayISO } from './db';
+import { db, generateId, nowISO, todayISO, toPaise, fromPaise } from './db';
 import type { DBTransaction, DBUser } from './db';
 import { isAuthenticated, getUser } from './auth';
 import { categorize, recordCategoryCorrection } from './categorizer';
@@ -27,6 +27,8 @@ import {
   computeGoalMetrics,
   syncRollover,
   computeSpentThisMonth,
+  EXCLUDED_EXPENSE_CATEGORIES,
+  isCreditTransaction,
 } from './analytics';
 
 // ── Helpers ────────────────────────────────────────────────────────
@@ -398,7 +400,10 @@ export const getTopMerchants = async () => {
 
 export const getForecast = async () => {
   const txns = await getCachedTransactions();
-  return forecastSpending(txns.map(t => ({ date: t.date, category: t.category, amount: t.amount })));
+  const expensesOnly = txns.filter(
+    t => !EXCLUDED_EXPENSE_CATEGORIES.includes(t.category) && !isCreditTransaction(t)
+  );
+  return forecastSpending(expensesOnly.map(t => ({ date: t.date, category: t.category, amount: t.amount })));
 };
 
 export const getInsights = async () => {
@@ -431,9 +436,10 @@ export const exportCSV = async () => {
 
 export const exportPDF = async (periodLabel?: string) => {
   const [user, txns] = await Promise.all([getLocalUser(), getCachedTransactions()]);
+  const visibleTxns = txns.filter(t => !['SecretVault', 'SecretVault_Processed'].includes(t.category));
   const { generateMonthlyStatement } = await import('./PDFGenerator');
   const label = periodLabel || new Date().toLocaleString('en-IN', { month: 'long', year: 'numeric' });
-  await generateMonthlyStatement(user, txns, label, { purpose: 'Financial & Tax Filing' });
+  await generateMonthlyStatement(user, visibleTxns, label, { purpose: 'Financial & Tax Filing' });
 };
 
 // ── Subscriptions ─────────────────────────────────────────────────
@@ -828,6 +834,7 @@ export const autoDeductStealth = async () => {
 
   const txn: DBTransaction = {
     id: generateId(),
+    user_id: user?.id,
     date: today,
     merchant_raw: 'Daily Secret Stash',
     merchant_clean: 'Daily Secret Stash',
@@ -850,9 +857,11 @@ export const getVaultDetails = async () => {
   const [user, allTxns] = await Promise.all([getLocalUser(), db.transactions.toArray()]);
   const vaultTxns = allTxns.filter(t => ['SecretVault', 'SecretVault_Processed'].includes(t.category));
   const activeStashTxns = vaultTxns.filter(t => t.category === 'SecretVault');
-  const activeStash = Math.round(activeStashTxns.reduce((sum, t) => sum + t.amount, 0) * 100) / 100;
-  const permanentBalance = Math.round((user?.vault_balance || 0) * 100) / 100;
-  const totalBalance = Math.round((permanentBalance + activeStash) * 100) / 100;
+  const activeStashPaise = activeStashTxns.reduce((sum, t) => sum + toPaise(t.amount), 0);
+  const permanentPaise = toPaise(user?.vault_balance || 0);
+  const activeStash = fromPaise(activeStashPaise);
+  const permanentBalance = fromPaise(permanentPaise);
+  const totalBalance = fromPaise(permanentPaise + activeStashPaise);
 
   const recentDeposits = [...vaultTxns]
     .sort((a, b) => new Date(b.created_at || b.date).getTime() - new Date(a.created_at || a.date).getTime())
@@ -869,15 +878,16 @@ export const getVaultDetails = async () => {
 };
 
 export const depositToVault = async (amount: number) => {
-  const normAmount = Math.round(Math.abs(amount) * 100) / 100;
+  const normAmount = fromPaise(toPaise(Math.abs(amount)));
   if (normAmount <= 0) throw new Error('Invalid deposit amount');
 
   const user = await getLocalUser();
-  const newVault = Math.round(((user.vault_balance || 0) + normAmount) * 100) / 100;
+  const newVault = fromPaise(toPaise(user.vault_balance || 0) + toPaise(normAmount));
   await db.users.update(user.id!, { vault_balance: newVault });
 
   const txn: DBTransaction = {
     id: generateId(),
+    user_id: user.id,
     date: todayISO(),
     merchant_raw: 'Secret Vault Deposit',
     merchant_clean: 'Secret Vault Deposit',
@@ -894,35 +904,38 @@ export const depositToVault = async (amount: number) => {
 };
 
 export const withdrawFromVault = async (amount: number) => {
-  const normAmount = Math.round(Math.abs(amount) * 100) / 100;
+  const normAmount = fromPaise(toPaise(Math.abs(amount)));
   if (normAmount <= 0) throw new Error('Invalid withdrawal amount');
 
   const user = await getLocalUser();
   const allTxns = await db.transactions.toArray();
   const activeStashTxns = allTxns.filter(t => t.category === 'SecretVault');
-  const activeStash = activeStashTxns.reduce((sum, t) => sum + t.amount, 0);
-  const totalAvailable = (user.vault_balance || 0) + activeStash;
+  const activeStashPaise = activeStashTxns.reduce((sum, t) => sum + toPaise(t.amount), 0);
+  const totalAvailablePaise = toPaise(user.vault_balance || 0) + activeStashPaise;
+  const deductPaise = toPaise(normAmount);
 
-  if (normAmount > totalAvailable) {
+  if (deductPaise > totalAvailablePaise) {
     throw new Error('Withdrawal amount exceeds total vault balance');
   }
 
   // Deduct from permanent balance first, then active stash
-  let remainingToDeduct = normAmount;
-  if ((user.vault_balance || 0) >= remainingToDeduct) {
-    const newPermanent = Math.round(((user.vault_balance || 0) - remainingToDeduct) * 100) / 100;
+  let remainingToDeduct = deductPaise;
+  const userVaultPaise = toPaise(user.vault_balance || 0);
+  if (userVaultPaise >= remainingToDeduct) {
+    const newPermanent = fromPaise(userVaultPaise - remainingToDeduct);
     await db.users.update(user.id!, { vault_balance: newPermanent });
     remainingToDeduct = 0;
   } else {
-    remainingToDeduct -= (user.vault_balance || 0);
+    remainingToDeduct -= userVaultPaise;
     await db.users.update(user.id!, { vault_balance: 0 });
     for (const st of activeStashTxns) {
       if (remainingToDeduct <= 0) break;
-      if (st.amount <= remainingToDeduct) {
-        remainingToDeduct -= st.amount;
+      const stPaise = toPaise(st.amount);
+      if (stPaise <= remainingToDeduct) {
+        remainingToDeduct -= stPaise;
         await db.transactions.delete(st.id!);
       } else {
-        const newAmt = Math.round((st.amount - remainingToDeduct) * 100) / 100;
+        const newAmt = fromPaise(stPaise - remainingToDeduct);
         await db.transactions.update(st.id!, { amount: newAmt });
         remainingToDeduct = 0;
       }
@@ -930,12 +943,13 @@ export const withdrawFromVault = async (amount: number) => {
   }
 
   // Add the withdrawn amount back to the monthly budget
-  const newBudget = Math.round(((user.monthly_budget || 0) + normAmount) * 100) / 100;
+  const newBudget = fromPaise(toPaise(user.monthly_budget || 0) + deductPaise);
   await db.users.update(user.id!, { monthly_budget: newBudget });
 
   // Record an audit credit transaction
   const txn: DBTransaction = {
     id: generateId(),
+    user_id: user.id,
     date: todayISO(),
     merchant_raw: 'Secret Vault Withdrawal',
     merchant_clean: 'Secret Vault Withdrawal',
@@ -960,7 +974,7 @@ export const getRolloverStatus = async () => {
 
   const allTxns = await db.transactions.toArray();
   const txns = allTxns.filter(t => t.category === 'SecretVault' && t.date < startThisMonth);
-  const totalSaved = Math.round(txns.reduce((sum, t) => sum + t.amount, 0) * 100) / 100;
+  const totalSaved = fromPaise(txns.reduce((sum, t) => sum + toPaise(t.amount), 0));
 
   return { has_unprocessed_savings: totalSaved > 0, amount: totalSaved };
 };
@@ -972,16 +986,16 @@ export const processRollover = async (action: string) => {
   const allTxns = await db.transactions.toArray();
   const txns = allTxns.filter(t => t.category === 'SecretVault' && t.date < startThisMonth);
 
-  const totalSaved = Math.round(txns.reduce((sum, t) => sum + t.amount, 0) * 100) / 100;
+  const totalSaved = fromPaise(txns.reduce((sum, t) => sum + toPaise(t.amount), 0));
   if (totalSaved <= 0) return { status: 'no_savings' };
 
   const user = await getLocalUser();
 
   if (action === 'budget') {
-    const newBudget = Math.round(((user.monthly_budget || 0) + totalSaved) * 100) / 100;
+    const newBudget = fromPaise(toPaise(user.monthly_budget || 0) + toPaise(totalSaved));
     await db.users.update(user.id!, { monthly_budget: newBudget });
   } else if (action === 'vault') {
-    const newVault = Math.round(((user.vault_balance || 0) + totalSaved) * 100) / 100;
+    const newVault = fromPaise(toPaise(user.vault_balance || 0) + toPaise(totalSaved));
     await db.users.update(user.id!, { vault_balance: newVault });
   } else {
     return { error: 'Invalid action' };

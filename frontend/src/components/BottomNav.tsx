@@ -23,7 +23,6 @@ import { soundFX } from '@/lib/soundFx';
 import toast from 'react-hot-toast';
 
 const MORE_TABS = [
-  { name: 'Estimate', href: '/forecast/', path: '/forecast', icon: Sparkles, color: '#a855f7', desc: 'Next month spending' },
   { name: 'Goals', href: '/goals/', path: '/goals', icon: Target, color: '#f59e0b', desc: 'Savings targets' },
   { name: 'Splits', href: '/splits/', path: '/splits', icon: Users, color: '#10b981', desc: 'Split bills with friends' },
   { name: 'Loans', href: '/debts/', path: '/debts', icon: Landmark, color: '#3b82f6', desc: 'EMIs & money owed' },

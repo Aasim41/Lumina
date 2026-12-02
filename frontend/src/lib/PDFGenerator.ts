@@ -42,12 +42,17 @@ export async function generateMonthlyStatement(
   // Helper function to detect credit
   const isCredit = (t: Transaction) => t.type === 'credit' || ['Income', 'Salary', 'Refund'].includes(t.category);
 
+  // Keep Secret Vault transactions 100% anonymous and excluded from PDF reports
+  const visibleTransactions = transactions.filter(
+    (txn) => !['SecretVault', 'SecretVault_Processed'].includes(txn.category)
+  );
+
   // 1. Calculate Core Totals & Metrics
   let totalDebits = 0;
   let totalCredits = 0;
   const categoryMap: Record<string, { amount: number; count: number }> = {};
 
-  transactions.forEach((txn) => {
+  visibleTransactions.forEach((txn) => {
     if (isCredit(txn)) {
       totalCredits += txn.amount;
     } else {
@@ -172,7 +177,7 @@ export async function generateMonthlyStatement(
   doc.setTextColor(30, 41, 59);
   doc.text('Itemized Transaction Ledger', 14, currentY);
 
-  const sortedTxns = [...transactions].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const sortedTxns = [...visibleTransactions].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
   const ledgerRows = sortedTxns.map((txn) => {
     const isCreditTx = isCredit(txn);

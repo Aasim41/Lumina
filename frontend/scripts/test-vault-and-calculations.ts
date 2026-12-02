@@ -1,8 +1,9 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { toPaise, fromPaise, splitPaiseEqually, todayISO } from '../src/lib/db';
+import { db, toPaise, fromPaise, splitPaiseEqually, todayISO, generateId, nowISO } from '../src/lib/db';
 import { cleanMerchantName, normalizeAmount } from '../src/lib/cleaner';
-import { EXCLUDED_EXPENSE_CATEGORIES, getBudgetCycle } from '../src/lib/analytics';
+import { EXCLUDED_EXPENSE_CATEGORIES, getBudgetCycle, computeSummary, computeWrapUp } from '../src/lib/analytics';
+import { guestLogin, createTransaction, getTransactions, autoDeductStealth } from '../src/lib/api';
 
 console.log('========================================================');
 console.log('🧪 RUNNING SECRET VAULT & FINANCIAL CALCULATIONS AUDIT');
@@ -92,6 +93,62 @@ assert.strictEqual(calcRoundUp(100), 0, '₹100 is exact multiple of 10, spare c
 assert.strictEqual(calcRoundUp(52.40), 7.60, '₹52.40 must round up to ₹60 (spare change ₹7.60)');
 console.log('✅ [PASS] Spare change round-up calculations verified with exact paise accuracy');
 
-console.log('\n========================================================');
-console.log('🏁 ALL SECRET VAULT & MONEY CALCULATION AUDITS PASSED! 100%');
-console.log('========================================================\n');
+// 7. Live Dexie Anonymity, Float Precision & WrapUp E2E Check
+console.log('\n--- 7. Live Anonymity, Paise Float Precision & WrapUp ---');
+async function runLiveVaultAudit() {
+  await db.users.clear();
+  await db.transactions.clear();
+
+  const loginRes = await guestLogin({
+    name: 'Audit User',
+    age: 25,
+    dob: '2001-01-01',
+    monthly_budget: 10000,
+  });
+  const testUser = loginRes.user;
+
+  // Enable round-ups explicitly in test harness
+  localStorage.setItem('lumina_vault_roundup', 'true');
+  localStorage.setItem('lumina_vault_autosave', 'true');
+
+  // Floating point trap: 10.10 + 20.20 = 30.30 (NOT 30.300000000000004)
+  await createTransaction({ date: todayISO(), merchant: 'Cafe A', amount: 10.10, type: 'debit', category: 'Food & Dining' });
+  await createTransaction({ date: todayISO(), merchant: 'Cafe B', amount: 20.20, type: 'debit', category: 'Food & Dining' });
+  // Credit transaction should not count as an expense in summary or wrap-up
+  await createTransaction({ date: todayISO(), merchant: 'TechCorp', amount: 50000, type: 'credit', category: 'Salary' });
+
+  // Run daily stealth auto-deduct
+  const stealthRes = await autoDeductStealth();
+  assert.strictEqual(stealthRes.status, 'deducted', 'Daily stealth stash must deduct once');
+  assert.ok((stealthRes.amount || 0) >= 10 && (stealthRes.amount || 0) <= 35, 'Stealth amount must be between ₹10 and ₹35');
+
+  // Calling again same day must not double deduct
+  const stealthAgain = await autoDeductStealth();
+  assert.strictEqual(stealthAgain.status, 'already_deducted', 'Must not deduct stealth twice on same day');
+
+  // Verify Secret Vault is 100% hidden from getTransactions()
+  const visibleTxns = await getTransactions();
+  assert.strictEqual(visibleTxns.length, 3, 'getTransactions must hide all SecretVault round-ups and stealth stashes');
+  assert.ok(visibleTxns.every(t => !['SecretVault', 'SecretVault_Processed'].includes(t.category)), 'Zero vault rows visible in public transactions');
+
+  // Verify summary calculations
+  const summary = await computeSummary(testUser);
+  assert.strictEqual(summary.total_this_month, 30.3, '10.10 + 20.20 must equal exact 30.3 with zero float drift');
+  assert.strictEqual(summary.total_income_this_month, 50000, 'Income must equal ₹50,000');
+  assert.strictEqual(summary.transaction_count, 2, 'transaction_count must count only visible expenses and hide secret vault');
+  assert.ok(summary.vault_balance > 0, 'Secret vault balance must accumulate round-ups + daily stealth');
+
+  // Verify wrap-up excludes Salary & SecretVault from expenses
+  const wrapUp = await computeWrapUp();
+  assert.strictEqual(wrapUp.total_spent, 30.3, 'WrapUp total_spent must exclude Salary and SecretVault');
+  assert.strictEqual(wrapUp.total_income, 50000, 'WrapUp total_income must equal ₹50,000');
+
+  localStorage.removeItem('lumina_vault_roundup');
+  console.log('✅ [PASS] Secret Vault anonymity, paise precision (₹30.30 exact), and WrapUp math verified');
+
+  console.log('\n========================================================');
+  console.log('🏁 ALL SECRET VAULT & MONEY CALCULATION AUDITS PASSED! 100%');
+  console.log('========================================================\n');
+}
+
+await runLiveVaultAudit();

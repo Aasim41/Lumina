@@ -524,7 +524,8 @@ export function csvEscape(value?: string | number | null): string {
 // ── Export Transactions as CSV ────────────────────────────────────
 
 export async function exportTransactionsCSV(): Promise<void> {
-  const transactions = await db.transactions.orderBy('date').reverse().toArray();
+  const allTransactions = await db.transactions.orderBy('date').reverse().toArray();
+  const transactions = allTransactions.filter(t => !['SecretVault', 'SecretVault_Processed'].includes(t.category));
 
   const header = 'Date,Merchant,Amount,Category,Type,Source\n';
   const rows = transactions.map(t => {
