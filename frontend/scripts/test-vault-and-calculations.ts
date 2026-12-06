@@ -143,8 +143,50 @@ async function runLiveVaultAudit() {
   assert.strictEqual(wrapUp.total_spent, 30.3, 'WrapUp total_spent must exclude Salary and SecretVault');
   assert.strictEqual(wrapUp.total_income, 50000, 'WrapUp total_income must equal ₹50,000');
 
+  // 8. Dynamic Daily Spendable Amount & Cycle Date Sync
+  console.log('\n--- 8. Dynamic Daily Spendable Amount & Time/Date Sync ---');
+  await db.transactions.clear();
+  const cycleUser = {
+    ...testUser,
+    monthly_budget: 30000,
+    budget_days: 30,
+    last_budget_update: todayISO(),
+  };
+  await db.users.update(cycleUser.id!, { monthly_budget: 30000, budget_days: 30, last_budget_update: todayISO() });
+
+  const sumFresh = await computeSummary(cycleUser);
+  assert.strictEqual(sumFresh.remaining_days, 30, 'Fresh 30-day cycle must have 30 remaining days on Day 1');
+  assert.strictEqual(sumFresh.daily_allowance, 1000, '₹30,000 / 30 days = ₹1,000/day');
+
+  // Add ₹3,000 expense -> daily spendable MUST recalculate immediately
+  await createTransaction({ date: todayISO(), merchant: 'Shopping', amount: 3000, type: 'debit', category: 'Shopping' });
+  const sumAfterExpense = await computeSummary(cycleUser);
+  assert.strictEqual(sumAfterExpense.daily_allowance, 900, 'After ₹3,000 spend, ₹27,000 / 30 days = ₹900/day');
+
+  // Custom mid-month cycle & month-boundary rollover synced to calendar date
+  const midCycleUser = {
+    ...cycleUser,
+    budget_days: 30,
+    last_budget_update: '2026-11-20',
+  };
+  const dec6 = new Date(2026, 11, 6, 12, 19, 23); // Dec 6, 2026 local noon
+  const midCycle = getBudgetCycle(midCycleUser, dec6);
+  assert.strictEqual(midCycle.elapsedDays, 17, 'Nov 20 to Dec 6 inclusive = 17 elapsed days');
+  assert.strictEqual(midCycle.remainingDays, 14, '30 - 17 + 1 = 14 days remaining');
+
+  const monthlyUserNoCustom = {
+    ...cycleUser,
+    budget_days: undefined,
+    last_budget_update: '2026-10-01',
+  };
+  const rolledDec = getBudgetCycle(monthlyUserNoCustom, dec6);
+  assert.strictEqual(rolledDec.startStr, '2026-12-01', 'Monthly cycle must roll forward to Dec 1');
+  assert.strictEqual(rolledDec.days, 31, 'December monthly cycle has 31 days');
+  assert.strictEqual(rolledDec.elapsedDays, 6, 'Dec 6 = Day 6');
+  assert.strictEqual(rolledDec.remainingDays, 26, '31 - 6 + 1 = 26 days left');
+
   localStorage.removeItem('lumina_vault_roundup');
-  console.log('✅ [PASS] Secret Vault anonymity, paise precision (₹30.30 exact), and WrapUp math verified');
+  console.log('✅ [PASS] Secret Vault anonymity, paise precision, wrap-up math & time/date daily spend sync verified');
 
   console.log('\n========================================================');
   console.log('🏁 ALL SECRET VAULT & MONEY CALCULATION AUDITS PASSED! 100%');

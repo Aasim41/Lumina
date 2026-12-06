@@ -4,12 +4,14 @@ export const EXCLUDED_EXPENSE_CATEGORIES = ['Savings', 'SecretVault', 'SecretVau
 
 function parseLocalDate(dateStr?: string): Date {
   if (!dateStr) return new Date(NaN);
-  const clean = dateStr.split('T')[0];
-  const parts = clean.split('-').map(Number);
-  if (parts.length === 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
-    return new Date(parts[0], parts[1] - 1, parts[2]);
+  const trimmed = dateStr.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    const [y, m, d] = trimmed.split('-').map(Number);
+    return new Date(y, m - 1, d);
   }
-  return new Date(dateStr);
+  const d = new Date(trimmed);
+  if (isNaN(d.getTime())) return d;
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
 function sumAmounts(items: Array<{ amount: number }>): number {
@@ -20,50 +22,57 @@ function sumAmounts(items: Array<{ amount: number }>): number {
   return fromPaise(totalPaise);
 }
 
-export function getBudgetCycle(user?: DBUser) {
-  const today = new Date();
-  const defaultStart = toLocalDateStr(new Date(today.getFullYear(), today.getMonth(), 1));
-  const startStr = (user?.last_budget_update && !isNaN(new Date(user.last_budget_update).getTime()))
-    ? user.last_budget_update
-    : defaultStart;
-  const startDate = new Date(startStr);
-  
-  let currentStart = isNaN(startDate.getTime()) ? new Date(today.getFullYear(), today.getMonth(), 1) : new Date(startDate);
-  let days = Number(user?.budget_days) || new Date(currentStart.getFullYear(), currentStart.getMonth() + 1, 0).getDate();
-  if (days <= 0 || isNaN(days)) days = 30;
-  
-  // Roll forward if currentStart is in the past by more than `days`
+export function getBudgetCycle(user?: DBUser, referenceNow?: Date) {
+  const today = referenceNow || new Date();
+  const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const parsedStart = user?.last_budget_update ? parseLocalDate(user.last_budget_update) : new Date(NaN);
+  let currentStart = !isNaN(parsedStart.getTime())
+    ? new Date(parsedStart.getFullYear(), parsedStart.getMonth(), parsedStart.getDate())
+    : new Date(today.getFullYear(), today.getMonth(), 1);
+
+  const hasCustomBudgetDays = Boolean(user?.budget_days && Number(user.budget_days) > 0);
+  const getCycleDays = (start: Date) =>
+    hasCustomBudgetDays
+      ? Number(user!.budget_days)
+      : new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
+
+  // Roll forward if currentStart is in the past by at least one full cycle
   let iters = 0;
   while (iters < 120) {
     iters++;
-    const nextStart = new Date(currentStart);
-    nextStart.setDate(nextStart.getDate() + days);
-    if (nextStart > today) break;
+    const stepDays = getCycleDays(currentStart);
+    if (stepDays <= 0 || isNaN(stepDays)) break;
+    const nextStart = new Date(currentStart.getFullYear(), currentStart.getMonth(), currentStart.getDate() + stepDays);
+    if (nextStart > todayMidnight) break;
     currentStart = nextStart;
   }
-  
-  const endDate = new Date(currentStart);
-  endDate.setDate(endDate.getDate() + days - 1);
-  
-  // Calculate how many days have passed in this cycle based on calendar day difference
-  const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const startMidnight = new Date(currentStart.getFullYear(), currentStart.getMonth(), currentStart.getDate());
-  const diffTime = todayMidnight.getTime() - startMidnight.getTime();
-  const elapsedDays = Math.max(1, Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1);
 
-  // Calculate previous cycle
-  const prevStart = new Date(currentStart);
-  prevStart.setDate(prevStart.getDate() - days);
-  const prevEnd = new Date(currentStart);
-  prevEnd.setDate(prevEnd.getDate() - 1);
-  
-  return { 
-    startStr: toLocalDateStr(currentStart), 
-    endStr: toLocalDateStr(endDate), 
+  let days = getCycleDays(currentStart);
+  if (days <= 0 || isNaN(days)) days = 30;
+
+  const endDate = new Date(currentStart.getFullYear(), currentStart.getMonth(), currentStart.getDate() + days - 1);
+
+  // Elapsed days in this cycle (1-indexed, inclusive of today)
+  const diffTime = todayMidnight.getTime() - currentStart.getTime();
+  const rawElapsed = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1;
+  const elapsedDays = Math.min(Math.max(1, rawElapsed), days);
+  const remainingDays = Math.max(1, days - elapsedDays + 1);
+
+  // Previous cycle
+  const prevDays = hasCustomBudgetDays
+    ? days
+    : new Date(currentStart.getFullYear(), currentStart.getMonth(), 0).getDate();
+  const prevStart = new Date(currentStart.getFullYear(), currentStart.getMonth(), currentStart.getDate() - prevDays);
+  const prevEnd = new Date(currentStart.getFullYear(), currentStart.getMonth(), currentStart.getDate() - 1);
+
+  return {
+    startStr: toLocalDateStr(currentStart),
+    endStr: toLocalDateStr(endDate),
     prevStartStr: toLocalDateStr(prevStart),
     prevEndStr: toLocalDateStr(prevEnd),
     days,
-    elapsedDays: Math.min(elapsedDays, days)
+    elapsedDays,
+    remainingDays,
   };
 }
 
@@ -128,17 +137,25 @@ export async function computeSummary(user: DBUser, transactions?: DBTransaction[
   const projected = daily_average * cycle.days;
   if (monthly_budget > 0 && projected < monthly_budget) badges.push('On Track');
   
-  const todayDate = new Date(todayISO());
+  const todayDate = parseLocalDate(todayISO());
   const daily_budget = monthly_budget > 0 ? monthly_budget / cycle.days : 0;
   
-  const dailyTotals: Record<string, number> = {};
+  const dailyTotalsPaise: Record<string, number> = {};
   allTransactions.forEach(t => {
     if (!excludeCats.includes(t.category) && !isCreditTransaction(t)) {
-      dailyTotals[t.date.split('T')[0]] = (dailyTotals[t.date.split('T')[0]] || 0) + t.amount;
+      const txDate = parseLocalDate(t.date);
+      if (!isNaN(txDate.getTime())) {
+        const key = toLocalDateStr(txDate);
+        dailyTotalsPaise[key] = (dailyTotalsPaise[key] || 0) + toPaise(t.amount);
+      }
     }
   });
+  const dailyTotals: Record<string, number> = {};
+  for (const [k, p] of Object.entries(dailyTotalsPaise)) {
+    dailyTotals[k] = fromPaise(p);
+  }
 
-  const createdDate = user?.created_at ? new Date(user.created_at) : new Date(todayDate);
+  const createdDate = user?.created_at ? parseLocalDate(user.created_at) : new Date(todayDate);
   const minDate = isNaN(createdDate.getTime()) ? new Date(todayDate) : createdDate;
   minDate.setHours(0, 0, 0, 0);
 
@@ -161,7 +178,7 @@ export async function computeSummary(user: DBUser, transactions?: DBTransaction[
   let current_run = 0;
   const sortedDates = Object.keys(dailyTotals).sort();
   if (sortedDates.length > 0) {
-    const earliest = new Date(sortedDates[0]);
+    const earliest = parseLocalDate(sortedDates[0]);
     let tmpD = new Date(earliest);
     let runSafety = 0;
     while (tmpD <= todayDate && runSafety < 365) {
@@ -178,25 +195,38 @@ export async function computeSummary(user: DBUser, transactions?: DBTransaction[
   }
 
   const streak_status = current_streak > 0 ? 'Active' : 'Broken';
-  // Today's Spending & Daily Balance Metrics
+  // Today's Spending & Daily Balance Metrics (strictly synced to local date)
   const nowLocal = new Date();
-  const todayYear = nowLocal.getFullYear();
-  const todayMonth = String(nowLocal.getMonth() + 1).padStart(2, '0');
-  const todayDay = String(nowLocal.getDate()).padStart(2, '0');
-  const todayLocalStr = `${todayYear}-${todayMonth}-${todayDay}`;
+  const todayLocalStr = toLocalDateStr(nowLocal);
 
-  const todayTxs = allTransactions.filter(t => t.date && t.date.startsWith(todayLocalStr));
+  const todayTxs = allTransactions.filter(t => {
+    if (!t.date) return false;
+    const parsed = parseLocalDate(t.date);
+    return !isNaN(parsed.getTime()) ? toLocalDateStr(parsed) === todayLocalStr : t.date.startsWith(todayLocalStr);
+  });
   const todayExpenses = todayTxs.filter(t => !excludeCats.includes(t.category) && !isCredit(t));
   const spent_today = sumAmounts(todayExpenses);
   const today_tx_count = todayExpenses.length;
   const income_today = sumAmounts(todayTxs.filter(t => isCredit(t)));
 
-  const remainingMonthly = Math.max(0, fromPaise(toPaise(monthly_budget) - toPaise(total_this_month) - toPaise(total_subscriptions_this_month)));
-  const remainingDays = Math.max(1, cycle.days - cycle.elapsedDays + 1);
-  const daily_allowance = monthly_budget > 0 
-    ? Math.round((remainingMonthly + spent_today) / remainingDays) 
-    : (daily_average > 0 ? Math.round(daily_average) : 1000);
-  const balance_left_today = fromPaise(toPaise(daily_allowance) - toPaise(spent_today));
+  const remainingMonthlyPaise = Math.max(
+    0,
+    toPaise(monthly_budget) - toPaise(total_this_month) - toPaise(total_subscriptions_this_month)
+  );
+  const remainingMonthly = fromPaise(remainingMonthlyPaise);
+  const remainingDays = cycle.remainingDays;
+
+  // Dynamic daily spendable amount: recalculates on every expense/subscription and at midnight
+  const daily_allowance = monthly_budget > 0
+    ? Math.round((remainingMonthly / remainingDays) * 100) / 100
+    : 0;
+
+  // Start-of-day cap (used for evening recap comparison against today's actual spending)
+  const daily_start_cap = monthly_budget > 0
+    ? Math.round((fromPaise(remainingMonthlyPaise + toPaise(spent_today)) / remainingDays) * 100) / 100
+    : 0;
+
+  const balance_left_today = fromPaise(toPaise(daily_start_cap) - toPaise(spent_today));
   
   // Vault balance: user's accumulated vault savings + active monthly SecretVault deposits
   const currentUnprocessedVault = sumAmounts(
@@ -234,7 +264,12 @@ export async function computeSummary(user: DBUser, transactions?: DBTransaction[
     spent_today,
     today_tx_count,
     daily_allowance,
+    daily_start_cap,
     balance_left_today,
+    remaining_days: remainingDays,
+    cycle_days: cycle.days,
+    cycle_start: cycle.startStr,
+    cycle_end: cycle.endStr,
     income_today,
     micro_spend: {
       total: micro_total,

@@ -27,8 +27,9 @@ import { HeroSpotlightBanner } from '@/components/HeroSpotlightBanner';
 import { PendingPaymentBanner } from '@/components/PendingPaymentBanner';
 import { SMSDisclosureModal } from '@/components/SMSDisclosureModal';
 import { LuminaLogo } from '@/components/LuminaLogo';
-import { Calendar, Trash2, Award, Plus, Rocket, Trophy, TrendingUp, Activity, Target, PiggyBank, Flame, RefreshCw, X, Settings, AlertTriangle, Bell, ArrowRight, Lock, MoreVertical, LogOut } from 'lucide-react';
+import { Calendar, Trash2, Award, Plus, Rocket, Trophy, TrendingUp, Activity, Target, PiggyBank, Flame, RefreshCw, X, Settings, AlertTriangle, Bell, ArrowRight, Lock, MoreVertical, LogOut, Wallet } from 'lucide-react';
 import { deleteSubscription, createSubscription, getTransactions, getAlerts, getGoals, updateUserProfile, autoDeductStealth } from '@/lib/api';
+import { getBudgetCycle } from '@/lib/analytics';
 import { detectRecurringSubscriptions, dismissSubscription, type DetectedSubscription } from '@/lib/subscriptionDetector';
 import { soundFX } from '@/lib/soundFx';
 import { App as CapApp } from '@capacitor/app';
@@ -169,10 +170,11 @@ export default function Dashboard() {
     }
   }, [subscriptions]);
   
-  const now = new Date();
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const daysLeft = daysInMonth - now.getDate() + 1;
-  const dailyAllowed = remaining > 0 ? remaining / daysLeft : 0;
+  const fallbackCycle = getBudgetCycle(user || undefined);
+  const remainingDays = summary?.remaining_days ?? fallbackCycle.remainingDays;
+  const dailyAllowed = budget > 0
+    ? (summary?.daily_allowance ?? Math.round((Math.max(0, remaining) / remainingDays) * 100) / 100)
+    : 0;
   
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
   const [isSubModalOpen, setIsSubModalOpen] = useState(false);
@@ -697,11 +699,20 @@ export default function Dashboard() {
                     />
                     <MetricCard
                       className="gsap-metric-card"
-                      title="Expenses"
-                      value={<AnimatedCounter value={summary.transaction_count || 0} />}
-                      icon={<RefreshCw className="w-4 h-4" />}
-                      theme="blue"
-                      onClick={() => showInfoToast("Expenses", "Total number of expenses recorded this month.", <RefreshCw className="w-5 h-5 text-blue-400" />)}
+                      title="Spend / Day"
+                      value={budget > 0 ? <AnimatedCounter value={dailyAllowed} /> : 'No Budget'}
+                      subtitle={budget > 0 ? `${remainingDays} ${remainingDays === 1 ? 'day' : 'days'} left` : 'Tap to set budget'}
+                      icon={<Wallet className="w-4 h-4" />}
+                      theme={budget > 0 && dailyAllowed <= 0 ? 'red' : 'green'}
+                      onClick={() =>
+                        budget > 0
+                          ? showInfoToast(
+                              "Spend Every Day",
+                              `You can spend ${formatCurrency(dailyAllowed)} per day over the next ${remainingDays} day${remainingDays === 1 ? '' : 's'} based on your remaining budget of ${formatCurrency(Math.max(0, remaining))}.`,
+                              <Wallet className="w-5 h-5 text-emerald-400" />
+                            )
+                          : setIsSettingsOpen(true)
+                      }
                     />
                     <MetricCard
                       className="gsap-metric-card"

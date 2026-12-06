@@ -4,8 +4,44 @@ import { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 
 export function MiniCalendar() {
-  const [currentDate] = useState(new Date());
+  const [currentDate, setCurrentDate] = useState(() => new Date());
   const [days, setDays] = useState<{ day: number; isCurrentMonth: boolean; isToday: boolean }[]>([]);
+
+  useEffect(() => {
+    const syncDateIfChanged = () => {
+      const now = new Date();
+      setCurrentDate(prev => {
+        if (
+          prev.getFullYear() !== now.getFullYear() ||
+          prev.getMonth() !== now.getMonth() ||
+          prev.getDate() !== now.getDate()
+        ) {
+          return now;
+        }
+        return prev;
+      });
+    };
+
+    let midnightTimer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleMidnightSync = () => {
+      const now = new Date();
+      const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+      midnightTimer = setTimeout(() => {
+        setCurrentDate(new Date());
+        scheduleMidnightSync();
+      }, Math.max(1000, nextMidnight.getTime() - now.getTime()));
+    };
+    scheduleMidnightSync();
+
+    window.addEventListener('focus', syncDateIfChanged);
+    document.addEventListener('visibilitychange', syncDateIfChanged);
+
+    return () => {
+      if (midnightTimer) clearTimeout(midnightTimer);
+      window.removeEventListener('focus', syncDateIfChanged);
+      document.removeEventListener('visibilitychange', syncDateIfChanged);
+    };
+  }, []);
 
   useEffect(() => {
     const year = currentDate.getFullYear();

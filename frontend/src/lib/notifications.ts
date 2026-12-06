@@ -1,4 +1,5 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { toLocalDateStr } from './db';
 
 export async function requestNotificationPermissions() {
   if (typeof window === 'undefined') return;
@@ -113,8 +114,8 @@ export async function scheduleDailyEveningRecap(spentToday: number = 0, dailyAll
     if (display !== 'granted') return;
 
     // Check if recap for this exact spend state was already scheduled today to avoid churn
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const recapStateKey = `recap_${todayStr}_${Math.round(spentToday)}_${txCount}`;
+    const todayStr = toLocalDateStr(new Date());
+    const recapStateKey = `recap_${todayStr}_${Math.round(spentToday)}_${Math.round(dailyAllowance)}_${txCount}`;
     if (typeof window !== 'undefined' && localStorage.getItem('lumina_recap_key') === recapStateKey) {
       return;
     }
