@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { updateUserProfile } from '@/lib/api';
+import { todayISO } from '@/lib/db';
 import { appNavigate, PERSONA_CONFIGS } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { LuminaLogo } from '@/components/LuminaLogo';
@@ -40,8 +41,13 @@ export default function OnboardingPage() {
   const handleFinalSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const parsedBudget = parseFloat(budget);
+    const parsedDays = parseInt(budgetDays.toString(), 10);
     if (isNaN(parsedBudget) || parsedBudget <= 0) {
-      toast.error('Please enter a valid monthly budget');
+      toast.error('Please enter a valid budget amount');
+      return;
+    }
+    if (isNaN(parsedDays) || parsedDays < 1 || parsedDays > 365) {
+      toast.error('Please enter between 1 and 365 days');
       return;
     }
     if (!persona) {
@@ -54,7 +60,8 @@ export default function OnboardingPage() {
       // Save user profile & budget settings
       await updateUserProfile({
         monthly_budget: parsedBudget,
-        budget_days: parseInt(budgetDays.toString()) || 30,
+        budget_days: parsedDays,
+        last_budget_update: todayISO(),
         user_persona: persona
       });
 
@@ -148,15 +155,15 @@ export default function OnboardingPage() {
               className="space-y-6"
             >
               <div>
-                <h2 className="text-2xl font-display font-bold text-white mb-2">Set Monthly Budget</h2>
+                <h2 className="text-2xl font-display font-bold text-white mb-2">Set Your Budget</h2>
                 <p className="text-sm text-slate-400">
-                  How much do you plan to spend this month?
+                  How much do you plan to spend, and for how many days?
                 </p>
               </div>
 
               <form onSubmit={handleFinalSubmit} className="space-y-5">
                 <div>
-                  <label className="block text-sm font-medium text-slate-300 mb-2">Monthly Budget (₹)</label>
+                  <label className="block text-sm font-medium text-slate-300 mb-2">Budget Amount (₹)</label>
                   <input
                     type="number"
                     step="1"
@@ -177,7 +184,7 @@ export default function OnboardingPage() {
 
                 <div>
                   <label className="block text-sm font-medium text-slate-300 mb-2">
-                    Budget Days
+                    Number of Days
                   </label>
                   <input 
                     type="number" 
@@ -190,7 +197,7 @@ export default function OnboardingPage() {
                     placeholder="30"
                   />
                   <p className="text-xs text-slate-500 mt-2">
-                    Default is 30 days
+                    Can be a week (7), two weeks (14), month (30), or any custom days
                   </p>
                 </div>
 

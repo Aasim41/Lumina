@@ -84,7 +84,7 @@ export function MiniCalendar() {
         <h3 className="text-sm font-display font-semibold text-white">
           {currentDate.toLocaleDateString('default', { month: 'long', year: 'numeric' })}
         </h3>
-        <span className="text-xs text-slate-400">{daysLeft} days left</span>
+        <span className="text-xs text-slate-400">{daysLeft}d left in month</span>
       </div>
 
       <div className="grid grid-cols-7 gap-1 text-center mb-1.5">

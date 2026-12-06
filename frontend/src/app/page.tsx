@@ -171,6 +171,7 @@ export default function Dashboard() {
   }, [subscriptions]);
   
   const fallbackCycle = getBudgetCycle(user || undefined);
+  const cycleDays = summary?.cycle_days ?? fallbackCycle.days;
   const remainingDays = summary?.remaining_days ?? fallbackCycle.remainingDays;
   const dailyAllowed = budget > 0
     ? (summary?.daily_allowance ?? Math.round((Math.max(0, remaining) / remainingDays) * 100) / 100)
@@ -587,7 +588,11 @@ export default function Dashboard() {
             <div className="gsap-budget-card bg-[#121826] p-5 rounded-2xl border border-white/[0.07]">
               <div className="flex justify-between items-end mb-3">
                 <div>
-                  <p className="text-xs text-slate-400 mb-1">Spent this month</p>
+                  <p className="text-xs text-slate-400 mb-1">
+                    {user?.budget_days && Number(user.budget_days) > 0
+                      ? `Spent (${cycleDays} ${cycleDays === 1 ? 'day' : 'days'})`
+                      : 'Spent this month'}
+                  </p>
                   <div className="flex items-baseline space-x-1.5">
                     <span className="text-2xl font-display font-bold text-white tabular-nums">
                       <AnimatedCounter value={totalSpent + totalSubscriptions} />
@@ -687,7 +692,7 @@ export default function Dashboard() {
                       value={<AnimatedCounter value={summary.daily_average} />}
                       icon={<Activity className="w-4 h-4" />}
                       theme="red"
-                      onClick={() => showInfoToast("Daily Average", "Average money you spend per day this month.", <Activity className="w-5 h-5 text-rose-400" />)}
+                      onClick={() => showInfoToast("Daily Average", "Average money you spend per day in this budget.", <Activity className="w-5 h-5 text-rose-400" />)}
                     />
                     <MetricCard
                       className="gsap-metric-card"
@@ -695,7 +700,7 @@ export default function Dashboard() {
                       value={summary.top_category || 'None'}
                       icon={<Target className="w-4 h-4" />}
                       theme="purple"
-                      onClick={() => showInfoToast("Top Category", "Where most of your money went this month.", <Target className="w-5 h-5 text-purple-400" />)}
+                      onClick={() => showInfoToast("Top Category", "Where most of your money went in this budget.", <Target className="w-5 h-5 text-purple-400" />)}
                     />
                     <MetricCard
                       className="gsap-metric-card"
@@ -708,7 +713,7 @@ export default function Dashboard() {
                         budget > 0
                           ? showInfoToast(
                               "Spend Every Day",
-                              `You can spend ${formatCurrency(dailyAllowed)} per day over the next ${remainingDays} day${remainingDays === 1 ? '' : 's'} based on your remaining budget of ${formatCurrency(Math.max(0, remaining))}.`,
+                              `You can spend ${formatCurrency(dailyAllowed)} per day over the next ${remainingDays} day${remainingDays === 1 ? '' : 's'} out of your ${cycleDays}-day budget (${formatCurrency(Math.max(0, remaining))} left).`,
                               <Wallet className="w-5 h-5 text-emerald-400" />
                             )
                           : setIsSettingsOpen(true)

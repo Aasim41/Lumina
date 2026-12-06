@@ -83,8 +83,24 @@ export const getUserProfile = async () => {
 
 export const updateUserProfile = async (data: any) => {
   const user = await getLocalUser();
-  await db.users.update(user.id!, data);
-  return { ...user, ...data };
+  const updates = { ...data };
+  if (updates.budget_days !== undefined) {
+    const parsedDays = Math.floor(Number(updates.budget_days));
+    updates.budget_days = Number.isFinite(parsedDays) && parsedDays > 0 ? parsedDays : 30;
+  }
+  if ((updates.budget_days !== undefined || updates.monthly_budget !== undefined) && updates.last_budget_update === undefined) {
+    updates.last_budget_update = todayISO();
+  }
+  await db.users.update(user.id!, updates);
+  const updatedUser = { ...user, ...updates };
+  if (typeof window !== 'undefined') {
+    try {
+      const existing = localStorage.getItem('lumina_user');
+      const parsed = existing ? JSON.parse(existing) : {};
+      localStorage.setItem('lumina_user', JSON.stringify({ ...parsed, ...updatedUser }));
+    } catch {}
+  }
+  return updatedUser;
 };
 
 // ── Transactions ──────────────────────────────────────────────────

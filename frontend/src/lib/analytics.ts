@@ -30,15 +30,16 @@ export function getBudgetCycle(user?: DBUser, referenceNow?: Date) {
     ? new Date(parsedStart.getFullYear(), parsedStart.getMonth(), parsedStart.getDate())
     : new Date(today.getFullYear(), today.getMonth(), 1);
 
-  const hasCustomBudgetDays = Boolean(user?.budget_days && Number(user.budget_days) > 0);
+  const customBudgetDays = Math.floor(Number(user?.budget_days || 0));
+  const hasCustomBudgetDays = Number.isFinite(customBudgetDays) && customBudgetDays > 0;
   const getCycleDays = (start: Date) =>
     hasCustomBudgetDays
-      ? Number(user!.budget_days)
+      ? customBudgetDays
       : new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
 
   // Roll forward if currentStart is in the past by at least one full cycle
   let iters = 0;
-  while (iters < 120) {
+  while (iters < 2000) {
     iters++;
     const stepDays = getCycleDays(currentStart);
     if (stepDays <= 0 || isNaN(stepDays)) break;

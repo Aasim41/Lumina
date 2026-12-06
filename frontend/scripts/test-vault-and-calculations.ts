@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import { db, toPaise, fromPaise, splitPaiseEqually, todayISO, generateId, nowISO } from '../src/lib/db';
 import { cleanMerchantName, normalizeAmount } from '../src/lib/cleaner';
 import { EXCLUDED_EXPENSE_CATEGORIES, getBudgetCycle, computeSummary, computeWrapUp } from '../src/lib/analytics';
-import { guestLogin, createTransaction, getTransactions, autoDeductStealth } from '../src/lib/api';
+import { guestLogin, createTransaction, getTransactions, autoDeductStealth, updateUserProfile } from '../src/lib/api';
 
 console.log('========================================================');
 console.log('🧪 RUNNING SECRET VAULT & FINANCIAL CALCULATIONS AUDIT');
@@ -184,6 +184,24 @@ async function runLiveVaultAudit() {
   assert.strictEqual(rolledDec.days, 31, 'December monthly cycle has 31 days');
   assert.strictEqual(rolledDec.elapsedDays, 6, 'Dec 6 = Day 6');
   assert.strictEqual(rolledDec.remainingDays, 26, '31 - 6 + 1 = 26 days left');
+
+  // Non-month custom budget duration (e.g. 7-day or 10-day budget entered by user)
+  await db.transactions.clear();
+  await db.users.update(cycleUser.id!, { monthly_budget: 7000, budget_days: 30, last_budget_update: '2026-11-01' });
+  const updatedCustomUser = await updateUserProfile({ monthly_budget: 7000, budget_days: 7 });
+  assert.strictEqual(updatedCustomUser.last_budget_update, todayISO(), 'Updating budget_days must reset cycle start to today');
+
+  const sumSevenDay = await computeSummary(updatedCustomUser);
+  assert.strictEqual(sumSevenDay.cycle_days, 7, '7-day custom budget must have 7 cycle days, not calendar month');
+  assert.strictEqual(sumSevenDay.remaining_days, 7, '7-day custom budget started today must have 7 remaining days');
+  assert.strictEqual(sumSevenDay.daily_allowance, 1000, '₹7,000 / 7 days = ₹1,000/day');
+
+  await createTransaction({ date: todayISO(), merchant: 'Lunch', amount: 700, type: 'debit', category: 'Food' });
+  const sumSevenDayAfterSpend = await computeSummary(updatedCustomUser);
+  assert.strictEqual(sumSevenDayAfterSpend.daily_allowance, 900, 'After ₹700 spend, ₹6,300 / 7 days = ₹900/day');
+
+  const shortCycleDec6 = getBudgetCycle({ ...updatedCustomUser, budget_days: 7, last_budget_update: '2026-12-05' }, dec6);
+  assert.strictEqual(shortCycleDec6.remainingDays, 6, 'Day 2 of 7-day budget (Dec 5 -> Dec 6) must have 6 remaining days');
 
   localStorage.removeItem('lumina_vault_roundup');
   console.log('✅ [PASS] Secret Vault anonymity, paise precision, wrap-up math & time/date daily spend sync verified');

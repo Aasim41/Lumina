@@ -7,7 +7,7 @@ import { updateUserProfile } from '@/lib/api';
 import { Spinner } from '@/components/ui/Spinner';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/hooks/useAuth';
-import { db } from '@/lib/db';
+import { db, todayISO } from '@/lib/db';
 import { exportAllData, importData, exportTransactionsCSV, getLastBackupTime } from '@/lib/dataBackup';
 import { appNavigate } from '@/lib/utils';
 import { soundFX } from '@/lib/soundFx';
@@ -52,15 +52,26 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
   };
 
   const handleUpdateBudget = async () => {
-    if (!budgetAmount || !budgetDays) return;
+    const parsedAmount = parseFloat(budgetAmount);
+    const parsedDays = parseInt(budgetDays, 10);
+    if (isNaN(parsedAmount) || parsedAmount < 0) {
+      toast.error('Please enter a valid budget amount');
+      return;
+    }
+    if (isNaN(parsedDays) || parsedDays < 1 || parsedDays > 365) {
+      toast.error('Please enter between 1 and 365 days');
+      return;
+    }
     setSavingBudget(true);
     const toastId = toast.loading('Updating budget...');
     try {
       await updateUserProfile({
-        monthly_budget: parseFloat(budgetAmount),
-        budget_days: parseInt(budgetDays) || 30
+        monthly_budget: parsedAmount,
+        budget_days: parsedDays,
+        last_budget_update: todayISO()
       });
       await refreshUser();
+      window.dispatchEvent(new Event('lumina_refresh_data'));
       toast.success('Budget updated! Recalculating...', { id: toastId });
       window.location.reload(); // Force full app recalculation
     } catch (e) {
@@ -220,12 +231,13 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
 
               {/* Budget Settings */}
               <div className="bg-[#171F30] border border-white/[0.06] p-4 rounded-2xl space-y-3.5">
-                <h3 className="text-sm font-semibold text-white">Monthly Budget</h3>
+                <h3 className="text-sm font-semibold text-white">Budget Plan</h3>
                 
                 <div>
                   <label className="block text-xs font-medium text-slate-400 mb-1">Budget Amount</label>
                   <input
                     type="number"
+                    min="0"
                     value={budgetAmount}
                     onChange={(e) => setBudgetAmount(e.target.value)}
                     className="w-full bg-[#0A0E17] border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-emerald-500/50"
@@ -233,13 +245,18 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
                 </div>
                 
                 <div>
-                  <label className="block text-xs font-medium text-slate-400 mb-1">Budget Days</label>
+                  <label className="block text-xs font-medium text-slate-400 mb-1">Number of Days</label>
                   <input
                     type="number"
+                    min="1"
+                    max="365"
                     value={budgetDays}
                     onChange={(e) => setBudgetDays(e.target.value)}
                     className="w-full bg-[#0A0E17] border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-emerald-500/50"
                   />
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Daily spend limit divides across these days (e.g. 7, 15, or 30).
+                  </p>
                 </div>
 
                 <button
