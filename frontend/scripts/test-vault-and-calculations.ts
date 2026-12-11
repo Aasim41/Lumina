@@ -111,6 +111,19 @@ async function runLiveVaultAudit() {
   localStorage.setItem('lumina_vault_roundup', 'true');
   localStorage.setItem('lumina_vault_autosave', 'true');
 
+  // Fresh install guard: zero expenses (or credit-only) must NOT trigger auto-deduct stealth
+  const freshNoTxn = await autoDeductStealth();
+  assert.strictEqual(freshNoTxn.status, 'no_transactions', 'Fresh install with zero expenses must never deduct stealth stash');
+
+  await createTransaction({ date: todayISO(), merchant: 'SalaryOnly', amount: 25000, type: 'credit', category: 'Salary' });
+  const salaryOnlyStealth = await autoDeductStealth();
+  assert.strictEqual(salaryOnlyStealth.status, 'no_transactions', 'Credit-only user with zero expenses must not trigger stealth stash');
+  const sumFreshEmpty = await computeSummary(testUser);
+  assert.strictEqual(sumFreshEmpty.total_this_month, 0, 'Fresh install with zero expenses must show ₹0 spent');
+  assert.strictEqual(sumFreshEmpty.spent_today, 0, 'Fresh install with zero expenses must show ₹0 spent today');
+
+  await db.transactions.clear();
+
   // Floating point trap: 10.10 + 20.20 = 30.30 (NOT 30.300000000000004)
   await createTransaction({ date: todayISO(), merchant: 'Cafe A', amount: 10.10, type: 'debit', category: 'Food & Dining' });
   await createTransaction({ date: todayISO(), merchant: 'Cafe B', amount: 20.20, type: 'debit', category: 'Food & Dining' });

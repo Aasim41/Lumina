@@ -79,9 +79,9 @@ export default function Dashboard() {
         }
       });
 
-      // Automatic spare change micro-savings into Secret Vault (once daily)
-      autoDeductStealth().then(res => {
-        if (res && res.status === 'deducted') {
+      // Automatic spare change micro-savings into Secret Vault (once daily after real expenses exist)
+      autoDeductStealth().then((res: any) => {
+        if (res && (res.status === 'deducted' || (res.cleaned && res.cleaned > 0))) {
           refresh();
         }
       }).catch(() => {});

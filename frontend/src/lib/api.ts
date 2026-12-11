@@ -874,9 +874,35 @@ export const openMysteryEnvelope = async () => {
 
 // Auto-deduct stealth savings (called from dashboard)
 export const autoDeductStealth = async () => {
-  if (!isVaultAutoSaveEnabled()) return { status: 'disabled' };
-
   const today = todayISO();
+
+  const [realDebitTxn, user] = await Promise.all([
+    db.transactions
+      .filter(
+        t =>
+          !EXCLUDED_EXPENSE_CATEGORIES.includes(t.category) &&
+          !isCreditTransaction(t) &&
+          Number(t.amount) > 0
+      )
+      .first(),
+    getLocalUser().catch(() => null),
+  ]);
+
+  // Never stash stealth savings when the user has zero recorded expenses (e.g. fresh install)
+  if (!realDebitTxn) {
+    const orphanStealth = await db.transactions
+      .filter(t => t.category === 'SecretVault' && t.source === 'auto_stealth')
+      .toArray();
+    if (orphanStealth.length > 0) {
+      await db.transactions.bulkDelete(orphanStealth.map(t => t.id!));
+      invalidateTransactionCache();
+      return { status: 'no_transactions', cleaned: orphanStealth.length };
+    }
+    return { status: 'no_transactions' };
+  }
+
+  if (!isVaultAutoSaveEnabled()) return { status: 'disabled' };
+  if (!user?.monthly_budget || user.monthly_budget <= 0) return { status: 'no_transactions' };
 
   // Check if daily automated micro-savings already occurred today
   const existing = await db.transactions
@@ -885,16 +911,6 @@ export const autoDeductStealth = async () => {
     .first();
 
   if (existing) return { status: 'already_deducted' };
-
-  // Check if user has real transactions or an active budget
-  const [realTxns, user] = await Promise.all([
-    db.transactions.filter(t => !['SecretVault', 'SecretVault_Processed', 'Savings'].includes(t.category)).first(),
-    getLocalUser().catch(() => null)
-  ]);
-
-  if (!realTxns && (!user?.monthly_budget || user.monthly_budget <= 0)) {
-    return { status: 'no_transactions' };
-  }
 
   // Small, unpredictable micro-deduction between ₹10 and ₹35
   const amount = Math.floor(Math.random() * 26) + 10;
