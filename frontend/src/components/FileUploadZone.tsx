@@ -87,7 +87,7 @@ export function FileUploadZone({
           >
             Upload Another
           </Button>
-          <Button onClick={() => router.push('/transactions')}>View Transactions</Button>
+          <Button onClick={() => appNavigate('/transactions')}>View Transactions</Button>
         </div>
       </Card>
     );
@@ -128,7 +128,7 @@ export function FileUploadZone({
     };
 
     return (
-      <Card className="p-6 animate-fadeIn max-h-[75vh] overflow-y-auto bg-[#121826] border-white/[0.08]">
+      <Card className="p-6 animate-fadeIn max-h-[75vh] overflow-y-auto bg-[#111114] border-white/[0.08]">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-emerald-400" />
@@ -255,7 +255,7 @@ export function FileUploadZone({
       {/* Snap Receipt Camera Action Card */}
       <div
         onClick={() => cameraInputRef.current?.click()}
-        className="p-6 rounded-2xl bg-[#121826] border border-white/[0.08] cursor-pointer hover:border-emerald-500/40 active:scale-[0.98] transition-all text-center group"
+        className="p-6 rounded-2xl bg-[#111114] border border-white/[0.08] cursor-pointer hover:border-emerald-500/40 active:scale-[0.98] transition-all text-center group"
       >
         <div className="w-12 h-12 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mx-auto mb-3">
           <Camera className="w-6 h-6" />
@@ -272,7 +272,7 @@ export function FileUploadZone({
       <div
         {...getRootProps()}
         className={cn(
-          'border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-colors bg-[#121826]',
+          'border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-colors bg-[#111114]',
           isDragActive
             ? 'border-emerald-400 bg-emerald-500/10'
             : 'border-white/10 hover:border-white/25',
@@ -289,7 +289,7 @@ export function FileUploadZone({
           </div>
         ) : (
           <div className="flex flex-col items-center">
-            <div className="p-3 bg-[#171F30] rounded-xl text-slate-300 mb-3">
+            <div className="p-3 bg-[#18181C] rounded-xl text-slate-300 mb-3">
               <UploadCloud className="w-6 h-6" />
             </div>
             <p className="font-medium text-white text-sm mb-1">Upload CSV or Bill Photo</p>

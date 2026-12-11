@@ -104,7 +104,7 @@ export function SubscriptionModal({ isOpen, onClose, onSuccess }: SubscriptionMo
       />
       
       <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-        <div className="w-full max-w-md bg-[#121826] p-6 rounded-2xl animate-slideUp border border-white/[0.08] shadow-2xl">
+        <div className="w-full max-w-md bg-[#111114] p-6 rounded-2xl animate-slideUp border border-white/[0.08] shadow-2xl">
           <div className="flex justify-between items-center mb-6">
             <h2 className="text-xl font-display font-bold">Add Subscription</h2>
             <button onClick={onClose} className="p-2 bg-white/5 rounded-full hover:bg-white/10 text-text-secondary">

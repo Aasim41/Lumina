@@ -145,14 +145,14 @@ export default function SplitsPage() {
   return (
     <ErrorBoundary>
       <AuthGuard>
-        <div className="min-h-screen bg-[#0A0E17] text-white pb-24 safe-pt">
+        <div className="min-h-screen bg-[#060D0F] text-white pb-24 safe-pt">
           {/* Top Bar */}
           <div className="p-5 pb-2">
             <div className="flex justify-between items-center mb-5">
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => appBack('/')}
-                  className="p-2 rounded-xl bg-[#121826] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+                  className="p-2 rounded-xl bg-[#0E1618] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
                   title="Back"
                 >
                   <ArrowLeft className="w-5 h-5" />
@@ -174,7 +174,7 @@ export default function SplitsPage() {
             </div>
 
             {/* Segmented Tabs */}
-            <div className="flex p-1 bg-[#121826] border border-white/[0.07] rounded-xl mb-5">
+            <div className="flex p-1 bg-[#111114] border border-white/[0.07] rounded-xl mb-5">
               <button
                 onClick={() => setActiveTab('balances')}
                 className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors ${
@@ -205,7 +205,7 @@ export default function SplitsPage() {
             ) : activeTab === 'balances' ? (
               <div className="space-y-3">
                 {balances.length === 0 ? (
-                  <div className="text-center py-12 bg-[#121826] border border-white/[0.07] rounded-2xl p-6">
+                  <div className="text-center py-12 bg-[#111114] border border-white/[0.07] rounded-2xl p-6">
                     <Users className="w-10 h-10 text-slate-500 mx-auto mb-3" />
                     <h3 className="font-semibold text-white text-base mb-1">All Settled</h3>
                     <p className="text-xs text-slate-400 max-w-xs mx-auto mb-4">
@@ -224,10 +224,10 @@ export default function SplitsPage() {
                     return (
                       <div
                         key={idx}
-                        className="bg-[#121826] border border-white/[0.07] p-4 rounded-2xl flex justify-between items-center"
+                        className="bg-[#111114] border border-white/[0.07] p-4 rounded-2xl flex justify-between items-center"
                       >
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-[#171F30] flex items-center justify-center font-bold text-sm text-emerald-400">
+                          <div className="w-10 h-10 rounded-xl bg-[#18181C] flex items-center justify-center font-bold text-sm text-emerald-400">
                             {b.name?.charAt(0).toUpperCase()}
                           </div>
                           <div>
@@ -246,7 +246,7 @@ export default function SplitsPage() {
                           </div>
                           <button
                             onClick={() => setSettleModalOpen(b)}
-                            className="px-3 py-1.5 rounded-xl bg-[#171F30] hover:bg-white/10 text-xs font-semibold text-white transition-colors"
+                            className="px-3 py-1.5 rounded-xl bg-[#18181C] hover:bg-white/10 text-xs font-semibold text-white transition-colors"
                           >
                             Settle
                           </button>
@@ -374,7 +374,7 @@ export default function SplitsPage() {
                 initial={{ opacity: 0, y: 150 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 150 }}
-                className="w-full sm:max-w-md bg-[#121826] border-t sm:border border-white/[0.08] p-6 rounded-t-3xl sm:rounded-3xl shadow-2xl relative z-10 max-h-[90vh] overflow-y-auto"
+                className="w-full sm:max-w-md bg-[#111114] border-t sm:border border-white/[0.08] p-6 rounded-t-3xl sm:rounded-3xl shadow-2xl relative z-10 max-h-[90vh] overflow-y-auto"
               >
                 <div className="flex justify-between items-center mb-5 pb-3 border-b border-white/10">
                   <h2 className="text-base font-bold text-white flex items-center gap-2">
@@ -433,7 +433,7 @@ export default function SplitsPage() {
                         onClick={splitEqually}
                         className="text-[11px] text-emerald-400 font-bold hover:underline cursor-pointer"
                       >
-                        ⚡ Split Equally
+                        Split Equally
                       </button>
                     </div>
 
@@ -507,7 +507,7 @@ export default function SplitsPage() {
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.95 }}
-                className="w-full max-w-sm bg-[#121826] p-6 rounded-2xl relative z-10 border border-white/[0.08] shadow-2xl text-center space-y-4"
+                className="w-full max-w-sm bg-[#111114] p-6 rounded-2xl relative z-10 border border-white/[0.08] shadow-2xl text-center space-y-4"
               >
                 <div className="w-14 h-14 mx-auto rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
                   <ArrowRight className="w-7 h-7" />

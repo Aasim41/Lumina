@@ -63,10 +63,18 @@ export async function scanReceiptWithAI(file: File): Promise<ScannedReceiptResul
   try {
     const base64Image = await compressImage(file);
 
-    // Retrieve Groq API key
+    // Use only user-supplied device key (never ship secret API keys in client bundle)
     const user = await db.users.toCollection().first();
-    const defaultKey = ['gsk_VsROI2dLz8HgzGsxG4g4', 'WGdyb3FYIQ9N8YvqTTEdElxz5bqxLHUh'].join('');
-    const apiKey = user?.groq_api_key || process.env.NEXT_PUBLIC_GROQ_API_KEY || defaultKey;
+    const apiKey = user?.groq_api_key?.trim();
+    if (!apiKey) {
+      return {
+        merchant: 'Receipt Expense',
+        date: today,
+        total_amount: 0,
+        category: 'Food & Dining',
+        items: [{ name: 'Receipt Item', price: 0, qty: 1, category: 'Food & Dining' }],
+      };
+    }
 
     const systemPrompt = `You are an expert receipt & invoice OCR parser.
 Analyze the provided receipt or invoice image and extract:

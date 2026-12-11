@@ -2,6 +2,7 @@
 
 import { Doughnut } from 'react-chartjs-2';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
+import { PieChart } from 'lucide-react';
 import { getCategoryColor, formatCurrency } from '@/lib/utils';
 import { Card } from './ui/Card';
 
@@ -18,8 +19,8 @@ export function CategoryDonutChart({ data }: { data: CategoryData[] }) {
   if (!data || data.length === 0) {
     return (
       <Card className="p-6 flex flex-col items-center justify-center min-h-[300px]">
-        <div className="w-16 h-16 rounded-full border-4 border-dashed border-white/10 flex items-center justify-center mb-3">
-          <span className="text-2xl">📊</span>
+        <div className="w-14 h-14 rounded-2xl border border-white/10 bg-white/[0.03] flex items-center justify-center mb-3">
+          <PieChart className="w-6 h-6 text-slate-500" />
         </div>
         <p className="text-text-secondary text-sm">No spending data available</p>
       </Card>

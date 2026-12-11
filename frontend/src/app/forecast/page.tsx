@@ -14,11 +14,11 @@ export default function ForecastPage() {
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-[#0A0E17] pb-24">
-        <header className="px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#0A0E17] border-b border-white/[0.06] mb-5 flex items-center gap-3">
+      <div className="min-h-screen bg-[#0A0712] pb-24">
+        <header className="px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#0A0712] border-b border-white/[0.06] mb-5 flex items-center gap-3">
           <button
             onClick={() => appBack('/')}
-            className="p-2 rounded-xl bg-[#121826] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+            className="p-2 rounded-xl bg-[#130E1D] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
             title="Back"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -37,7 +37,7 @@ export default function ForecastPage() {
           ) : forecast ? (
             <>
               {forecast?.last_month_predicted && forecast?.last_month_actual && (
-                <div className="bg-[#121826] p-5 rounded-2xl border border-white/[0.07]">
+                <div className="bg-[#111114] p-5 rounded-2xl border border-white/[0.07]">
                   <h3 className="text-xs font-medium text-slate-400 mb-3">Last Month Accuracy</h3>
                   <div className="flex justify-between items-center mb-3">
                     <div>
@@ -50,7 +50,7 @@ export default function ForecastPage() {
                       <p className="text-lg font-bold text-white tabular-nums">{formatCurrency(forecast.last_month_actual)}</p>
                     </div>
                   </div>
-                  <div className="h-2 bg-[#0A0E17] rounded-full overflow-hidden">
+                  <div className="h-2 bg-[#000000] rounded-full overflow-hidden">
                     <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${Math.min(forecast.accuracy_percent, 100)}%` }} />
                   </div>
                   <p className="text-center mt-2 text-xs font-semibold text-emerald-400">{forecast.accuracy_percent}% accurate</p>
@@ -99,7 +99,7 @@ export default function ForecastPage() {
               )}
             </>
           ) : (
-            <div className="text-center p-10 bg-[#121826] border border-white/[0.07] rounded-2xl">
+            <div className="text-center p-10 bg-[#111114] border border-white/[0.07] rounded-2xl">
               <p className="text-slate-400 text-sm">Add more expenses to see next month&apos;s estimate.</p>
             </div>
           )}

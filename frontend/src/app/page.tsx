@@ -72,7 +72,7 @@ export default function Dashboard() {
       // Automated cold-start vault recovery (restores data if IndexedDB was wiped)
       restoreFromAutoFilesystemSnapshotIfEmpty().then((res) => {
         if (res.restored) {
-          toast.success(`Restored ${res.txCount} transactions from secure backup`, { icon: '🛡️' });
+          toast.success(`Restored ${res.txCount} transactions from secure backup`);
           refresh();
         }
       });
@@ -197,7 +197,7 @@ export default function Dashboard() {
         billing_day: sub.billing_day,
       });
       soundFX.playSuccess();
-      toast.success(`Added ${sub.merchant} to subscriptions! 🎉`);
+      toast.success(`Added ${sub.merchant} to subscriptions`);
       setDetectedSubs(prev => prev.filter(s => s.merchant !== sub.merchant));
       refresh();
     } catch {
@@ -208,7 +208,7 @@ export default function Dashboard() {
   const handleDismissDetectedSubscription = (merchant: string) => {
     dismissSubscription(merchant);
     setDetectedSubs(prev => prev.filter(s => s.merchant !== merchant));
-    toast('Suggestion dismissed', { icon: '👋' });
+    toast('Suggestion dismissed');
   };
   const [alerts, setAlerts] = useState<any[]>([]);
   const [goals, setGoals] = useState<any[]>([]);
@@ -367,7 +367,7 @@ export default function Dashboard() {
 
   const showInfoToast = (title: string, message: string, icon: React.ReactNode) => {
     toast.custom((t) => (
-      <div className={`${t.visible ? 'animate-enter' : 'animate-leave'} max-w-md w-full bg-[#121826] border border-white/15 shadow-xl rounded-2xl p-4 pointer-events-auto flex items-start space-x-3.5`}>
+      <div className={`${t.visible ? 'animate-enter' : 'animate-leave'} max-w-md w-full bg-[#111114] border border-white/15 shadow-xl rounded-2xl p-4 pointer-events-auto flex items-start space-x-3.5`}>
         <div className="flex-shrink-0 mt-0.5">
           {icon}
         </div>
@@ -422,7 +422,7 @@ export default function Dashboard() {
                 className="fixed bottom-0 left-0 right-0 z-[100] px-4 pb-8"
                 style={{ paddingBottom: 'calc(2rem + env(safe-area-inset-bottom))' }}
               >
-                <div className="mx-auto max-w-md bg-[#121826] rounded-3xl border border-white/[0.08] p-6 shadow-2xl">
+                <div className="mx-auto max-w-md bg-[#111114] rounded-3xl border border-white/[0.08] p-6 shadow-2xl">
                   <div className="flex justify-between items-center mb-5">
                     <div>
                       <h3 className="text-lg font-display font-bold text-white">Choose Profile</h3>
@@ -441,7 +441,7 @@ export default function Dashboard() {
                         className={`p-4 rounded-2xl border text-left transition-colors active:scale-95 ${
                           user?.user_persona === key
                             ? 'bg-emerald-500/15 border-emerald-500/50'
-                            : 'bg-[#171F30] border-white/[0.06] hover:border-white/15'
+                            : 'bg-[#18181C] border-white/[0.06] hover:border-white/15'
                         }`}
                       >
                         <span className="text-2xl block mb-2">{config.icon}</span>
@@ -456,14 +456,14 @@ export default function Dashboard() {
           )}
         </AnimatePresence>
         
-        <div ref={dashboardRef} className="min-h-screen bg-[#0A0E17] pb-24 overflow-x-hidden">
+        <div ref={dashboardRef} className="min-h-screen bg-[#000000] pb-24 overflow-x-hidden">
           {/* Header with Budget Tracker */}
           <header className="px-4 sm:px-6 pb-4 pt-12 safe-pt relative">
             <div className="flex flex-col items-center gap-1.5 mb-5">
               <LuminaLogo size={24} showText={true} />
               <button
                 onClick={() => setIsPersonaPickerOpen(true)}
-                className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#121826] border border-white/[0.08] hover:border-white/15 transition-colors text-[11px] font-medium text-slate-300"
+                className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#111114] border border-white/[0.08] hover:border-white/15 transition-colors text-[11px] font-medium text-slate-300"
               >
                 <span>{user?.user_persona ? (PERSONA_CONFIGS[user.user_persona]?.icon || '👤') : '👤'}</span>
                 <span>{user?.user_persona ? (PERSONA_CONFIGS[user.user_persona]?.label || 'Profile') : 'Choose Profile'}</span>
@@ -476,12 +476,12 @@ export default function Dashboard() {
               <div className="flex items-center space-x-2.5 min-w-0">
                 <button 
                   onClick={() => { appNavigate('/create-avatar'); }}
-                  className="w-10 h-10 rounded-full border-2 border-emerald-500/60 bg-[#121826] shrink-0 overflow-hidden relative group cursor-pointer"
+                  className="w-10 h-10 rounded-full border-2 border-emerald-500/60 bg-[#111114] shrink-0 overflow-hidden relative group cursor-pointer"
                 >
                   {user?.avatar_url ? (
                     <img src={user.avatar_url} alt="Profile" className="w-full h-full rounded-full object-cover" />
                   ) : (
-                    <div className="w-full h-full bg-[#121826] rounded-full flex items-center justify-center">
+                    <div className="w-full h-full bg-[#111114] rounded-full flex items-center justify-center">
                       <span className="text-sm font-bold text-emerald-400">
                         {user?.name?.charAt(0).toUpperCase()}
                       </span>
@@ -512,7 +512,7 @@ export default function Dashboard() {
               <div className="flex items-center space-x-1.5 shrink-0">
                 <button
                   onClick={() => setIsSettingsOpen(true)}
-                  className="p-2 bg-[#121826] border border-white/[0.08] text-slate-300 rounded-xl hover:text-white transition-colors active:scale-95 cursor-pointer flex items-center justify-center"
+                  className="p-2 bg-[#111114] border border-white/[0.08] text-slate-300 rounded-xl hover:text-white transition-colors active:scale-95 cursor-pointer flex items-center justify-center"
                   title="Settings"
                 >
                   <Settings className="w-4 h-4" />
@@ -521,7 +521,7 @@ export default function Dashboard() {
                 <div className="relative">
                   <button 
                     onClick={() => setIsHeaderMenuOpen(!isHeaderMenuOpen)}
-                    className="p-2 bg-[#121826] border border-white/[0.08] text-slate-300 rounded-xl hover:text-white transition-colors active:scale-95 cursor-pointer flex items-center justify-center"
+                    className="p-2 bg-[#111114] border border-white/[0.08] text-slate-300 rounded-xl hover:text-white transition-colors active:scale-95 cursor-pointer flex items-center justify-center"
                     title="Menu"
                   >
                     <MoreVertical className="w-4 h-4" />
@@ -539,7 +539,7 @@ export default function Dashboard() {
                           animate={{ opacity: 1, scale: 1, y: 0 }}
                           exit={{ opacity: 0, scale: 0.95, y: -10 }}
                           transition={{ duration: 0.15 }}
-                          className="absolute right-0 top-11 z-40 w-44 rounded-2xl bg-[#121826] border border-white/[0.1] shadow-xl p-1.5 space-y-1 text-xs text-white"
+                          className="absolute right-0 top-11 z-40 w-44 rounded-2xl bg-[#111114] border border-white/[0.1] shadow-xl p-1.5 space-y-1 text-xs text-white"
                         >
                           <button
                             onClick={() => {
@@ -585,7 +585,7 @@ export default function Dashboard() {
             />
 
             {/* Main Monthly Budget Card */}
-            <div className="gsap-budget-card bg-[#121826] p-5 rounded-2xl border border-white/[0.07]">
+            <div className="gsap-budget-card bg-[#111114] p-5 rounded-2xl border border-white/[0.07]">
               <div className="flex justify-between items-end mb-3">
                 <div>
                   <p className="text-xs text-slate-400 mb-1">
@@ -608,7 +608,7 @@ export default function Dashboard() {
                 </div>
               </div>
               
-              <div className="h-2 bg-[#0A0E17] rounded-full overflow-hidden flex">
+              <div className="h-2 bg-[#000000] rounded-full overflow-hidden flex">
                 <motion.div 
                   className="h-full bg-indigo-500"
                   initial={{ width: 0 }}
@@ -656,7 +656,7 @@ export default function Dashboard() {
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: 'auto' }}
                     exit={{ opacity: 0, height: 0 }}
-                    className={`p-4 rounded-2xl bg-[#121826] border ${borderClass} relative overflow-hidden`}
+                    className={`p-4 rounded-2xl bg-[#111114] border ${borderClass} relative overflow-hidden`}
                   >
                     <button 
                       onClick={() => setAlerts(alerts.filter(a => a.id !== alert.id))}
@@ -732,7 +732,7 @@ export default function Dashboard() {
                 )}
 
                 {/* Subscriptions Section */}
-                <div className="bg-[#121826] p-5 rounded-2xl border border-white/[0.07]">
+                <div className="bg-[#111114] p-5 rounded-2xl border border-white/[0.07]">
                   <div className="flex justify-between items-center mb-4">
                     <h3 className="text-base font-display font-semibold text-white">Subscriptions</h3>
                     <button onClick={() => setIsSubModalOpen(true)} className="p-1.5 bg-white/[0.06] text-slate-300 rounded-lg hover:bg-white/10 hover:text-white transition-colors cursor-pointer">
@@ -746,7 +746,7 @@ export default function Dashboard() {
                       {detectedSubs.slice(0, 2).map((detected) => (
                         <div
                           key={detected.merchant}
-                          className="p-3.5 rounded-xl bg-[#171F30] border border-purple-500/25 relative"
+                          className="p-3.5 rounded-xl bg-[#18181C] border border-purple-500/25 relative"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div>
@@ -790,7 +790,7 @@ export default function Dashboard() {
                   ) : (
                     <div className="space-y-2">
                       {subscriptions.map((sub: any) => (
-                        <div key={sub.id} className="flex justify-between items-center p-3 bg-[#171F30] rounded-xl">
+                        <div key={sub.id} className="flex justify-between items-center p-3 bg-[#18181C] rounded-xl">
                           <div className="flex items-center space-x-3">
                             <div 
                               className="w-9 h-9 rounded-lg flex items-center justify-center"
@@ -820,7 +820,7 @@ export default function Dashboard() {
 
                 {/* Goals Widget */}
                 {goals.length > 0 && (
-                  <div className="bg-[#121826] p-5 rounded-2xl border border-white/[0.07]">
+                  <div className="bg-[#111114] p-5 rounded-2xl border border-white/[0.07]">
                     <div className="flex justify-between items-center mb-4">
                       <h3 className="text-base font-display font-semibold text-white flex items-center">
                         <Target className="w-4 h-4 mr-2 text-emerald-400" />
@@ -846,7 +846,7 @@ export default function Dashboard() {
                               </span>
                               <span className="text-emerald-400 text-xs font-semibold">{progress.toFixed(0)}%</span>
                             </div>
-                            <div className="h-2 bg-[#0A0E17] rounded-full overflow-hidden">
+                            <div className="h-2 bg-[#000000] rounded-full overflow-hidden">
                               <div 
                                 className="h-full bg-emerald-500 rounded-full"
                                 style={{ width: `${progress}%` }}

@@ -81,13 +81,13 @@ export default function WishlistPage() {
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-[#0B1021] pb-24 text-white font-sans">
-        <header className="px-6 pb-6 pt-14 safe-pt bg-[#0B1021] sticky top-0 z-10">
+      <div className="min-h-screen bg-[#11070E] pb-24 text-white font-sans">
+        <header className="px-6 pb-6 pt-14 safe-pt bg-[#11070E] border-b border-white/[0.06] sticky top-0 z-10">
           <div className="flex justify-between items-center mb-2">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => appBack('/')}
-                className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white transition-all active:scale-95 cursor-pointer"
+                className="p-2 rounded-xl bg-[#1A0E16] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
                 title="Go Back"
               >
                 <ArrowLeft className="w-5 h-5" />
@@ -99,53 +99,53 @@ export default function WishlistPage() {
             </div>
             <button
               onClick={() => setIsModalOpen(true)}
-              className="p-3 bg-gradient-to-tr from-pink-500 to-purple-500 text-white rounded-full hover:scale-105 transition-transform shadow-[0_0_20px_rgba(236,72,153,0.3)]"
+              className="p-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl transition-colors cursor-pointer"
             >
-              <Plus className="w-6 h-6" />
+              <Plus className="w-5 h-5" />
             </button>
           </div>
         </header>
 
         <div className="px-4">
           {loading ? (
-            <div className="text-center py-10 text-white/50">Loading...</div>
+            <div className="text-center py-10 text-slate-400">Loading...</div>
           ) : items.length === 0 ? (
-            <div className="text-center py-16 px-4 glass rounded-3xl border border-white/5 mt-4">
-              <Gift className="w-16 h-16 text-pink-500/40 mx-auto mb-4" />
-              <p className="text-white/80 font-medium text-lg">Your board is empty</p>
-              <p className="text-sm text-text-secondary mt-2">Add something you've been dreaming of buying!</p>
+            <div className="text-center py-16 px-4 bg-[#111114] rounded-2xl border border-white/[0.07] mt-4">
+              <Gift className="w-14 h-14 text-slate-500 mx-auto mb-4" />
+              <p className="text-white font-medium text-lg">Your wishlist is empty</p>
+              <p className="text-sm text-slate-400 mt-2">Add something you&apos;re saving up to buy.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+            <div className="grid grid-cols-1 gap-4 mt-2">
               {items.map((item) => {
                 return (
                   <motion.div
                     key={item.id}
-                    initial={{ opacity: 0, scale: 0.95 }}
+                    initial={{ opacity: 0, scale: 0.98 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    className={`rounded-3xl overflow-hidden border relative group transition-all ${
+                    className={`rounded-2xl overflow-hidden border relative group transition-colors ${
                       item.is_purchased === 'true' 
-                        ? 'bg-[#111827]/50 border-white/5 opacity-60' 
-                        : 'bg-[#1f2937] border-white/5 shadow-xl'
+                        ? 'bg-[#111114]/60 border-white/[0.05] opacity-60' 
+                        : 'bg-[#111114] border-white/[0.08]'
                     }`}
                   >
                     {/* Image Header */}
-                    <div className="h-40 w-full bg-[#111827] relative">
+                    <div className="h-36 w-full bg-[#000000] relative">
                       {item.image_url ? (
-                        <img src={item.image_url} alt={item.name} className="w-full h-full object-cover opacity-80" />
+                        <img src={item.image_url} alt={item.name} className="w-full h-full object-cover opacity-85" />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-pink-500/10 to-purple-500/10">
-                          <ImageIcon className="w-12 h-12 text-white/20" />
+                        <div className="w-full h-full flex items-center justify-center bg-[#18181C]">
+                          <ImageIcon className="w-10 h-10 text-slate-600" />
                         </div>
                       )}
                       
                       {/* Priority Badge */}
-                      <div className="absolute top-3 left-3 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-black/50  border border-white/10 text-white">
+                      <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#000000]/80 border border-white/10 text-white">
                         {item.priority} Priority
                       </div>
                       
-                      {/* Delete Button (Hover) */}
-                      <button onClick={() => handleDelete(item.id)} className="absolute top-3 right-3 p-2 bg-red-500/80  rounded-full text-white opacity-0 group-hover:opacity-100 transition-opacity">
+                      {/* Delete Button */}
+                      <button onClick={() => handleDelete(item.id)} className="absolute top-3 right-3 p-1.5 bg-rose-500/80 rounded-full text-white cursor-pointer">
                         <X className="w-4 h-4" />
                       </button>
                     </div>
@@ -154,12 +154,12 @@ export default function WishlistPage() {
                       <div className="flex justify-between items-start mb-2">
                         <h3 className="font-bold text-lg leading-tight line-clamp-2 pr-2">{item.name}</h3>
                         {item.link_url && (
-                          <a href={item.link_url} target="_blank" rel="noopener noreferrer" className="p-1.5 bg-white/5 rounded-lg text-white/60 hover:text-white hover:bg-white/10 shrink-0">
+                          <a href={item.link_url} target="_blank" rel="noopener noreferrer" className="p-1.5 bg-white/5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 shrink-0">
                             <ExternalLink className="w-4 h-4" />
                           </a>
                         )}
                       </div>
-                      <p className="font-black text-2xl text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-purple-400 mb-4">
+                      <p className="font-bold text-2xl text-emerald-400 tabular-nums mb-4">
                         {formatCurrency(item.price)}
                       </p>
 
@@ -236,7 +236,7 @@ export default function WishlistPage() {
                   </div>
                 )}
 
-                <button type="submit" disabled={isSubmitting} className="w-full bg-gradient-to-r from-pink-500 to-purple-500 text-white font-bold py-4 rounded-xl hover:opacity-90 transition-opacity shadow-[0_0_20px_rgba(236,72,153,0.3)] mt-4">
+                <button type="submit" disabled={isSubmitting} className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold py-3.5 rounded-xl transition-colors mt-4 cursor-pointer">
                   {isSubmitting ? 'Saving...' : 'Add to Board'}
                 </button>
               </form>

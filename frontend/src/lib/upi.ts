@@ -324,6 +324,7 @@ export interface ParsedUpiData {
   pn?: string;       // Payee Name
   am?: number;       // Amount if pre-set
   tn?: string;       // Note
+  tr?: string;       // Transaction Reference ID (merchant only)
   mc?: string;       // Merchant Category Code
   extraParams?: Record<string, string>; // Extra merchant parameters (tr, tid, orgid, mid, etc.)
   raw: string;

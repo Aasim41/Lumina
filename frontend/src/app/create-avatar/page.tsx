@@ -7,7 +7,7 @@ import { updateUserProfile } from '@/lib/api';
 import { AuthGuard } from '@/components/AuthGuard';
 import { useAuth } from '@/hooks/useAuth';
 import { appNavigate, appBack } from '@/lib/utils';
-import { Camera, Check, Sparkles, ChevronRight, ChevronDown, ArrowLeft } from 'lucide-react';
+import { Camera, Check, Sparkles, ChevronRight, ChevronDown, ArrowLeft, User, Palette, SlidersHorizontal } from 'lucide-react';
 
 const MALE_SEEDS = ['Felix', 'Marcus', 'Leo', 'Aiden', 'Ravi', 'Omar', 'James', 'Max', 'Ryan', 'Kai', 'Sam', 'Dante'];
 const FEMALE_SEEDS = ['Sophia', 'Maya', 'Zara', 'Luna', 'Aria', 'Priya', 'Emma', 'Lily', 'Nova', 'Ruby', 'Mia', 'Ella'];
@@ -295,7 +295,7 @@ export default function CreateAvatarPage() {
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-[#0B1021] flex flex-col">
+      <div className="min-h-screen bg-[#09090D] flex flex-col">
         {/* Header */}
         <div className="px-6 pt-8 pb-2 safe-pt relative flex items-center justify-between">
           <button
@@ -316,7 +316,7 @@ export default function CreateAvatarPage() {
         {/* Avatar Preview */}
         <div className="flex justify-center py-4">
           <motion.div key={activeUrl} initial={{ scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.25 }}
-            className="w-28 h-28 rounded-full bg-[#121826] border-2 border-emerald-500/40 overflow-hidden flex items-center justify-center">
+            className="w-28 h-28 rounded-full bg-[#141418] border-2 border-emerald-500/40 overflow-hidden flex items-center justify-center">
             <img src={activeUrl} alt="Avatar" className="w-24 h-24" />
           </motion.div>
         </div>
@@ -324,24 +324,28 @@ export default function CreateAvatarPage() {
         {/* Gender Tabs */}
         <div className="flex justify-center gap-3 px-6 mb-3">
           <button onClick={() => setGender('male')}
-            className={`flex-1 py-2.5 rounded-full text-sm font-semibold transition-all ${gender === 'male' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/40 shadow-[0_0_15px_rgba(59,130,246,0.3)]' : 'bg-white/5 text-text-secondary border border-white/10'}`}>
-            👨 Male
+            className={`flex-1 py-2.5 rounded-full text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${gender === 'male' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/40' : 'bg-[#141418] text-slate-400 border border-white/[0.08]'}`}>
+            <User className="w-4 h-4" />
+            <span>Male</span>
           </button>
           <button onClick={() => setGender('female')}
-            className={`flex-1 py-2.5 rounded-full text-sm font-semibold transition-all ${gender === 'female' ? 'bg-pink-500/20 text-pink-400 border border-pink-500/40 shadow-[0_0_15px_rgba(236,72,153,0.3)]' : 'bg-white/5 text-text-secondary border border-white/10'}`}>
-            👩 Female
+            className={`flex-1 py-2.5 rounded-full text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${gender === 'female' ? 'bg-pink-500/20 text-pink-400 border border-pink-500/40' : 'bg-[#141418] text-slate-400 border border-white/[0.08]'}`}>
+            <User className="w-4 h-4" />
+            <span>Female</span>
           </button>
         </div>
 
         {/* Mode Tabs */}
         <div className="flex justify-center gap-2 px-6 mb-4">
           <button onClick={() => setMode('preset')}
-            className={`px-5 py-2 rounded-full text-xs font-semibold transition-all ${mode === 'preset' ? 'bg-white/10 text-white border border-white/20' : 'text-text-secondary hover:text-white'}`}>
-            🎨 Presets
+            className={`px-5 py-2 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${mode === 'preset' ? 'bg-white/10 text-white border border-white/20' : 'text-slate-400 hover:text-white'}`}>
+            <Palette className="w-3.5 h-3.5" />
+            <span>Presets</span>
           </button>
           <button onClick={() => setMode('custom')}
-            className={`px-5 py-2 rounded-full text-xs font-semibold transition-all ${mode === 'custom' ? 'bg-white/10 text-white border border-white/20' : 'text-text-secondary hover:text-white'}`}>
-            ✏️ Customize
+            className={`px-5 py-2 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${mode === 'custom' ? 'bg-white/10 text-white border border-white/20' : 'text-slate-400 hover:text-white'}`}>
+            <SlidersHorizontal className="w-3.5 h-3.5" />
+            <span>Customize</span>
           </button>
         </div>
 
@@ -356,7 +360,7 @@ export default function CreateAvatarPage() {
                     const isSelected = selectedSeed === seed;
                     return (
                       <motion.button key={seed} whileTap={{ scale: 0.9 }} onClick={() => setSelectedSeed(seed)}
-                        className={`aspect-square rounded-2xl overflow-hidden flex items-center justify-center transition-all ${isSelected ? 'border-2 border-primary bg-primary/10 shadow-[0_0_20px_rgba(124,197,68,0.3)] scale-105' : 'border border-white/10 bg-white/5 hover:bg-white/10'}`}>
+                        className={`aspect-square rounded-2xl overflow-hidden flex items-center justify-center transition-all ${isSelected ? 'border-2 border-emerald-400 bg-emerald-500/10 scale-105' : 'border border-white/10 bg-[#141418] hover:bg-white/10'}`}>
                         <img src={url} alt={seed} className="w-full h-full p-1" />
                       </motion.button>
                     );
@@ -400,7 +404,7 @@ export default function CreateAvatarPage() {
         </div>
 
         {/* Save Button */}
-        <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto p-5 bg-[#0A0E17] border-t border-white/[0.06]">
+        <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto p-5 bg-[#000000] border-t border-white/[0.06]">
           <button onClick={handleSave} disabled={saving}
             className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-base rounded-2xl transition-colors active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2">
             {saving ? 'Saving...' : 'Continue'}

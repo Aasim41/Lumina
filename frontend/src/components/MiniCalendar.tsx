@@ -79,7 +79,7 @@ export function MiniCalendar() {
   const daysLeft = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate() - currentDate.getDate();
 
   return (
-    <div className="bg-[#121826] rounded-2xl p-4 border border-white/[0.07]">
+    <div className="bg-[#111114] rounded-2xl p-4 border border-white/[0.07]">
       <div className="flex justify-between items-center mb-3">
         <h3 className="text-sm font-display font-semibold text-white">
           {currentDate.toLocaleDateString('default', { month: 'long', year: 'numeric' })}

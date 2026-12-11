@@ -71,7 +71,7 @@ export default function TransactionsPage() {
 
   const handleCreate = async (data: any) => {
     await createTransaction(data);
-    toast.success(data.type === 'credit' ? 'Income added! 📥' : 'Expense added! 📤');
+    toast.success(data.type === 'credit' ? 'Income added' : 'Expense added');
     refresh();
     fetchTransactions();
   };
@@ -79,7 +79,7 @@ export default function TransactionsPage() {
   const handleExport = async () => {
     if (!user) return;
     setExporting(true);
-    const toastId = toast.loading('Generating PDF Statement...', { icon: '📄' });
+    const toastId = toast.loading('Generating PDF Statement...');
     try {
       const monthName = new Date().toLocaleString('en-IN', { month: 'long', year: 'numeric' });
       await generateMonthlyStatement(user, transactions, monthName, { purpose: 'Monthly Expense Review & Tax' });
@@ -95,12 +95,12 @@ export default function TransactionsPage() {
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-[#0A0E17] pb-24">
-        <header className="px-5 pb-5 pt-14 safe-pt sticky top-0 z-20 bg-[#0A0E17] border-b border-white/[0.06] flex justify-between items-center">
+      <div className="min-h-screen bg-[#0A0B0E] pb-24">
+        <header className="px-5 pb-5 pt-14 safe-pt sticky top-0 z-20 bg-[#0A0B0E] border-b border-white/[0.06] flex justify-between items-center">
           <div className="flex items-center gap-3">
             <button
               onClick={() => appBack('/')}
-              className="p-2 rounded-xl bg-[#121826] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+              className="p-2 rounded-xl bg-[#141519] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
               title="Back"
             >
               <ArrowLeft className="w-5 h-5" />
@@ -110,7 +110,7 @@ export default function TransactionsPage() {
           <div className="flex space-x-2 items-center">
             <button 
               onClick={() => setIsUploadOpen(true)}
-              className="w-9 h-9 shrink-0 rounded-xl bg-[#121826] border border-white/[0.08] text-amber-400 flex items-center justify-center hover:border-white/15 transition-colors"
+              className="w-9 h-9 shrink-0 rounded-xl bg-[#141519] border border-white/[0.08] text-amber-400 flex items-center justify-center hover:border-white/15 transition-colors"
               title="Upload Bill"
             >
               <Upload className="w-4 h-4" />
@@ -118,7 +118,7 @@ export default function TransactionsPage() {
             <button 
               onClick={handleExport}
               disabled={exporting}
-              className="w-9 h-9 shrink-0 rounded-xl bg-[#121826] border border-white/[0.08] flex items-center justify-center text-slate-300 hover:text-white transition-colors disabled:opacity-50"
+              className="w-9 h-9 shrink-0 rounded-xl bg-[#141519] border border-white/[0.08] flex items-center justify-center text-slate-300 hover:text-white transition-colors disabled:opacity-50"
               title="Download PDF"
             >
               {exporting ? <Spinner className="w-4 h-4 text-white" /> : <Download className="w-4 h-4" />}
@@ -172,7 +172,7 @@ export default function TransactionsPage() {
               initial={{ opacity: 0, y: '100%' }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: '100%' }}
-              className="fixed bottom-0 left-0 right-0 bg-[#121826] rounded-t-3xl border-t border-white/10 p-6 z-[100] max-h-[85vh] overflow-y-auto"
+              className="fixed bottom-0 left-0 right-0 bg-[#111114] rounded-t-3xl border-t border-white/10 p-6 z-[100] max-h-[85vh] overflow-y-auto"
             >
               <div className="flex justify-between items-center mb-6">
                 <h2 className="text-xl font-display font-bold text-white">Upload Bill/CSV</h2>

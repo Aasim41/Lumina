@@ -130,7 +130,7 @@ export function BottomNav() {
               className="fixed bottom-0 left-0 right-0 z-[95] px-4 pb-8"
               style={{ paddingBottom: 'calc(2rem + env(safe-area-inset-bottom, 1rem))' }}
             >
-              <div className="mx-auto max-w-md bg-[#121826] rounded-3xl border border-white/[0.08] p-5 shadow-2xl">
+              <div className="mx-auto max-w-md bg-[#111114] rounded-3xl border border-white/[0.08] p-5 shadow-2xl">
                 <div className="flex justify-between items-center mb-4">
                   <h3 className="text-base font-display font-bold text-white">More</h3>
                   <button 
@@ -154,8 +154,8 @@ export function BottomNav() {
                         }}
                         className={`flex items-center gap-3 p-3.5 rounded-2xl border transition-colors active:scale-95 cursor-pointer ${
                           isActive 
-                            ? 'bg-[#1A2234] border-white/15' 
-                            : 'bg-[#171F30] border-white/[0.05] hover:bg-[#1A2234]'
+                            ? 'bg-[#1D1D22] border-white/15' 
+                            : 'bg-[#18181C] border-white/[0.06] hover:bg-[#1D1D22]'
                         }`}
                       >
                         <div 

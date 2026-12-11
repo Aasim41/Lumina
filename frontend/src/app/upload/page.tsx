@@ -17,11 +17,11 @@ export default function UploadPage() {
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-[#0A0E17] pb-24">
-        <header className="px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#0A0E17] border-b border-white/[0.06] mb-5 flex items-center gap-3">
+      <div className="min-h-screen bg-[#070E08] pb-24">
+        <header className="px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#070E08] border-b border-white/[0.06] mb-5 flex items-center gap-3">
           <button
             onClick={() => appBack('/')}
-            className="p-2 rounded-xl bg-[#121826] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+            className="p-2 rounded-xl bg-[#0F1810] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
             title="Back"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -35,7 +35,7 @@ export default function UploadPage() {
         <div className="px-4">
           <FileUploadZone onUploadSuccess={refresh} onReceiptScanned={(data) => setScannedReceipt(data)} />
           
-          <div className="mt-6 p-5 bg-[#121826] border border-white/[0.07] rounded-2xl">
+          <div className="mt-6 p-5 bg-[#111114] border border-white/[0.07] rounded-2xl">
             <h3 className="text-sm font-semibold text-white mb-2">Supported CSV Files</h3>
             <ul className="text-xs text-slate-400 space-y-1.5 list-disc list-inside">
               <li>Needs Date, Description, and Amount columns</li>

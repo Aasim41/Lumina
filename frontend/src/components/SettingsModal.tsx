@@ -41,7 +41,7 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
     const next = soundFX.toggleSound();
     setSoundEnabled(next);
     if (next) soundFX.playChaChing();
-    toast.success(next ? 'Sound effects enabled 🔔' : 'Sound effects muted 🔕');
+    toast.success(next ? 'Sound effects enabled' : 'Sound effects muted');
   };
 
   const handleToggleHaptics = () => {
@@ -84,7 +84,7 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
   const handleCurrencyChange = async (newCurrency: string) => {
     if (newCurrency === (user?.preferred_currency || 'INR')) return;
     setLoading(true);
-    const toastId = toast.loading('Changing currency...', { icon: '🔄' });
+    const toastId = toast.loading('Changing currency...');
     try {
       await updateUserProfile({ preferred_currency: newCurrency });
       localStorage.setItem('preferred_currency', newCurrency);
@@ -101,18 +101,18 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
   const handleExportData = async (encrypted: boolean = false) => {
     let password = '';
     if (encrypted) {
-      const entered = window.prompt('🔒 Set a password to encrypt your backup file:');
+      const entered = window.prompt('Set a password to encrypt your backup file:');
       if (!entered || !entered.trim()) {
         toast.error('Export cancelled (password required)');
         return;
       }
       password = entered.trim();
     }
-    const toastId = toast.loading(encrypted ? 'Protecting & saving backup...' : 'Creating backup...', { icon: '📦' });
+    const toastId = toast.loading(encrypted ? 'Protecting & saving backup...' : 'Creating backup...');
     try {
       await exportAllData(password);
       setLastBackupTime(new Date().toISOString());
-      toast.success(encrypted ? 'Password-protected backup saved! 🔒' : 'Backup saved successfully!', { id: toastId });
+      toast.success(encrypted ? 'Password-protected backup saved' : 'Backup saved successfully', { id: toastId });
     } catch (e) {
       toast.error('Export failed', { id: toastId });
     }
@@ -122,7 +122,7 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const toastId = toast.loading('Importing data...', { icon: '📥' });
+    const toastId = toast.loading('Importing data...');
     try {
       const result = await importData(file);
       if (result.success) {
@@ -141,7 +141,7 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
   };
 
   const handleDeleteAccount = async () => {
-    if (!window.confirm("⚠️ Are you sure you want to delete your Lumina account and wipe all local transaction data? This cannot be undone.")) {
+    if (!window.confirm("Are you sure you want to delete your Lumina account and wipe all local transaction data? This cannot be undone.")) {
       return;
     }
     try {
@@ -155,7 +155,7 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
   };
 
   const handleExportCSV = async () => {
-    const toastId = toast.loading('Exporting CSV...', { icon: '📄' });
+    const toastId = toast.loading('Exporting CSV...');
     try {
       await exportTransactionsCSV();
       toast.success('CSV exported! Check your downloads.', { id: toastId });
@@ -186,7 +186,7 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
             initial={{ opacity: 0, y: 100 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: "100%" }}
-            className="fixed inset-x-0 bottom-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:max-w-md w-full bg-[#121826] border border-white/[0.08] rounded-t-3xl sm:rounded-3xl p-6 z-[100] flex flex-col shadow-2xl pb-safe max-h-[85dvh] overflow-y-auto"
+            className="fixed inset-x-0 bottom-0 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:max-w-md w-full bg-[#111114] border border-white/[0.08] rounded-t-3xl sm:rounded-3xl p-6 z-[100] flex flex-col shadow-2xl pb-safe max-h-[85dvh] overflow-y-auto"
           >
             <div className="flex justify-between items-center mb-6">
               <div className="flex items-center space-x-2">
@@ -200,7 +200,7 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
 
             <div className="space-y-4">
               {/* Currency Selector */}
-              <div className="bg-[#171F30] border border-white/[0.06] p-4 rounded-2xl">
+              <div className="bg-[#18181C] border border-white/[0.06] p-4 rounded-2xl">
                 <h3 className="text-sm font-semibold text-white mb-3">Currency</h3>
                 <div className="grid grid-cols-2 gap-2.5">
                   {currencies.map(c => {
@@ -214,7 +214,7 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
                         className={`p-3 rounded-xl flex items-center space-x-2 border transition-colors ${
                           isActive 
                             ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-400'
-                            : 'bg-[#121826] border-white/[0.06] text-slate-400 hover:text-white'
+                            : 'bg-[#111114] border-white/[0.06] text-slate-400 hover:text-white'
                         }`}
                       >
                         {loading && !isActive ? (
@@ -230,7 +230,7 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
               </div>
 
               {/* Budget Settings */}
-              <div className="bg-[#171F30] border border-white/[0.06] p-4 rounded-2xl space-y-3.5">
+              <div className="bg-[#18181C] border border-white/[0.06] p-4 rounded-2xl space-y-3.5">
                 <h3 className="text-sm font-semibold text-white">Budget Plan</h3>
                 
                 <div>
@@ -240,7 +240,7 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
                     min="0"
                     value={budgetAmount}
                     onChange={(e) => setBudgetAmount(e.target.value)}
-                    className="w-full bg-[#0A0E17] border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-emerald-500/50"
+                    className="w-full bg-[#000000] border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-emerald-500/50"
                   />
                 </div>
                 
@@ -252,7 +252,7 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
                     max="365"
                     value={budgetDays}
                     onChange={(e) => setBudgetDays(e.target.value)}
-                    className="w-full bg-[#0A0E17] border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-emerald-500/50"
+                    className="w-full bg-[#000000] border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-emerald-500/50"
                   />
                   <p className="text-[11px] text-slate-500 mt-1">
                     Daily spend limit divides across these days (e.g. 7, 15, or 30).
@@ -270,7 +270,7 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
               </div>
 
               {/* Audio & Haptic Feedback */}
-              <div className="bg-[#171F30] border border-white/[0.06] p-4 rounded-2xl space-y-3">
+              <div className="bg-[#18181C] border border-white/[0.06] p-4 rounded-2xl space-y-3">
                 <h3 className="text-sm font-semibold text-white">Sound & Vibration</h3>
                 
                 {/* Sound Effects Toggle */}
@@ -369,7 +369,7 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
                       className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center space-x-2 hover:bg-emerald-500/20 transition-colors text-xs font-semibold"
                     >
                       <ShieldCheck className="w-3.5 h-3.5" />
-                      <span>Password Lock 🔒</span>
+                      <span>Password Lock</span>
                     </button>
                   </div>
 
@@ -397,8 +397,8 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
                     className="hidden"
                   />
                 </div>
-                <p className="text-xs text-text-secondary mt-3">
-                  💡 Tip: Export your data regularly to keep a backup on your phone storage.
+                <p className="text-xs text-slate-400 mt-3">
+                  Tip: Export your data regularly to keep a backup on your phone storage.
                 </p>
               </div>
 

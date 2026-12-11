@@ -57,7 +57,7 @@ export function RolloverModal({ onSuccess }: { onSuccess: () => void }) {
           initial={{ opacity: 0, scale: 0.9, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.9, y: 20 }}
-          className="bg-[#121826] w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl border border-white/[0.08]"
+          className="bg-[#111114] w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl border border-white/[0.08]"
         >
           <div className="p-7 text-center relative">
             <button 
@@ -92,7 +92,7 @@ export function RolloverModal({ onSuccess }: { onSuccess: () => void }) {
               
               <button 
                 onClick={() => handleAction('vault')} 
-                className="w-full flex items-center justify-center space-x-2 bg-[#171F30] hover:bg-white/10 text-slate-200 py-3.5 px-5 rounded-xl font-semibold text-sm transition-colors active:scale-95 border border-white/[0.08] disabled:opacity-50"
+                className="w-full flex items-center justify-center space-x-2 bg-[#18181C] hover:bg-white/10 text-slate-200 py-3.5 px-5 rounded-xl font-semibold text-sm transition-colors active:scale-95 border border-white/[0.08] disabled:opacity-50"
                 disabled={processing}
               >
                 <PiggyBank className="w-4 h-4" />

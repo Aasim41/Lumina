@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { CATEGORY_COLORS } from '@/lib/utils';
 import { Button } from './ui/Button';
-import { X, Camera } from 'lucide-react';
+import { X, Camera, ArrowUpRight, ArrowDownLeft, Coins } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface ManualEntryFormProps {
@@ -199,7 +199,7 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 100 }}
                 transition={{ type: "spring", damping: 25, stiffness: 300 }}
-                className="w-full max-w-md bg-[#121826] p-6 pt-5 rounded-t-3xl border border-white/[0.08] border-b-0 shadow-2xl pointer-events-auto max-h-[85vh] overflow-y-auto"
+                className="w-full max-w-md bg-[#111114] p-6 pt-5 rounded-t-3xl border border-white/[0.08] border-b-0 shadow-2xl pointer-events-auto max-h-[85vh] overflow-y-auto"
               >
                 <div className="flex justify-between items-center mb-4">
                   <h2 className="text-xl font-display font-bold text-white">
@@ -222,7 +222,7 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
                       title="Scan receipt with camera"
                     >
                       <Camera className="w-3.5 h-3.5" />
-                      <span>{isScanning ? 'Scanning...' : 'Scan 📸'}</span>
+                      <span>{isScanning ? 'Scanning...' : 'Scan Receipt'}</span>
                     </button>
                     <button onClick={onClose} className="p-2 bg-white/5 rounded-full hover:bg-white/10 text-text-secondary transition-colors active:scale-90">
                       <X className="w-5 h-5" />
@@ -241,7 +241,8 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
                         : 'text-white/60 hover:text-white'
                     }`}
                   >
-                    <span>📤 Expense (Debit)</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                    <span>Expense (Debit)</span>
                   </button>
                   <button
                     type="button"
@@ -252,7 +253,8 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
                         : 'text-white/60 hover:text-white'
                     }`}
                   >
-                    <span>📥 Income (Credit)</span>
+                    <ArrowDownLeft className="w-3.5 h-3.5" />
+                    <span>Income (Credit)</span>
                   </button>
                 </div>
 
@@ -270,13 +272,14 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
                         value={amount}
                         onChange={(e) => setAmount(e.target.value)}
                         placeholder="0.00"
-                        className="w-full pl-8 pr-4 py-3 bg-white/5 border border-white/10 rounded-xl text-lg font-bold text-white placeholder-white/20 focus:outline-none focus:border-indigo-500/70 focus:bg-white/[0.07] transition-all"
+                        className="w-full pl-8 pr-4 py-3 bg-white/5 border border-white/10 rounded-xl text-lg font-bold text-white placeholder-white/20 focus:outline-none focus:border-emerald-500/70 focus:bg-white/[0.07] transition-all"
                       />
                     </div>
                     <div className="flex items-center gap-2 mt-2">
                       <button type="button" onClick={() => setShowCurrency(!showCurrency)}
-                        className="text-xs text-indigo-400 hover:text-indigo-300 transition-colors font-medium cursor-pointer">
-                        💱 {showCurrency ? 'Hide' : 'Add'} Currency Conversion
+                        className="text-xs text-slate-400 hover:text-white transition-colors font-medium cursor-pointer inline-flex items-center gap-1.5">
+                        <Coins className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>{showCurrency ? 'Hide' : 'Add'} Currency Conversion</span>
                       </button>
                     </div>
                     {showCurrency && (

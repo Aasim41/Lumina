@@ -89,44 +89,44 @@ export default function InvestmentsPage() {
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-background pb-24 text-text-primary">
-        <header className="px-6 pb-8 pt-14 safe-pt bg-gradient-to-b from-indigo-500/20 to-transparent">
+      <div className="min-h-screen bg-[#080A12] pb-24 text-white">
+        <header className="px-5 pb-6 pt-14 safe-pt bg-[#080A12] border-b border-white/[0.06] mb-5">
           <div className="flex justify-between items-center mb-6">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => appBack('/')}
-                className="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white transition-all active:scale-95 cursor-pointer"
+                className="p-2 rounded-xl bg-[#111420] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
                 title="Go Back"
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
-              <h1 className="text-2xl font-display font-bold">Portfolio 📈</h1>
+              <h1 className="text-2xl font-display font-bold">Portfolio</h1>
             </div>
             <button
-              onClick={() => { fetchInvestments(); toast('Refreshing prices...', { icon: '🔄' }); }}
-              className="p-2 bg-white/5 text-text-secondary hover:text-white rounded-full transition-colors"
+              onClick={() => { fetchInvestments(); toast('Refreshing prices...'); }}
+              className="p-2 bg-[#111114] border border-white/[0.08] text-slate-300 hover:text-white rounded-xl transition-colors cursor-pointer"
             >
               <RefreshCw className="w-5 h-5" />
             </button>
           </div>
           
-          <div className="glass p-6 rounded-3xl border border-white/10 relative overflow-hidden">
+          <div className="bg-[#111114] p-6 rounded-2xl border border-white/[0.07] relative overflow-hidden">
             <div className="absolute top-0 right-0 p-4 opacity-10">
-              <BarChart2 className="w-24 h-24 text-indigo-400" />
+              <BarChart2 className="w-24 h-24 text-emerald-400" />
             </div>
-            <p className="text-sm text-text-secondary mb-1">Current Value</p>
-            <h2 className="text-4xl font-display font-bold text-text-primary mb-4">
+            <p className="text-sm text-slate-400 mb-1">Current Value</p>
+            <h2 className="text-3xl sm:text-4xl font-display font-bold text-white tabular-nums mb-4">
               {formatCurrency(currentPortfolioValue)}
             </h2>
             
-            <div className="flex justify-between items-end border-t border-white/10 pt-4">
+            <div className="flex justify-between items-end border-t border-white/[0.07] pt-4">
               <div>
-                <p className="text-xs text-text-secondary mb-1">Total Invested</p>
-                <p className="font-semibold">{formatCurrency(totalInvested)}</p>
+                <p className="text-xs text-slate-400 mb-1">Total Invested</p>
+                <p className="font-semibold tabular-nums">{formatCurrency(totalInvested)}</p>
               </div>
               <div className="text-right">
-                <p className="text-xs text-text-secondary mb-1">Total Returns</p>
-                <p className={`font-semibold flex items-center justify-end gap-1 ${isPositive ? 'text-emerald-400' : 'text-red-400'}`}>
+                <p className="text-xs text-slate-400 mb-1">Total Returns</p>
+                <p className={`font-semibold tabular-nums flex items-center justify-end gap-1 ${isPositive ? 'text-emerald-400' : 'text-rose-400'}`}>
                   {isPositive ? <ArrowUpRight className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
                   {formatCurrency(Math.abs(totalReturn))} ({Math.abs(returnPercentage).toFixed(2)}%)
                 </p>

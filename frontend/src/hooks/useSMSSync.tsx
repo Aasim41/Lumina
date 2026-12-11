@@ -291,7 +291,7 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
     let toastId: string | undefined;
 
     if (isManual) {
-      toastId = toast.loading('Scanning SMS for transactions... 🔍');
+      toastId = toast.loading('Scanning SMS for transactions...');
     }
 
     try {
@@ -302,7 +302,7 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
       if (messages.length === 0) {
         if (isManual) {
           toast.dismiss(toastId);
-          toast('No bank SMS messages found in the last 60 days.', { icon: 'ℹ️' });
+          toast('No bank SMS messages found in the last 60 days.');
         }
         isSyncing.current = false;
         return;
@@ -322,7 +322,7 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
       if (parsed.length === 0) {
         if (isManual) {
           toast.dismiss(toastId);
-          toast.success('All transactions are up to date! ✨', { icon: '✅' });
+          toast.success('All transactions are up to date');
         }
         isSyncing.current = false;
         return;
@@ -344,21 +344,21 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
       }
 
       if (totalCount > 0) {
-        let notificationTitle = 'Transactions Tracked! 💰';
+        let notificationTitle = 'Transactions Tracked';
         let notificationBody = `Synced ${totalCount} new transaction${totalCount > 1 ? 's' : ''}.`;
 
         if (syncedCredits > 0 && syncedDebits === 0) {
-          notificationTitle = 'Money Received! 💵';
+          notificationTitle = 'Money Received';
           notificationBody = `₹${totalCreditAmount.toLocaleString('en-IN')} credited from ${lastCreditMerchant || 'UPI/Bank'}.`;
-          toast.success(notificationBody, { icon: '💵', duration: 4500 });
+          toast.success(notificationBody, { duration: 4500 });
         } else if (syncedDebits > 0 && syncedCredits === 0) {
-          notificationTitle = 'Expense Tracked! 💳';
+          notificationTitle = 'Expense Tracked';
           notificationBody = `₹${totalDebitAmount.toLocaleString('en-IN')} spent at ${lastDebitMerchant || 'merchant'}.`;
-          toast.success(notificationBody, { icon: '💳', duration: 4000 });
+          toast.success(notificationBody, { duration: 4000 });
         } else {
-          notificationTitle = 'Cash Flow Updated! 📊';
+          notificationTitle = 'Cash Flow Updated';
           notificationBody = `+₹${totalCreditAmount.toLocaleString('en-IN')} inflow (${syncedCredits}) & -₹${totalDebitAmount.toLocaleString('en-IN')} outflow (${syncedDebits}).`;
-          toast.success(notificationBody, { icon: '💰', duration: 4500 });
+          toast.success(notificationBody, { duration: 4500 });
         }
 
         // Coordinate system notification with native SmsReceiver (deterministic slot 5001)
@@ -390,7 +390,7 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
 
         if (onSyncComplete) onSyncComplete(totalCount);
       } else if (isManual) {
-        toast.success('All transactions are up to date! ✨', { icon: '✅' });
+        toast.success('All transactions are up to date');
       }
     } catch (e: any) {
       console.warn('SMS sync error:', e);

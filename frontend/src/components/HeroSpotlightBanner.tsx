@@ -135,7 +135,7 @@ export function HeroSpotlightBanner({
                     appNavigate('/wrap-up');
                   }
                 }}
-                className="w-full bg-[#121826] border border-purple-500/35 p-3.5 rounded-2xl flex items-center justify-between cursor-pointer hover:border-purple-400/50 transition-colors active:scale-[0.99] min-h-[68px]"
+                className="w-full bg-[#111114] border border-purple-500/35 p-3.5 rounded-2xl flex items-center justify-between cursor-pointer hover:border-purple-400/50 transition-colors active:scale-[0.99] min-h-[68px]"
               >
                 <div className="flex items-center gap-3 min-w-0 pointer-events-none">
                   <div className="w-9 h-9 rounded-xl bg-purple-500/15 flex items-center justify-center shrink-0">
@@ -160,7 +160,7 @@ export function HeroSpotlightBanner({
             )}
 
             {activeSlide === 'streak' && (
-              <div className="w-full bg-[#121826] border border-white/[0.07] p-3.5 rounded-2xl flex items-center justify-between min-h-[68px]">
+              <div className="w-full bg-[#111114] border border-white/[0.07] p-3.5 rounded-2xl flex items-center justify-between min-h-[68px]">
                 <div className="flex items-center gap-3 min-w-0 pointer-events-none">
                   <div className="w-9 h-9 rounded-xl bg-orange-500/15 flex items-center justify-center shrink-0">
                     <Flame className="w-4 h-4 text-orange-400" />
@@ -187,7 +187,7 @@ export function HeroSpotlightBanner({
                 e.stopPropagation();
                 paginate(-1);
               }}
-              className="absolute left-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#0A0E17]/80 border border-white/10 text-white/70 hover:text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-20"
+              className="absolute left-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#000000]/80 border border-white/10 text-white/70 hover:text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-20"
               aria-label="Previous slide"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
@@ -198,7 +198,7 @@ export function HeroSpotlightBanner({
                 e.stopPropagation();
                 paginate(1);
               }}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#0A0E17]/80 border border-white/10 text-white/70 hover:text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-20"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#000000]/80 border border-white/10 text-white/70 hover:text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-20"
               aria-label="Next slide"
             >
               <ChevronRight className="w-3.5 h-3.5" />

@@ -83,12 +83,9 @@ export function AchievementModal({ isOpen, onClose, badgeId }: AchievementModalP
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.8, opacity: 0, y: 20 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="bg-surface border border-white/10 p-8 rounded-3xl w-full max-w-sm relative overflow-hidden shadow-2xl flex flex-col items-center text-center"
+            className="bg-[#111114] border border-white/10 p-8 rounded-3xl w-full max-w-sm relative overflow-hidden shadow-2xl flex flex-col items-center text-center"
           >
-            {/* Shine effect */}
-            <div className="absolute inset-0 bg-gradient-to-tr from-white/0 via-white/5 to-white/0 transform -skew-x-12 animate-shine pointer-events-none" />
-            
-            <div className="w-32 h-32 rounded-full bg-gradient-to-br from-white/10 to-transparent flex items-center justify-center mb-6 relative shadow-[0_0_50px_rgba(249,115,22,0.2)]">
+            <div className="w-24 h-24 rounded-2xl bg-[#18181C] border border-white/[0.08] flex items-center justify-center mb-6 relative">
               <motion.div 
                 initial={{ scale: 0 }}
                 animate={{ scale: 1, rotate: [0, 10, -10, 0] }}
@@ -99,15 +96,15 @@ export function AchievementModal({ isOpen, onClose, badgeId }: AchievementModalP
             </div>
             
             <h2 className="text-2xl font-display font-bold text-white mb-2">{badge.title}</h2>
-            <p className="text-text-secondary text-sm mb-8 leading-relaxed">
+            <p className="text-slate-400 text-sm mb-8 leading-relaxed">
               {badge.desc}
             </p>
             
             <button
               onClick={onClose}
-              className="w-full bg-gradient-to-r from-primary to-secondary text-white font-semibold py-3.5 rounded-2xl shadow-lg hover:shadow-primary/25 transition-all cursor-pointer"
+              className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold py-3.5 rounded-xl transition-colors cursor-pointer"
             >
-              Awesome!
+              Done
             </button>
           </motion.div>
         </div>

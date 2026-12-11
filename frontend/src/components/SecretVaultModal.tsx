@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ShieldCheck, Eye, EyeOff, Plus, ArrowDownLeft, X, Sparkles, Lock, Coins, CheckCircle2, History } from 'lucide-react';
+import { ShieldCheck, Eye, EyeOff, Plus, ArrowDownLeft, X, Lock, Coins, CheckCircle2, History, PiggyBank } from 'lucide-react';
 import { Button } from './ui/Button';
 import { 
   getVaultDetails, 
@@ -70,7 +70,7 @@ export function SecretVaultModal({ isOpen, onClose, onSuccess }: SecretVaultModa
     setAutoSaveActive(nextVal);
     setVaultAutoSaveEnabled(nextVal);
     soundFX.playCoin();
-    toast.success(nextVal ? 'Daily secret micro-saving enabled' : 'Daily secret saving paused', { icon: '🤫' });
+    toast.success(nextVal ? 'Daily secret micro-saving enabled' : 'Daily secret saving paused');
   };
 
   const handleToggleRoundUp = () => {
@@ -78,7 +78,7 @@ export function SecretVaultModal({ isOpen, onClose, onSuccess }: SecretVaultModa
     setRoundUpActive(nextVal);
     setVaultRoundUpEnabled(nextVal);
     soundFX.playCoin();
-    toast.success(nextVal ? 'Spare change round-ups enabled' : 'Round-ups paused', { icon: '🪙' });
+    toast.success(nextVal ? 'Spare change round-ups enabled' : 'Round-ups paused');
   };
 
   const handleDeposit = async (amtVal?: number) => {
@@ -92,7 +92,7 @@ export function SecretVaultModal({ isOpen, onClose, onSuccess }: SecretVaultModa
     try {
       await depositToVault(depositAmt);
       soundFX.playCoin();
-      toast.success(`Saved ₹${depositAmt} to Secret Vault! 🔒`, { icon: '🐷' });
+      toast.success(`Saved ₹${depositAmt} to Secret Vault`);
       setAmount('');
       setMode('view');
       await loadData();
@@ -162,12 +162,12 @@ export function SecretVaultModal({ isOpen, onClose, onSuccess }: SecretVaultModa
           </button>
 
           {/* Header Icon */}
-          <div className="w-14 h-14 bg-gradient-to-tr from-yellow-500/20 to-amber-500/30 border border-yellow-500/40 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-lg shadow-yellow-500/10">
-            <Lock className="w-7 h-7 text-yellow-400" />
+          <div className="w-14 h-14 bg-amber-500/15 border border-amber-500/30 rounded-2xl flex items-center justify-center mx-auto mb-3">
+            <Lock className="w-6 h-6 text-amber-400" />
           </div>
 
           <h2 className="text-xl font-display font-bold text-white mb-1 flex items-center justify-center gap-1.5">
-            Secret Piggy Bank <Sparkles className="w-4 h-4 text-yellow-400" />
+            Secret Piggy Bank
           </h2>
           <p className="text-xs text-text-secondary mb-4">
             Automatically saves spare change without you noticing.
@@ -253,8 +253,10 @@ export function SecretVaultModal({ isOpen, onClose, onSuccess }: SecretVaultModa
               {/* Automatic Secret Features Toggle Card */}
               <div className="bg-white/5 border border-white/10 rounded-2xl p-3 text-left space-y-2 mt-2">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-base">🤫</span>
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-amber-500/15 flex items-center justify-center text-amber-400 shrink-0">
+                      <EyeOff className="w-3.5 h-3.5" />
+                    </div>
                     <div>
                       <p className="text-xs font-semibold text-white">Daily Secret Stash</p>
                       <p className="text-[10px] text-text-secondary">Saves ₹10–₹35 once a day secretly</p>
@@ -276,8 +278,10 @@ export function SecretVaultModal({ isOpen, onClose, onSuccess }: SecretVaultModa
                 </div>
 
                 <div className="border-t border-white/5 pt-2 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-base">🪙</span>
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-7 h-7 rounded-lg bg-amber-500/15 flex items-center justify-center text-amber-400 shrink-0">
+                      <Coins className="w-3.5 h-3.5" />
+                    </div>
                     <div>
                       <p className="text-xs font-semibold text-white">Spare Change Round-Up</p>
                       <p className="text-[10px] text-text-secondary">Rounds purchases to nearest ₹10</p>
@@ -312,8 +316,9 @@ export function SecretVaultModal({ isOpen, onClose, onSuccess }: SecretVaultModa
               )}
 
               {/* Simple explanation note */}
-              <p className="text-[11px] text-text-secondary/70 leading-relaxed pt-1">
-                🔒 100% private: Secret savings are excluded from your main expense list so friends checking your phone won&apos;t see them.
+              <p className="text-[11px] text-text-secondary/70 leading-relaxed pt-1 flex items-start justify-center gap-1.5">
+                <Lock className="w-3 h-3 mt-0.5 shrink-0 text-slate-400" />
+                <span>100% private: Secret savings are excluded from your main expense list so friends checking your phone won&apos;t see them.</span>
               </p>
             </div>
           ) : mode === 'history' ? (
@@ -342,8 +347,18 @@ export function SecretVaultModal({ isOpen, onClose, onSuccess }: SecretVaultModa
                       key={item.id || idx}
                       className="flex items-center justify-between p-2 rounded-xl bg-white/5 border border-white/5 text-xs"
                     >
-                      <div className="flex items-center gap-2">
-                        <span>{isWithdrawal ? '💸' : isRoundUp ? '🪙' : isStealth ? '🤫' : '🐷'}</span>
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-7 h-7 rounded-lg bg-white/5 flex items-center justify-center shrink-0">
+                          {isWithdrawal ? (
+                            <ArrowDownLeft className="w-3.5 h-3.5 text-blue-400" />
+                          ) : isRoundUp ? (
+                            <Coins className="w-3.5 h-3.5 text-amber-400" />
+                          ) : isStealth ? (
+                            <EyeOff className="w-3.5 h-3.5 text-amber-400" />
+                          ) : (
+                            <PiggyBank className="w-3.5 h-3.5 text-emerald-400" />
+                          )}
+                        </div>
                         <div>
                           <p className="font-medium text-white/90 text-[11px]">
                             {item.merchant_clean || item.merchant_raw || 'Secret Savings'}

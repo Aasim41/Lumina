@@ -79,25 +79,22 @@ export function MicroSpendCard({ microSpend, onOpenQuickPay }: MicroSpendProps) 
 
   // Dynamic persona / status
   const getPersona = () => {
-    if (total === 0) return { title: 'Zen Spender 🧘', desc: 'No micro-spends recorded yet', color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' };
-    if (total <= 500) return { title: 'Mindful Sipper ☕', desc: 'Micro-spends well under control', color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' };
-    if (total <= 1500) return { title: 'Chai Enthusiast 🍵', desc: 'Healthy daily street & snack balance', color: 'text-amber-400 bg-amber-500/10 border-amber-500/20' };
-    if (total <= 3000) return { title: 'Snack Aficionado 🥪', desc: 'Small bites are beginning to stack up', color: 'text-orange-400 bg-orange-500/10 border-orange-500/20' };
-    return { title: 'Cutting Chai Kingpin 👑', desc: 'Micro-spends are eating significant budget!', color: 'text-rose-400 bg-rose-500/10 border-rose-500/20' };
+    if (total === 0) return { title: 'Zero Micro-Spends', desc: 'No micro-spends recorded yet', color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' };
+    if (total <= 500) return { title: 'Mindful Sipper', desc: 'Micro-spends well under control', color: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20' };
+    if (total <= 1500) return { title: 'Regular Chai Habit', desc: 'Healthy daily street & snack balance', color: 'text-amber-400 bg-amber-500/10 border-amber-500/20' };
+    if (total <= 3000) return { title: 'Frequent Snacker', desc: 'Small bites are beginning to stack up', color: 'text-orange-400 bg-orange-500/10 border-orange-500/20' };
+    return { title: 'Heavy Micro-Spender', desc: 'Micro-spends are eating significant budget', color: 'text-rose-400 bg-rose-500/10 border-rose-500/20' };
   };
 
   const persona = getPersona();
 
   return (
-    <div className="bg-gradient-to-br from-[#181d29] to-[#121622] rounded-3xl p-5 border border-amber-500/20 shadow-xl relative overflow-hidden">
-      {/* Background Glow */}
-      <div className="absolute -top-16 -right-16 w-36 h-36 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-
+    <div className="bg-[#111114] rounded-2xl p-5 border border-white/[0.08] relative overflow-hidden">
       {/* Card Header */}
       <div className="flex justify-between items-start mb-4">
         <div className="flex items-center space-x-3">
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-amber-500 to-orange-400 flex items-center justify-center text-white shadow-lg shadow-amber-500/25">
-            <Coffee className="w-6 h-6" />
+          <div className="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-400">
+            <Coffee className="w-5 h-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -170,7 +167,7 @@ export function MicroSpendCard({ microSpend, onOpenQuickPay }: MicroSpendProps) 
         <div className="w-full bg-white/5 h-2 rounded-full overflow-hidden">
           <div
             ref={progressRef}
-            className="h-full bg-gradient-to-r from-amber-400 via-orange-400 to-rose-400 rounded-full"
+            className="h-full bg-amber-400 rounded-full"
             style={{ width: `${Math.min(100, percentage * 2)}%` }}
           />
         </div>

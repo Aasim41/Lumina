@@ -38,7 +38,7 @@ export function UpcomingBillsCard() {
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="p-4 rounded-2xl bg-[#121826] border border-amber-500/25 select-none"
+      className="p-4 rounded-2xl bg-[#111114] border border-amber-500/25 select-none"
     >
       <div className="flex items-center gap-2.5 mb-3">
         <div className="w-8 h-8 rounded-xl bg-amber-500/12 flex items-center justify-center text-amber-400">
@@ -80,7 +80,7 @@ export function UpcomingBillsCard() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, height: 0 }}
-                className="p-3 rounded-xl bg-[#171F30] border border-white/[0.05] flex items-center justify-between gap-3"
+                className="p-3 rounded-xl bg-[#18181C] border border-white/[0.05] flex items-center justify-between gap-3"
               >
                 <div className="flex items-center gap-3 min-w-0 flex-1">
                   <div className="w-8 h-8 rounded-lg bg-white/[0.05] flex items-center justify-center shrink-0">

@@ -50,12 +50,12 @@ export default function GoalsPage() {
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-[#0A0E17] pb-24">
-        <header className="px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#0A0E17] border-b border-white/[0.06]">
+      <div className="min-h-screen bg-[#0F0B05] pb-24">
+        <header className="px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#0F0B05] border-b border-white/[0.06]">
           <div className="flex items-center gap-3">
             <button
               onClick={() => appBack('/')}
-              className="p-2 rounded-xl bg-[#121826] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+              className="p-2 rounded-xl bg-[#18130B] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
               title="Back"
             >
               <ArrowLeft className="w-5 h-5" />
@@ -73,7 +73,7 @@ export default function GoalsPage() {
               <Spinner className="w-8 h-8 text-emerald-500" />
             </div>
           ) : goals.length === 0 ? (
-            <div className="bg-[#121826] p-8 rounded-2xl text-center border border-white/[0.07] mt-6">
+            <div className="bg-[#111114] p-8 rounded-2xl text-center border border-white/[0.07] mt-6">
               <div className="w-16 h-16 mx-auto bg-emerald-500/12 rounded-2xl flex items-center justify-center mb-4">
                 <Target className="w-8 h-8 text-emerald-400" />
               </div>
@@ -96,11 +96,11 @@ export default function GoalsPage() {
               return (
                 <div 
                   key={goal.id}
-                  className="bg-[#121826] p-5 rounded-2xl border border-white/[0.07] relative group"
+                  className="bg-[#111114] p-5 rounded-2xl border border-white/[0.07] relative group"
                 >
                   <div className="flex justify-between items-start mb-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-xl bg-[#171F30] flex items-center justify-center text-xl">
+                      <div className="w-11 h-11 rounded-xl bg-[#18181C] flex items-center justify-center text-xl">
                         {goal.icon || '🎯'}
                       </div>
                       <div>
@@ -130,7 +130,7 @@ export default function GoalsPage() {
                     </span>
                   </div>
 
-                  <div className="h-2 bg-[#0A0E17] rounded-full overflow-hidden flex mb-4">
+                  <div className="h-2 bg-[#000000] rounded-full overflow-hidden flex mb-4">
                     <div 
                       className="h-full bg-emerald-500 rounded-full transition-all duration-700"
                       style={{ width: `${progress}%` }}
@@ -140,8 +140,8 @@ export default function GoalsPage() {
                   <div className="flex justify-between items-center pt-3 border-t border-white/[0.06]">
                     {monthlyNeeded > 0 ? (
                       <div className="flex items-center gap-1.5 flex-wrap mr-2">
-                        <span className="text-[11px] font-medium text-slate-300 bg-[#171F30] px-2 py-1 rounded-lg">{formatCurrency(dailyNeeded)}/day</span>
-                        <span className="text-[11px] font-medium text-slate-300 bg-[#171F30] px-2 py-1 rounded-lg">{formatCurrency(monthlyNeeded)}/mo</span>
+                        <span className="text-[11px] font-medium text-slate-300 bg-[#18181C] px-2 py-1 rounded-lg">{formatCurrency(dailyNeeded)}/day</span>
+                        <span className="text-[11px] font-medium text-slate-300 bg-[#18181C] px-2 py-1 rounded-lg">{formatCurrency(monthlyNeeded)}/mo</span>
                       </div>
                     ) : (
                       <div className="text-xs text-slate-400">
@@ -235,7 +235,7 @@ function AddGoalModal({ isOpen, onClose, onSuccess }: { isOpen: boolean; onClose
       <motion.div 
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="w-full max-w-md bg-[#121826] p-6 rounded-2xl border border-white/[0.08] shadow-2xl"
+        className="w-full max-w-md bg-[#111114] p-6 rounded-2xl border border-white/[0.08] shadow-2xl"
       >
         <h2 className="text-xl font-display font-bold text-white mb-6">Create New Goal</h2>
         
@@ -334,7 +334,7 @@ function ContributeModal({ isOpen, onClose, onSuccess, goal }: { isOpen: boolean
       <motion.div 
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="w-full max-w-sm bg-[#121826] p-6 rounded-2xl border border-white/[0.08] shadow-2xl"
+        className="w-full max-w-sm bg-[#111114] p-6 rounded-2xl border border-white/[0.08] shadow-2xl"
       >
         <h2 className="text-xl font-display font-bold text-white mb-2 text-center">Add to {goal.name}</h2>
         <p className="text-sm text-center text-text-secondary mb-6">

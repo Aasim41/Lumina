@@ -26,7 +26,7 @@ export function TodaySpendingCard({
           <Receipt className="w-5 h-5 text-emerald-400" />
         )
       }
-      className="mt-3 p-4 rounded-2xl bg-[#121826] border border-white/[0.07] flex items-center justify-between cursor-pointer hover:border-white/15 active:scale-[0.99] transition-all select-none"
+      className="mt-3 p-4 rounded-2xl bg-[#111114] border border-white/[0.07] flex items-center justify-between cursor-pointer hover:border-white/15 active:scale-[0.99] transition-all select-none"
     >
       <div className="flex items-center gap-3">
         <div className="w-9 h-9 rounded-xl bg-emerald-500/12 text-emerald-400 flex items-center justify-center shrink-0">

@@ -77,9 +77,8 @@ export default function OnboardingPage() {
 
   if (authLoading || !user) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-black text-white">
-        <div className="w-[300px] h-[300px] absolute bg-[#7cc544]/20 rounded-full blur-[100px] pointer-events-none" />
-        <div className="animate-spin w-8 h-8 border-4 border-[#7cc544] border-t-transparent rounded-full z-10" />
+      <div className="min-h-screen flex items-center justify-center bg-[#000000] text-white">
+        <div className="animate-spin w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full" />
       </div>
     );
   }
@@ -87,7 +86,7 @@ export default function OnboardingPage() {
   const selectedConfig = persona ? PERSONA_CONFIGS[persona] : null;
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-between p-6 bg-[#0A0E17] text-white overflow-hidden relative">
+    <div className="min-h-screen flex flex-col items-center justify-between p-6 bg-[#000000] text-white overflow-hidden relative">
       {/* Top Header */}
       <div className="w-full max-w-sm flex justify-between items-center z-10 pt-4">
         <LuminaLogo size={28} showText={true} />
@@ -123,7 +122,7 @@ export default function OnboardingPage() {
                     className={`cursor-pointer p-4 rounded-2xl border transition-colors flex flex-col items-center text-center gap-2.5 ${
                       persona === key 
                         ? 'bg-emerald-500/15 border-emerald-500/50' 
-                        : 'bg-[#121826] border-white/[0.07] hover:border-white/15'
+                        : 'bg-[#111114] border-white/[0.07] hover:border-white/15'
                     }`}
                   >
                     <span className="text-3xl pointer-events-none">{config.icon}</span>
@@ -171,7 +170,7 @@ export default function OnboardingPage() {
                     min="0"
                     value={budget}
                     onChange={(e) => setBudget(e.target.value)}
-                    className="w-full bg-[#121826] border border-white/10 rounded-xl px-4 py-3.5 text-lg text-white focus:outline-none focus:border-emerald-500/50"
+                    className="w-full bg-[#111114] border border-white/10 rounded-xl px-4 py-3.5 text-lg text-white focus:outline-none focus:border-emerald-500/50"
                     placeholder={selectedConfig?.budgetPlaceholder || '50000'}
                   />
                   {selectedConfig && (
@@ -193,7 +192,7 @@ export default function OnboardingPage() {
                     max="365"
                     value={budgetDays}
                     onChange={(e) => setBudgetDays(e.target.value)}
-                    className="w-full bg-[#121826] border border-white/10 rounded-xl px-4 py-3.5 text-lg text-white focus:outline-none focus:border-emerald-500/50"
+                    className="w-full bg-[#111114] border border-white/10 rounded-xl px-4 py-3.5 text-lg text-white focus:outline-none focus:border-emerald-500/50"
                     placeholder="30"
                   />
                   <p className="text-xs text-slate-500 mt-2">
@@ -205,7 +204,7 @@ export default function OnboardingPage() {
                   <Button 
                     type="button" 
                     onClick={() => setStep(1)} 
-                    className="w-1/3 bg-[#121826] hover:bg-[#171F30] text-white border border-white/10 cursor-pointer"
+                    className="w-1/3 bg-[#111114] hover:bg-[#18181C] text-white border border-white/10 cursor-pointer"
                   >
                     Back
                   </Button>

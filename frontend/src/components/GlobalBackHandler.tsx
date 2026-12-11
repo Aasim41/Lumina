@@ -46,7 +46,6 @@ export function GlobalBackHandler() {
           } else {
             lastBackPressTime.current = now;
             toast('Press back again to exit Lumina', {
-              icon: '👋',
               duration: 2000,
               id: 'lumina_exit_toast',
             });

@@ -19,7 +19,7 @@ export function SMSDisclosureModal({ isOpen, onAccept, onDecline }: SMSDisclosur
         initial={{ scale: 0.94, opacity: 0, y: 10 }}
         animate={{ scale: 1, opacity: 1, y: 0 }}
         exit={{ scale: 0.94, opacity: 0, y: 10 }}
-        className="w-full max-w-sm bg-[#121826] border border-white/[0.08] rounded-3xl p-6 shadow-2xl text-white relative"
+        className="w-full max-w-sm bg-[#111114] border border-white/[0.08] rounded-3xl p-6 shadow-2xl text-white relative"
       >
         {/* Header Icon */}
         <div className="flex items-center justify-center mb-4">
@@ -27,7 +27,7 @@ export function SMSDisclosureModal({ isOpen, onAccept, onDecline }: SMSDisclosur
             <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 flex items-center justify-center text-emerald-400">
               <MessageSquare className="w-7 h-7" />
             </div>
-            <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#121826] border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+            <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#111114] border border-emerald-500/40 flex items-center justify-center text-emerald-400">
               <Shield className="w-3.5 h-3.5" />
             </div>
           </div>
@@ -44,7 +44,7 @@ export function SMSDisclosureModal({ isOpen, onAccept, onDecline }: SMSDisclosur
         </div>
 
         {/* Google Play Required Prominent Disclosure */}
-        <div className="space-y-3 mb-5 bg-[#171F30] border border-white/[0.06] p-4 rounded-2xl text-xs text-slate-300 leading-relaxed">
+        <div className="space-y-3 mb-5 bg-[#18181C] border border-white/[0.06] p-4 rounded-2xl text-xs text-slate-300 leading-relaxed">
           <p>
             To add expenses automatically, Lumina needs permission to read incoming bank SMS messages.
           </p>
@@ -73,7 +73,7 @@ export function SMSDisclosureModal({ isOpen, onAccept, onDecline }: SMSDisclosur
 
           <button
             onClick={onDecline}
-            className="w-full py-3 px-4 bg-[#171F30] hover:bg-white/10 text-slate-300 font-medium text-xs rounded-xl transition-colors cursor-pointer"
+            className="w-full py-3 px-4 bg-[#18181C] hover:bg-white/10 text-slate-300 font-medium text-xs rounded-xl transition-colors cursor-pointer"
           >
             Enter Manually Instead
           </button>

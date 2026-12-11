@@ -5,12 +5,15 @@ import "./globals.css";
 import { GlobalBackHandler } from "@/components/GlobalBackHandler";
 
 export const metadata: Metadata = {
-  title: "Lumina",
-  description: "AI-Powered Personal Finance Tracker",
+  title: "Lumina — Expense & Daily Budget Tracker",
+  description: "Private on-device expense tracker, daily spend limit, and automatic SMS ledger.",
   manifest: "/manifest.json",
   icons: {
-    icon: "/lumina_icon.png",
-    apple: "/lumina_icon.png"
+    icon: [
+      { url: "/lumina_icon.png", type: "image/png" },
+      { url: "/favicon.ico" },
+    ],
+    apple: "/lumina_icon.png",
   },
   appleWebApp: {
     capable: true,
@@ -20,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0B1021",
+  themeColor: "#000000",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -34,24 +37,24 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="bg-[#0B1021] overflow-x-hidden">
+    <html lang="en" className="bg-[#000000] overflow-x-hidden">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&family=Space+Grotesk:wght@400..700&display=swap" rel="stylesheet" />
       </head>
-      <body className="antialiased bg-[#0B1021] text-foreground min-h-screen overflow-x-hidden w-full">
+      <body className="antialiased bg-[#000000] text-foreground min-h-screen overflow-x-hidden w-full">
         <GlobalBackHandler />
-        <main className="w-full max-w-md mx-auto min-h-screen relative bg-[#0B1021] pb-20 overflow-x-hidden">
+        <main className="w-full max-w-md mx-auto min-h-screen relative bg-[#000000] overflow-x-hidden">
           {children}
         </main>
         <Toaster 
           position="top-center"
           toastOptions={{
             style: {
-              background: '#1e293b',
+              background: '#111114',
               color: '#f8fafc',
-              border: '1px solid rgba(255,255,255,0.1)',
+              border: '1px solid rgba(255,255,255,0.08)',
             }
           }}
         />

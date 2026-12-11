@@ -67,7 +67,7 @@ export function PendingPaymentBanner({ onReconciled }: { onReconciled?: () => vo
       soundFX.playChaChing();
       localStorage.removeItem('lumina_pending_payment');
       setPending(null);
-      toast.success(`Payment to ${pending.merchant} confirmed! 🎉`, { icon: '✅' });
+      toast.success(`Payment to ${pending.merchant} confirmed.`);
       onReconciled?.();
     } catch (e) {
       toast.error('Failed to confirm payment');
@@ -88,7 +88,7 @@ export function PendingPaymentBanner({ onReconciled }: { onReconciled?: () => vo
       }
       localStorage.removeItem('lumina_pending_payment');
       setPending(null);
-      toast('Payment marked as cancelled / failed.', { icon: 'ℹ️' });
+      toast('Payment marked as cancelled / failed.');
       onReconciled?.();
     } catch (e) {
       toast.error('Failed to update payment');
@@ -103,7 +103,7 @@ export function PendingPaymentBanner({ onReconciled }: { onReconciled?: () => vo
         initial={{ opacity: 0, y: -20, scale: 0.96 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: -20, scale: 0.96 }}
-        className="mb-4 p-4 rounded-2xl bg-[#121826] border border-amber-500/35 relative z-20"
+        className="mb-4 p-4 rounded-2xl bg-[#111114] border border-amber-500/35 relative z-20"
       >
         <div className="flex items-start justify-between gap-3 mb-3">
           <div className="flex items-center gap-2.5">

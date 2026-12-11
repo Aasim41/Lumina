@@ -42,7 +42,7 @@ export function MetricCard({
   return (
     <div
       className={cn(
-        'bg-[#121826] border border-white/[0.07] rounded-2xl p-4 flex flex-col justify-between gap-3 transition-colors',
+        'bg-[#111114] border border-white/[0.07] rounded-2xl p-4 flex flex-col justify-between gap-3 transition-colors',
         className,
         onClick && 'cursor-pointer hover:border-white/15 active:scale-[0.98]'
       )}

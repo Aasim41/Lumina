@@ -40,12 +40,12 @@ export default function AnalyticsDashboard() {
 
 
   return (
-    <div className="min-h-screen bg-[#0A0E17] text-white pb-24">
+    <div className="min-h-screen bg-[#060D0A] text-white pb-24">
       {/* Header */}
-      <div className="sticky top-0 z-30 bg-[#0A0E17] border-b border-white/[0.06] px-5 pb-4 pt-14 safe-pt flex items-center gap-3">
+      <div className="sticky top-0 z-30 bg-[#060D0A] border-b border-white/[0.06] px-5 pb-4 pt-14 safe-pt flex items-center gap-3">
         <button
           onClick={() => appBack('/')}
-          className="p-2 rounded-xl bg-[#121826] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+          className="p-2 rounded-xl bg-[#0D1612] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
           title="Back"
         >
           <ArrowLeft className="w-5 h-5" />
@@ -65,7 +65,7 @@ export default function AnalyticsDashboard() {
             <h2 className="text-base font-display font-semibold">Spending by Day</h2>
           </div>
           
-          <div className="bg-[#121826] border border-white/[0.07] p-4 rounded-2xl">
+          <div className="bg-[#111114] border border-white/[0.07] p-4 rounded-2xl">
             {loading ? (
               <div className="h-[200px] flex items-center justify-center">
                 <Loader2 className="w-6 h-6 animate-spin text-sky-400" />
@@ -87,7 +87,7 @@ export default function AnalyticsDashboard() {
             <h2 className="text-base font-display font-semibold">Next Month Estimate</h2>
           </div>
           
-          <div className="bg-[#121826] border border-white/[0.07] p-4 rounded-2xl">
+          <div className="bg-[#111114] border border-white/[0.07] p-4 rounded-2xl">
             {loading ? (
               <div className="h-[200px] flex items-center justify-center">
                 <Loader2 className="w-6 h-6 animate-spin text-purple-400" />
@@ -102,7 +102,7 @@ export default function AnalyticsDashboard() {
                     </p>
                   </div>
                   <div className="text-right">
-                    <div className="inline-flex items-center gap-1 bg-[#171F30] text-purple-300 px-2.5 py-1 rounded-lg text-xs font-medium">
+                    <div className="inline-flex items-center gap-1 bg-[#18181C] text-purple-300 px-2.5 py-1 rounded-lg text-xs font-medium">
                       <Target className="w-3 h-3" />
                       ±{formatCurrency((forecast.confidence_high - forecast.confidence_low) / 2)}
                     </div>
@@ -110,7 +110,7 @@ export default function AnalyticsDashboard() {
                 </div>
 
                 {forecast.accuracy_percent && (
-                  <div className="flex items-center gap-2.5 mb-5 p-3 bg-[#171F30] rounded-xl">
+                  <div className="flex items-center gap-2.5 mb-5 p-3 bg-[#18181C] rounded-xl">
                     <Activity className="w-4 h-4 text-emerald-400 shrink-0" />
                     <div className="text-xs">
                       <span className="text-slate-300">Estimate accuracy: </span>
@@ -150,9 +150,9 @@ export default function AnalyticsDashboard() {
               </div>
             ) : topMerchants.length > 0 ? (
               topMerchants.map((m, i) => (
-                <div key={i} className="bg-[#121826] border border-white/[0.07] p-4 rounded-2xl flex items-center justify-between">
+                <div key={i} className="bg-[#111114] border border-white/[0.07] p-4 rounded-2xl flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-[#171F30] text-orange-400 flex items-center justify-center font-bold text-xs">
+                    <div className="w-8 h-8 rounded-lg bg-[#18181C] text-orange-400 flex items-center justify-center font-bold text-xs">
                       {i + 1}
                     </div>
                     <div>

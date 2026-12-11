@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { PiggyBank } from 'lucide-react';
 import { Button } from './ui/Button';
 import { createTransaction } from '@/lib/api';
 import { todayISO } from '@/lib/db';
@@ -51,10 +52,10 @@ export function SaveMoneyModal({ isOpen, onClose, onSuccess }: { isOpen: boolean
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.94, opacity: 0, y: 20 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="w-full max-w-sm bg-[#121826] p-7 rounded-2xl border border-white/[0.08] shadow-2xl relative z-10 text-center"
+            className="w-full max-w-sm bg-[#111114] p-7 rounded-2xl border border-white/[0.08] shadow-2xl relative z-10 text-center"
           >
-            <div className="w-16 h-16 bg-[#10b981]/20 rounded-full flex items-center justify-center mx-auto mb-4">
-              <span className="text-3xl">🐷</span>
+            <div className="w-16 h-16 bg-emerald-500/15 border border-emerald-500/25 rounded-2xl flex items-center justify-center mx-auto mb-4">
+              <PiggyBank className="w-8 h-8 text-emerald-400" />
             </div>
             
             <h2 className="text-2xl font-display font-bold text-white mb-2">Save Money</h2>

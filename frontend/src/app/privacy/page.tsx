@@ -5,30 +5,30 @@ import { appBack } from '@/lib/utils';
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="min-h-screen bg-[#0B1021] text-white p-4 sm:p-6 pb-28 safe-pt">
+    <div className="min-h-screen bg-[#09090B] text-white p-4 sm:p-6 pb-28 safe-pt">
       {/* Header */}
       <div className="max-w-2xl mx-auto flex items-center justify-between gap-3 mb-6">
         <div className="flex items-center gap-3">
           <button
             onClick={() => appBack('/')}
-            className="p-2.5 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 text-white transition-all active:scale-95 cursor-pointer"
+            className="p-2.5 rounded-xl bg-[#111114] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
             title="Go Back"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <div>
             <h1 className="text-xl font-bold font-display text-white">Privacy Policy</h1>
-            <p className="text-[11px] text-white/50">Lumina Smart Expense • Effective November 2026</p>
+            <p className="text-[11px] text-slate-400">Lumina Smart Expense • Effective December 2026</p>
           </div>
         </div>
-        <span className="text-[11px] font-semibold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 rounded-full">
-          100% On-Device
+        <span className="text-[11px] font-semibold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-3 py-1 rounded-full shrink-0">
+          On-Device
         </span>
       </div>
 
       <div className="space-y-5 max-w-2xl mx-auto">
         {/* Core Guarantee Card */}
-        <div className="p-5 rounded-3xl bg-gradient-to-br from-emerald-500/15 via-teal-500/10 to-transparent border border-emerald-500/30 text-emerald-200 space-y-2.5 shadow-[0_0_30px_rgba(16,185,129,0.1)]">
+        <div className="p-5 rounded-2xl bg-[#111114] border border-emerald-500/25 text-emerald-200 space-y-2.5">
           <div className="flex items-center gap-2.5 font-bold text-base text-emerald-300">
             <Shield className="w-5 h-5 text-emerald-400 shrink-0" />
             <span>Zero-Knowledge & Privacy-First Architecture</span>
