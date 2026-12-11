@@ -27,7 +27,7 @@ import { HeroSpotlightBanner } from '@/components/HeroSpotlightBanner';
 import { PendingPaymentBanner } from '@/components/PendingPaymentBanner';
 import { SMSDisclosureModal } from '@/components/SMSDisclosureModal';
 import { LuminaLogo } from '@/components/LuminaLogo';
-import { Calendar, Trash2, Award, Plus, Rocket, Trophy, TrendingUp, Activity, Target, PiggyBank, Flame, RefreshCw, X, Settings, AlertTriangle, Bell, ArrowRight, Lock, MoreVertical, LogOut, Wallet } from 'lucide-react';
+import { Calendar, Trash2, Award, Plus, Rocket, Trophy, TrendingUp, Activity, Target, PiggyBank, Flame, RefreshCw, X, Settings, AlertTriangle, Bell, ArrowRight, Lock, MoreVertical, LogOut, Wallet, ChevronDown } from 'lucide-react';
 import { deleteSubscription, createSubscription, getTransactions, getAlerts, getGoals, updateUserProfile, autoDeductStealth } from '@/lib/api';
 import { getBudgetCycle } from '@/lib/analytics';
 import { detectRecurringSubscriptions, dismissSubscription, type DetectedSubscription } from '@/lib/subscriptionDetector';
@@ -245,15 +245,19 @@ export default function Dashboard() {
   
   const [isSaveModalOpen, setIsSaveModalOpen] = useState(false);
   const [isSubModalOpen, setIsSubModalOpen] = useState(false);
+  const [isBudgetExpanded, setIsBudgetExpanded] = useState(false);
   const [showReviewBanner, setShowReviewBanner] = useState(true);
   const [detectedSubs, setDetectedSubs] = useState<DetectedSubscription[]>([]);
+  const [calendarTxns, setCalendarTxns] = useState<any[]>([]);
 
   useEffect(() => {
     getTransactions().then(txns => {
-      const detected = detectRecurringSubscriptions(txns || [], subscriptions || []);
+      const list = txns || [];
+      setCalendarTxns(list);
+      const detected = detectRecurringSubscriptions(list, subscriptions || []);
       setDetectedSubs(detected);
     }).catch(console.error);
-  }, [subscriptions]);
+  }, [subscriptions, summary]);
 
   const handleAcceptDetectedSubscription = async (sub: DetectedSubscription) => {
     try {
@@ -654,14 +658,25 @@ export default function Dashboard() {
               getBadgeConfig={getBadgeConfig}
             />
 
-            {/* Main Monthly Budget Card */}
-            <div className="gsap-budget-card bg-[#111114] p-5 rounded-2xl border border-white/[0.07]">
+            {/* Main Budget Card (Interactive + Subtle Accents) */}
+            <div
+              onClick={() => {
+                soundFX.playCoin();
+                setIsBudgetExpanded(prev => !prev);
+              }}
+              className="gsap-budget-card bg-[#111114] p-5 rounded-2xl border border-white/[0.08] hover:border-indigo-400/25 transition-colors cursor-pointer select-none"
+            >
               <div className="flex justify-between items-end mb-3">
                 <div>
-                  <p className="text-xs text-slate-400 mb-1">
-                    {user?.budget_days && Number(user.budget_days) > 0
-                      ? `Spent (${cycleDays} ${cycleDays === 1 ? 'day' : 'days'})`
-                      : 'Spent this month'}
+                  <p className="text-xs text-slate-400 mb-1 flex items-center gap-1.5">
+                    <span>
+                      {user?.budget_days && Number(user.budget_days) > 0
+                        ? `Spent (${cycleDays} ${cycleDays === 1 ? 'day' : 'days'})`
+                        : 'Spent this month'}
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-slate-500 transition-transform duration-200 ${isBudgetExpanded ? 'rotate-180' : ''}`}
+                    />
                   </p>
                   <div className="flex items-baseline space-x-1.5">
                     <span className="text-2xl font-display font-bold text-white tabular-nums">
@@ -672,7 +687,15 @@ export default function Dashboard() {
                 </div>
                 <div className="text-right">
                   <p className="text-xs text-slate-400 mb-1">Left to spend</p>
-                  <p className={`text-base font-display font-bold tabular-nums ${remaining < 0 ? 'text-rose-400' : 'text-zinc-100'}`}>
+                  <p
+                    className={`text-base font-display font-bold tabular-nums ${
+                      remaining < 0
+                        ? 'text-rose-400'
+                        : budget > 0 && remaining < budget * 0.2
+                          ? 'text-amber-300'
+                          : 'text-sky-300'
+                    }`}
+                  >
                     <AnimatedCounter value={remaining} />
                   </p>
                 </div>
@@ -680,33 +703,87 @@ export default function Dashboard() {
               
               <div className="h-2 bg-[#000000] rounded-full overflow-hidden flex">
                 <motion.div 
-                  className="h-full bg-zinc-200"
+                  className="h-full bg-indigo-400"
                   initial={{ width: 0 }}
                   animate={{ width: `${budget > 0 ? (totalSpent / Math.max(budget, totalSpent + totalSubscriptions)) * 100 : 0}%` }}
                   transition={{ duration: 0.8, ease: 'easeOut' }}
                 />
                 <motion.div 
-                  className="h-full bg-zinc-500"
+                  className="h-full bg-amber-400/80"
                   initial={{ width: 0 }}
                   animate={{ width: `${budget > 0 ? (totalSubscriptions / Math.max(budget, totalSpent + totalSubscriptions)) * 100 : 0}%` }}
                   transition={{ duration: 0.8, delay: 0.15, ease: 'easeOut' }}
                 />
               </div>
               
-              {totalSubscriptions > 0 && (
+              {totalSubscriptions > 0 && !isBudgetExpanded && (
                 <div className="flex justify-between mt-3 text-[11px] text-slate-400">
-                  <span>Expenses: <strong className="text-slate-200">{formatCurrency(totalSpent)}</strong></span>
-                  <span>Subscriptions: <strong className="text-slate-200">{formatCurrency(totalSubscriptions)}</strong></span>
+                  <span>Expenses: <strong className="text-indigo-300">{formatCurrency(totalSpent)}</strong></span>
+                  <span>Bills: <strong className="text-amber-300">{formatCurrency(totalSubscriptions)}</strong></span>
                 </div>
               )}
+
+              <AnimatePresence>
+                {isBudgetExpanded && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="grid grid-cols-3 gap-2 pt-3.5 mt-3.5 border-t border-white/[0.06]">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          soundFX.playCoin();
+                          appNavigate('/transactions');
+                        }}
+                        className="p-2.5 rounded-xl bg-[#18181C] hover:bg-white/[0.07] border border-white/[0.05] text-left transition-colors cursor-pointer"
+                      >
+                        <p className="text-[10px] text-slate-400">Expenses</p>
+                        <p className="text-xs font-semibold text-indigo-300 tabular-nums mt-0.5">{formatCurrency(totalSpent)}</p>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          soundFX.playCoin();
+                          setIsSubModalOpen(true);
+                        }}
+                        className="p-2.5 rounded-xl bg-[#18181C] hover:bg-white/[0.07] border border-white/[0.05] text-left transition-colors cursor-pointer"
+                      >
+                        <p className="text-[10px] text-slate-400">Bills</p>
+                        <p className="text-xs font-semibold text-amber-300 tabular-nums mt-0.5">{formatCurrency(totalSubscriptions)}</p>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          soundFX.playCoin();
+                          setIsSettingsOpen(true);
+                        }}
+                        className="p-2.5 rounded-xl bg-[#18181C] hover:bg-white/[0.07] border border-white/[0.05] text-left transition-colors cursor-pointer"
+                      >
+                        <p className="text-[10px] text-slate-400">Used • Edit</p>
+                        <p className="text-xs font-semibold text-sky-300 tabular-nums mt-0.5">{Math.round(progressPercent)}%</p>
+                      </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
 
             {/* Today's Spending */}
             <div className="gsap-today-card">
               <TodaySpendingCard 
                 spentToday={summary?.spent_today || 0}
+                dailyAllowance={dailyAllowed}
                 todayTxCount={summary?.today_tx_count || 0}
-                onInfoClick={showInfoToast}
+                onViewExpenses={() => appNavigate('/transactions')}
               />
             </div>
           </header>
@@ -715,6 +792,7 @@ export default function Dashboard() {
             <div className="gsap-section">
               <MiniCalendar
                 subscriptions={subscriptions || []}
+                transactions={calendarTxns}
                 onAddSubscription={() => setIsSubModalOpen(true)}
                 onDeleteSubscription={handleDeleteSubscription}
               />

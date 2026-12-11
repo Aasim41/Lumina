@@ -6,7 +6,27 @@ import { useGSAP } from '@gsap/react';
 import { cn, formatCurrency, getCategoryColor } from '@/lib/utils';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { soundFX } from '@/lib/soundFx';
-import { Plus, Trash2, Tv, Music, Cloud, Dumbbell, Wifi, Smartphone, X } from 'lucide-react';
+import {
+  Plus,
+  Trash2,
+  Tv,
+  Music,
+  Cloud,
+  Dumbbell,
+  Wifi,
+  Smartphone,
+  X,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react';
+
+interface CalendarTransaction {
+  date: string;
+  amount: number;
+  category: string;
+  type?: 'debit' | 'credit';
+  merchant_clean?: string;
+}
 
 interface MiniCalendarProps {
   subscriptions?: Array<{
@@ -16,6 +36,7 @@ interface MiniCalendarProps {
     billing_day: number;
     category?: string;
   }>;
+  transactions?: CalendarTransaction[];
   onAddSubscription?: () => void;
   onDeleteSubscription?: (id: string) => void;
 }
@@ -43,16 +64,21 @@ function SubscriptionBadgeIcon({ merchant, category, className }: { merchant: st
   return <CategoryIcon category={category || 'Miscellaneous'} className={className} />;
 }
 
-export function MiniCalendar({ subscriptions = [], onAddSubscription, onDeleteSubscription }: MiniCalendarProps) {
+export function MiniCalendar({
+  subscriptions = [],
+  transactions = [],
+  onAddSubscription,
+  onDeleteSubscription,
+}: MiniCalendarProps) {
   const calendarRef = useRef<HTMLDivElement>(null);
-  const [currentDate, setCurrentDate] = useState(() => new Date());
+  const [todayDate, setTodayDate] = useState(() => new Date());
+  const [viewMonthOffset, setViewMonthOffset] = useState(0);
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
-  const [days, setDays] = useState<{ day: number; isCurrentMonth: boolean; isToday: boolean }[]>([]);
 
   useEffect(() => {
     const syncDateIfChanged = () => {
       const now = new Date();
-      setCurrentDate(prev => {
+      setTodayDate(prev => {
         if (
           prev.getFullYear() !== now.getFullYear() ||
           prev.getMonth() !== now.getMonth() ||
@@ -69,7 +95,7 @@ export function MiniCalendar({ subscriptions = [], onAddSubscription, onDeleteSu
       const now = new Date();
       const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
       midnightTimer = setTimeout(() => {
-        setCurrentDate(new Date());
+        setTodayDate(new Date());
         scheduleMidnightSync();
       }, Math.max(1000, nextMidnight.getTime() - now.getTime()));
     };
@@ -85,43 +111,37 @@ export function MiniCalendar({ subscriptions = [], onAddSubscription, onDeleteSu
     };
   }, []);
 
-  const daysInCurrentMonth = useMemo(
-    () => new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate(),
-    [currentDate]
+  const displayDate = useMemo(
+    () => new Date(todayDate.getFullYear(), todayDate.getMonth() + viewMonthOffset, 1),
+    [todayDate, viewMonthOffset]
   );
 
-  useEffect(() => {
-    const year = currentDate.getFullYear();
-    const month = currentDate.getMonth();
+  const year = displayDate.getFullYear();
+  const month = displayDate.getMonth();
+  const daysInCurrentMonth = useMemo(() => new Date(year, month + 1, 0).getDate(), [year, month]);
 
+  const days = useMemo(() => {
     const firstDay = new Date(year, month, 1).getDay();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
     const daysInPrevMonth = new Date(year, month, 0).getDate();
+    const isCurrentMonthActual = todayDate.getMonth() === month && todayDate.getFullYear() === year;
 
-    const today = new Date();
-    const isCurrentMonthActual = today.getMonth() === month && today.getFullYear() === year;
-
-    const calendarDays = [];
-
+    const calendarDays: { day: number; isCurrentMonth: boolean; isToday: boolean }[] = [];
     for (let i = firstDay - 1; i >= 0; i--) {
       calendarDays.push({ day: daysInPrevMonth - i, isCurrentMonth: false, isToday: false });
     }
-
-    for (let i = 1; i <= daysInMonth; i++) {
+    for (let i = 1; i <= daysInCurrentMonth; i++) {
       calendarDays.push({
         day: i,
         isCurrentMonth: true,
-        isToday: isCurrentMonthActual && i === today.getDate(),
+        isToday: isCurrentMonthActual && i === todayDate.getDate(),
       });
     }
-
-    const remainingDays = 42 - calendarDays.length;
-    for (let i = 1; i <= remainingDays; i++) {
+    const remaining = 42 - calendarDays.length;
+    for (let i = 1; i <= remaining; i++) {
       calendarDays.push({ day: i, isCurrentMonth: false, isToday: false });
     }
-
-    setDays(calendarDays);
-  }, [currentDate]);
+    return calendarDays;
+  }, [year, month, daysInCurrentMonth, todayDate]);
 
   useGSAP(
     () => {
@@ -130,12 +150,12 @@ export function MiniCalendar({ subscriptions = [], onAddSubscription, onDeleteSu
       mm.add('(prefers-reduced-motion: no-preference)', () => {
         gsap.fromTo(
           '.gsap-cal-day',
-          { opacity: 0, scale: 0.85 },
+          { opacity: 0, scale: 0.88 },
           {
             opacity: 1,
             scale: 1,
-            duration: 0.28,
-            stagger: { amount: 0.25, from: 'start' },
+            duration: 0.24,
+            stagger: { amount: 0.2, from: 'start' },
             ease: 'power2.out',
             clearProps: 'transform,opacity',
           }
@@ -143,10 +163,9 @@ export function MiniCalendar({ subscriptions = [], onAddSubscription, onDeleteSu
       });
       return () => mm.revert();
     },
-    { scope: calendarRef, dependencies: [days.length] }
+    { scope: calendarRef, dependencies: [year, month] }
   );
 
-  // Group subscriptions by clamped billing day in the active month
   const subsByDay = useMemo(() => {
     const map: Record<number, typeof subscriptions> = {};
     for (const sub of subscriptions) {
@@ -157,33 +176,93 @@ export function MiniCalendar({ subscriptions = [], onAddSubscription, onDeleteSu
     return map;
   }, [subscriptions, daysInCurrentMonth]);
 
-  const daysLeft = daysInCurrentMonth - currentDate.getDate();
+  const spendByDay = useMemo(() => {
+    const map: Record<number, { total: number; count: number }> = {};
+    const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}-`;
+    for (const tx of transactions) {
+      if (!tx.date || !tx.date.startsWith(monthPrefix)) continue;
+      if (tx.type === 'credit' || ['Savings', 'SecretVault', 'SecretVault_Processed', 'Income', 'Salary', 'Refund'].includes(tx.category)) {
+        continue;
+      }
+      const dayNum = parseInt(tx.date.slice(8, 10), 10);
+      if (!dayNum || isNaN(dayNum)) continue;
+      if (!map[dayNum]) map[dayNum] = { total: 0, count: 0 };
+      map[dayNum].total = Math.round((map[dayNum].total + (Number(tx.amount) || 0)) * 100) / 100;
+      map[dayNum].count += 1;
+    }
+    return map;
+  }, [transactions, year, month]);
+
+  const isViewingCurrentMonth = viewMonthOffset === 0;
+  const daysLeft = isViewingCurrentMonth ? daysInCurrentMonth - todayDate.getDate() : daysInCurrentMonth;
   const selectedDaySubs = selectedDay ? (subsByDay[selectedDay] || []) : [];
+  const selectedDaySpend = selectedDay ? spendByDay[selectedDay] : undefined;
 
   return (
     <div ref={calendarRef} className="bg-[#111114] rounded-2xl p-4 border border-white/[0.07]">
-      <div className="flex justify-between items-center mb-3">
-        <div>
+      <div className="flex justify-between items-center mb-3 gap-2">
+        <div className="min-w-0">
           <h3 className="text-sm font-display font-semibold text-white">
-            {currentDate.toLocaleDateString('default', { month: 'long', year: 'numeric' })}
+            {displayDate.toLocaleDateString('default', { month: 'long', year: 'numeric' })}
           </h3>
-          <span className="text-[11px] text-slate-500">
-            {daysLeft}d left in month{subscriptions.length > 0 ? ` • ${subscriptions.length} ${subscriptions.length === 1 ? 'bill' : 'bills'}` : ''}
+          <span className="text-[11px] text-slate-400">
+            {isViewingCurrentMonth ? `${daysLeft}d left in month` : `${daysInCurrentMonth} days`}
+            {subscriptions.length > 0 ? (
+              <span className="text-amber-300/90"> • {subscriptions.length} {subscriptions.length === 1 ? 'bill' : 'bills'}</span>
+            ) : null}
           </span>
         </div>
-        {onAddSubscription && (
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {!isViewingCurrentMonth && (
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playCoin();
+                setViewMonthOffset(0);
+                setSelectedDay(null);
+              }}
+              className="px-2 py-1 text-[10px] font-semibold bg-sky-400/15 text-sky-300 border border-sky-400/25 rounded-lg cursor-pointer"
+            >
+              Today
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
-              soundFX.playCoin();
-              onAddSubscription();
+              setViewMonthOffset(v => v - 1);
+              setSelectedDay(null);
             }}
-            className="p-1.5 bg-white/[0.06] hover:bg-white/10 border border-white/[0.08] text-slate-300 hover:text-white rounded-lg transition-colors cursor-pointer"
-            title="Add Subscription"
+            className="p-1.5 bg-white/[0.05] hover:bg-white/10 border border-white/[0.07] text-slate-300 rounded-lg cursor-pointer"
+            title="Previous month"
           >
-            <Plus className="w-4 h-4" />
+            <ChevronLeft className="w-3.5 h-3.5" />
           </button>
-        )}
+          <button
+            type="button"
+            onClick={() => {
+              setViewMonthOffset(v => v + 1);
+              setSelectedDay(null);
+            }}
+            className="p-1.5 bg-white/[0.05] hover:bg-white/10 border border-white/[0.07] text-slate-300 rounded-lg cursor-pointer"
+            title="Next month"
+          >
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+          {onAddSubscription && (
+            <button
+              type="button"
+              onClick={() => {
+                soundFX.playCoin();
+                onAddSubscription();
+              }}
+              className="p-1.5 bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/25 text-amber-300 rounded-lg transition-colors cursor-pointer"
+              title="Add Subscription"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-7 gap-1 text-center mb-1.5">
@@ -197,61 +276,81 @@ export function MiniCalendar({ subscriptions = [], onAddSubscription, onDeleteSu
       <div className="grid grid-cols-7 gap-1">
         {days.map((d, i) => {
           const daySubs = d.isCurrentMonth ? (subsByDay[d.day] || []) : [];
+          const daySpend = d.isCurrentMonth ? spendByDay[d.day] : undefined;
           const hasSubs = daySubs.length > 0;
+          const hasSpend = Boolean(daySpend && daySpend.total > 0);
           const isSelected = d.isCurrentMonth && selectedDay === d.day;
           const primarySub = daySubs[0];
-          const accentColor = primarySub ? getCategoryColor(primarySub.category || 'Entertainment') : '#a1a1aa';
+          const accentColor = primarySub ? getCategoryColor(primarySub.category || 'Entertainment') : '#fbbf24';
 
           return (
             <button
-              key={i}
+              key={`${year}-${month}-${i}`}
               type="button"
-              disabled={!hasSubs}
+              disabled={!d.isCurrentMonth}
               onClick={() => {
-                if (!hasSubs) return;
+                if (!d.isCurrentMonth) return;
                 soundFX.playCoin();
                 setSelectedDay(prev => (prev === d.day ? null : d.day));
               }}
               className={cn(
                 'gsap-cal-day h-9 flex flex-col items-center justify-center text-[11px] rounded-lg transition-all tabular-nums relative',
                 d.isToday
-                  ? 'bg-white text-black font-bold'
+                  ? 'bg-sky-400 text-slate-950 font-bold'
                   : isSelected
-                    ? 'bg-white/15 border border-white/30 text-white font-semibold'
+                    ? 'bg-indigo-500/25 border border-indigo-400/50 text-white font-semibold'
                     : hasSubs
-                      ? 'bg-white/[0.05] border border-white/12 text-white hover:bg-white/10 cursor-pointer'
+                      ? 'bg-amber-500/[0.08] border border-amber-400/25 text-white hover:bg-amber-500/[0.14] cursor-pointer'
                       : !d.isCurrentMonth
                         ? 'text-slate-700 cursor-default'
-                        : 'text-slate-300 cursor-default'
+                        : 'text-slate-300 hover:bg-white/[0.05] cursor-pointer'
               )}
               title={hasSubs ? daySubs.map(s => `${s.merchant} (${formatCurrency(s.amount)})`).join(', ') : undefined}
             >
-              <span className={cn(hasSubs && 'leading-none text-[10px]')}>{d.day}</span>
-              {hasSubs && primarySub && (
+              <span className={cn((hasSubs || hasSpend) && 'leading-none text-[10px]')}>{d.day}</span>
+              {hasSubs && primarySub ? (
                 <span className="mt-0.5 flex items-center gap-0.5">
-                  <SubscriptionBadgeIcon
-                    merchant={primarySub.merchant}
-                    category={primarySub.category}
-                    className="w-2.5 h-2.5"
-                  />
+                  <span style={{ color: d.isToday ? '#020617' : accentColor }}>
+                    <SubscriptionBadgeIcon
+                      merchant={primarySub.merchant}
+                      category={primarySub.category}
+                      className="w-2.5 h-2.5"
+                    />
+                  </span>
                   {daySubs.length > 1 && (
                     <span
                       className="w-1.5 h-1.5 rounded-full"
-                      style={{ backgroundColor: d.isToday ? '#000' : accentColor }}
+                      style={{ backgroundColor: d.isToday ? '#020617' : accentColor }}
                     />
                   )}
                 </span>
-              )}
+              ) : hasSpend ? (
+                <span
+                  className={cn(
+                    'mt-1 w-1.5 h-1.5 rounded-full',
+                    d.isToday ? 'bg-slate-950' : 'bg-indigo-400/80'
+                  )}
+                />
+              ) : null}
             </button>
           );
         })}
       </div>
 
-      {/* Selected Day Subscriptions Details */}
-      {selectedDay && selectedDaySubs.length > 0 && (
+      {/* Interactive Selected Day Summary & Bills */}
+      {selectedDay && (
         <div className="mt-3 pt-3 border-t border-white/[0.07] space-y-2">
-          <div className="flex items-center justify-between text-[11px] text-slate-400">
-            <span>Bills on Day {selectedDay}</span>
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="text-slate-300 font-medium">
+              {displayDate.toLocaleDateString('default', { month: 'short' })} {selectedDay}
+              {selectedDaySpend ? (
+                <span className="text-indigo-300 ml-2">
+                  • Spent {formatCurrency(selectedDaySpend.total)} ({selectedDaySpend.count})
+                </span>
+              ) : (
+                <span className="text-slate-500 ml-2">• No spending logged</span>
+              )}
+            </span>
             <button
               type="button"
               onClick={() => setSelectedDay(null)}
@@ -260,38 +359,45 @@ export function MiniCalendar({ subscriptions = [], onAddSubscription, onDeleteSu
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
-          {selectedDaySubs.map((sub, idx) => (
-            <div
-              key={sub.id || idx}
-              className="flex items-center justify-between p-2.5 bg-[#18181C] border border-white/[0.06] rounded-xl"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-7 h-7 rounded-lg bg-white/[0.06] text-slate-200 flex items-center justify-center shrink-0">
-                  <SubscriptionBadgeIcon merchant={sub.merchant} category={sub.category} className="w-3.5 h-3.5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-white truncate">{sub.merchant}</p>
-                  <p className="text-[10px] text-slate-400">Repeats every month</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2.5 shrink-0">
-                <span className="text-xs font-semibold text-white tabular-nums">{formatCurrency(sub.amount)}</span>
-                {sub.id && onDeleteSubscription && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundFX.playSoftThud();
-                      onDeleteSubscription(sub.id!);
-                    }}
-                    className="text-slate-400 hover:text-rose-400 transition-colors cursor-pointer"
-                    title="Delete subscription"
+
+          {selectedDaySubs.map((sub, idx) => {
+            const subColor = getCategoryColor(sub.category || 'Entertainment');
+            return (
+              <div
+                key={sub.id || idx}
+                className="flex items-center justify-between p-2.5 bg-[#18181C] border border-white/[0.06] rounded-xl"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div
+                    className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: `${subColor}20`, color: subColor }}
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                )}
+                    <SubscriptionBadgeIcon merchant={sub.merchant} category={sub.category} className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-white truncate">{sub.merchant}</p>
+                    <p className="text-[10px] text-slate-400">Repeats monthly</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <span className="text-xs font-semibold text-amber-300 tabular-nums">{formatCurrency(sub.amount)}</span>
+                  {sub.id && onDeleteSubscription && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundFX.playSoftThud();
+                        onDeleteSubscription(sub.id!);
+                      }}
+                      className="text-slate-400 hover:text-rose-400 transition-colors cursor-pointer"
+                      title="Delete subscription"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
