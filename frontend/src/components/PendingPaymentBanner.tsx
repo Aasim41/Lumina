@@ -125,18 +125,22 @@ export function PendingPaymentBanner({ onReconciled }: { onReconciled?: () => vo
         <div className="flex items-center gap-2">
           <button
             onClick={handleConfirm}
-            className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+            className="btn-12 flex-1 py-2.5 px-3 text-xs"
           >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Yes, Paid</span>
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Yes, Paid</span>
+            </span>
           </button>
 
           <button
             onClick={handleCancel}
-            className="py-2.5 px-3 rounded-xl bg-white/[0.06] hover:bg-rose-500/15 text-slate-300 hover:text-rose-400 font-medium text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+            className="btn-12 py-2.5 px-3 text-xs border-white/40"
           >
-            <XCircle className="w-3.5 h-3.5" />
-            <span>Cancelled</span>
+            <span className="inline-flex items-center gap-1.5">
+              <XCircle className="w-3.5 h-3.5" />
+              <span>Cancelled</span>
+            </span>
           </button>
         </div>
       </motion.div>

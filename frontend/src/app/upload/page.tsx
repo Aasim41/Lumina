@@ -17,11 +17,11 @@ export default function UploadPage() {
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-[#070E08] pb-24">
-        <header className="px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#070E08] border-b border-white/[0.06] mb-5 flex items-center gap-3">
+      <div className="min-h-screen bg-[#000000] pb-24">
+        <header className="px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#000000] border-b border-white/[0.06] mb-5 flex items-center gap-3">
           <button
             onClick={() => appBack('/')}
-            className="p-2 rounded-xl bg-[#0F1810] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+            className="p-2 rounded-xl bg-[#111114] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
             title="Back"
           >
             <ArrowLeft className="w-5 h-5" />

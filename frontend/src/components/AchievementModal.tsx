@@ -102,9 +102,9 @@ export function AchievementModal({ isOpen, onClose, badgeId }: AchievementModalP
             
             <button
               onClick={onClose}
-              className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold py-3.5 rounded-xl transition-colors cursor-pointer"
+              className="btn-12 w-full py-3.5 text-sm"
             >
-              Done
+              <span>Done</span>
             </button>
           </motion.div>
         </div>

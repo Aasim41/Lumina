@@ -1,19 +1,23 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { getForecast, getHeatmap, getTopMerchants } from '@/lib/api';
 import { BottomNav } from '@/components/BottomNav';
 import { ForecastChart } from '@/components/ForecastChart';
 import { HeatmapChart } from '@/components/HeatmapChart';
 import { TrendingUp, Activity, Store, TrendingDown, Target, Loader2, ArrowLeft } from 'lucide-react';
 import { formatCurrency, appBack } from '@/lib/utils';
+import { usePageEntrance } from '@/hooks/usePageEntrance';
 import toast from 'react-hot-toast';
 
 export default function AnalyticsDashboard() {
+  const pageRef = useRef<HTMLDivElement>(null);
   const [forecast, setForecast] = useState<any>(null);
   const [heatmap, setHeatmap] = useState<any[]>([]);
   const [topMerchants, setTopMerchants] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+
+  usePageEntrance(pageRef, { enabled: !loading });
 
   useEffect(() => {
     fetchData();
@@ -40,12 +44,12 @@ export default function AnalyticsDashboard() {
 
 
   return (
-    <div className="min-h-screen bg-[#060D0A] text-white pb-24">
+    <div ref={pageRef} className="min-h-screen bg-[#070C09] text-white pb-24">
       {/* Header */}
-      <div className="sticky top-0 z-30 bg-[#060D0A] border-b border-white/[0.06] px-5 pb-4 pt-14 safe-pt flex items-center gap-3">
+      <div className="gsap-header sticky top-0 z-30 bg-[#070C09] border-b border-white/[0.06] px-5 pb-4 pt-14 safe-pt flex items-center gap-3">
         <button
           onClick={() => appBack('/')}
-          className="p-2 rounded-xl bg-[#0D1612] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+          className="p-2 rounded-xl bg-[#111114] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
           title="Back"
         >
           <ArrowLeft className="w-5 h-5" />
@@ -59,7 +63,7 @@ export default function AnalyticsDashboard() {
       <div className="p-4 space-y-6">
         
         {/* Heatmap Section */}
-        <section>
+        <section className="gsap-stagger">
           <div className="flex items-center gap-2 mb-3">
             <Activity className="w-4 h-4 text-sky-400" />
             <h2 className="text-base font-display font-semibold">Spending by Day</h2>
@@ -81,7 +85,7 @@ export default function AnalyticsDashboard() {
         </section>
 
         {/* Estimate Section */}
-        <section>
+        <section className="gsap-stagger">
           <div className="flex items-center gap-2 mb-3">
             <TrendingUp className="w-4 h-4 text-purple-400" />
             <h2 className="text-base font-display font-semibold">Next Month Estimate</h2>
@@ -137,7 +141,7 @@ export default function AnalyticsDashboard() {
         </section>
 
         {/* Top Merchants Section */}
-        <section>
+        <section className="gsap-stagger">
           <div className="flex items-center gap-2 mb-3">
             <Store className="w-4 h-4 text-orange-400" />
             <h2 className="text-base font-display font-semibold">Where You Spend Most</h2>

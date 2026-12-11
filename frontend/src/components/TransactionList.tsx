@@ -513,7 +513,7 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
       ) : (
         Object.entries(grouped).map(([date, txns]: [string, any]) => (
           <div key={date} className="animate-fadeIn">
-            <h4 className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2 px-2 sticky top-0 bg-[#0A0B0E] py-1 z-10">
+            <h4 className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2 px-2 sticky top-0 bg-[#000000] py-1 z-10">
               {date}
             </h4>
             <motion.ul

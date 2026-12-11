@@ -1,13 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { getCategoryBudgets, createCategoryBudget, deleteCategoryBudget, getCategories, getSubscriptions, deleteSubscription } from '@/lib/api';
 import { Target, Plus, Trash2, AlertCircle, RefreshCw, ArrowLeft } from 'lucide-react';
 import { BottomNav } from '@/components/BottomNav';
 import { appBack } from '@/lib/utils';
+import { usePageEntrance } from '@/hooks/usePageEntrance';
 import toast from 'react-hot-toast';
 
 export default function BudgetDashboard() {
+  const pageRef = useRef<HTMLDivElement>(null);
   const [budgets, setBudgets] = useState<any[]>([]);
   const [subscriptions, setSubscriptions] = useState<any[]>([]);
   const [availableCategories, setAvailableCategories] = useState<string[]>([]);
@@ -16,6 +18,8 @@ export default function BudgetDashboard() {
   const [newBudgetCategory, setNewBudgetCategory] = useState('');
   const [newBudgetAmount, setNewBudgetAmount] = useState('');
   const [loading, setLoading] = useState(true);
+
+  usePageEntrance(pageRef, { enabled: !loading });
 
   useEffect(() => {
     fetchData();
@@ -78,13 +82,13 @@ export default function BudgetDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0D0812] text-white pb-24">
+    <div ref={pageRef} className="min-h-screen bg-[#0B080E] text-white pb-24">
       {/* Header */}
-      <div className="sticky top-0 z-30 bg-[#0D0812] border-b border-white/[0.06] px-5 pb-4 pt-14 safe-pt flex items-center justify-between">
+      <div className="gsap-header sticky top-0 z-30 bg-[#0B080E] border-b border-white/[0.06] px-5 pb-4 pt-14 safe-pt flex items-center justify-between">
         <div className="flex items-center gap-3">
           <button
             onClick={() => appBack('/')}
-            className="p-2 rounded-xl bg-[#16101D] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+            className="p-2 rounded-xl bg-[#111114] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
             title="Back"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -94,7 +98,7 @@ export default function BudgetDashboard() {
             <p className="text-xs text-slate-400">Monthly category limits & subscriptions</p>
           </div>
         </div>
-        <button onClick={fetchData} className="p-2 bg-[#16101D] border border-white/[0.08] rounded-xl text-slate-300 hover:text-white transition-colors">
+        <button onClick={fetchData} className="p-2 bg-[#111114] border border-white/[0.08] rounded-xl text-slate-300 hover:text-white transition-colors">
           <RefreshCw className="w-4 h-4" />
         </button>
       </div>
@@ -110,9 +114,11 @@ export default function BudgetDashboard() {
             </h2>
             <button 
               onClick={() => setIsAddingBudget(!isAddingBudget)}
-              className="text-xs bg-emerald-500 text-slate-950 px-3 py-1.5 rounded-xl flex items-center gap-1 font-semibold hover:bg-emerald-400 transition-colors"
+              className="btn-12 text-xs px-3.5 py-1.5"
             >
-              <Plus className="w-3.5 h-3.5" /> Add Limit
+              <span className="inline-flex items-center gap-1">
+                <Plus className="w-3.5 h-3.5" /> Add Limit
+              </span>
             </button>
           </div>
 
@@ -138,15 +144,15 @@ export default function BudgetDashboard() {
               <div className="flex gap-2">
                 <button 
                   onClick={handleAddBudget}
-                  className="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm py-2.5 rounded-xl transition-colors font-semibold"
+                  className="btn-12 flex-1 text-xs py-2.5"
                 >
-                  Save
+                  <span>Save</span>
                 </button>
                 <button 
                   onClick={() => setIsAddingBudget(false)}
-                  className="px-4 bg-[#18181C] hover:bg-white/10 text-slate-300 text-sm py-2.5 rounded-xl transition-colors"
+                  className="btn-12 px-4 text-xs py-2.5 border-white/40"
                 >
-                  Cancel
+                  <span>Cancel</span>
                 </button>
               </div>
             </div>
@@ -170,7 +176,7 @@ export default function BudgetDashboard() {
               if (isDanger) barColor = "bg-rose-500";
 
               return (
-                <div key={b.id} className="bg-[#111114] border border-white/[0.07] p-4 rounded-2xl relative">
+                <div key={b.id} className="gsap-stagger bg-[#111114] border border-white/[0.07] p-4 rounded-2xl relative">
                   <button 
                     onClick={() => handleDeleteBudget(b.id)}
                     className="absolute top-4 right-4 text-slate-500 hover:text-rose-400 transition-colors"
@@ -187,7 +193,7 @@ export default function BudgetDashboard() {
                   
                   {/* Progress Bar */}
                   <div className="h-2 w-full bg-[#000000] rounded-full overflow-hidden">
-                    <div className={`h-full ${barColor} transition-all duration-700`} style={{ width: `${percent}%` }} />
+                    <div className={`gsap-bar h-full ${barColor} rounded-full`} style={{ width: `${percent}%` }} />
                   </div>
                   
                   {(b.rollover_balance !== 0 || isWarning || isDanger) && (
@@ -229,7 +235,7 @@ export default function BudgetDashboard() {
 
           <div className="space-y-2.5">
             {subscriptions.map(s => (
-              <div key={s.id} className="bg-[#111114] border border-white/[0.07] p-4 flex items-center justify-between rounded-2xl">
+              <div key={s.id} className="gsap-stagger bg-[#111114] border border-white/[0.07] p-4 flex items-center justify-between rounded-2xl">
                 <div>
                   <h3 className="font-medium text-sm text-white">{s.merchant}</h3>
                   <p className="text-xs text-slate-400">Day {s.billing_day} every month</p>

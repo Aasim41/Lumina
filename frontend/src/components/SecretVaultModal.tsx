@@ -218,20 +218,24 @@ export function SecretVaultModal({ isOpen, onClose, onSuccess }: SecretVaultModa
                 <button
                   type="button"
                   onClick={() => setMode('deposit')}
-                  className="py-3 px-3 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/40 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer shadow-md"
+                  className="btn-12 py-3 px-3 text-xs"
                 >
-                  <Plus className="w-4 h-4" />
-                  <span>Save Extra</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Plus className="w-4 h-4" />
+                    <span>Save Extra</span>
+                  </span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setMode('withdraw')}
                   disabled={vaultData.vault_balance <= 0}
-                  className="py-3 px-3 bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 border border-blue-500/40 rounded-xl font-semibold text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer disabled:opacity-40 disabled:pointer-events-none shadow-md"
+                  className="btn-12 py-3 px-3 text-xs border-white/50"
                 >
-                  <ArrowDownLeft className="w-4 h-4" />
-                  <span>Move to Budget</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <ArrowDownLeft className="w-4 h-4" />
+                    <span>Move to Budget</span>
+                  </span>
                 </button>
               </div>
 

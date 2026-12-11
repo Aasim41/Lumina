@@ -1,9 +1,12 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import { cn } from '@/lib/utils';
 
 export function MiniCalendar() {
+  const calendarRef = useRef<HTMLDivElement>(null);
   const [currentDate, setCurrentDate] = useState(() => new Date());
   const [days, setDays] = useState<{ day: number; isCurrentMonth: boolean; isToday: boolean }[]>([]);
 
@@ -76,10 +79,33 @@ export function MiniCalendar() {
     setDays(calendarDays);
   }, [currentDate]);
 
+  useGSAP(
+    () => {
+      if (days.length === 0 || !calendarRef.current) return;
+      const mm = gsap.matchMedia();
+      mm.add('(prefers-reduced-motion: no-preference)', () => {
+        gsap.fromTo(
+          '.gsap-cal-day',
+          { opacity: 0, scale: 0.85 },
+          {
+            opacity: 1,
+            scale: 1,
+            duration: 0.28,
+            stagger: { amount: 0.25, from: 'start' },
+            ease: 'power2.out',
+            clearProps: 'transform,opacity',
+          }
+        );
+      });
+      return () => mm.revert();
+    },
+    { scope: calendarRef, dependencies: [days.length] }
+  );
+
   const daysLeft = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate() - currentDate.getDate();
 
   return (
-    <div className="bg-[#111114] rounded-2xl p-4 border border-white/[0.07]">
+    <div ref={calendarRef} className="bg-[#111114] rounded-2xl p-4 border border-white/[0.07]">
       <div className="flex justify-between items-center mb-3">
         <h3 className="text-sm font-display font-semibold text-white">
           {currentDate.toLocaleDateString('default', { month: 'long', year: 'numeric' })}
@@ -100,7 +126,7 @@ export function MiniCalendar() {
           <div
             key={i}
             className={cn(
-              'h-7 flex items-center justify-center text-xs rounded-lg transition-colors tabular-nums',
+              'gsap-cal-day h-7 flex items-center justify-center text-xs rounded-lg transition-colors tabular-nums',
               d.isToday ? 'bg-emerald-500 text-slate-950 font-bold' : '',
               !d.isCurrentMonth ? 'text-slate-600' : d.isToday ? '' : 'text-slate-200',
               d.isCurrentMonth && !d.isToday ? 'hover:bg-white/[0.05]' : ''

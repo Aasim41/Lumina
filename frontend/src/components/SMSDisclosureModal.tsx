@@ -65,17 +65,19 @@ export function SMSDisclosureModal({ isOpen, onAccept, onDecline }: SMSDisclosur
         <div className="space-y-2.5">
           <button
             onClick={onAccept}
-            className="w-full py-3.5 px-4 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm rounded-xl flex items-center justify-center gap-2 transition-colors active:scale-95 cursor-pointer"
+            className="btn-12 w-full py-3.5 px-4 text-xs"
           >
-            <span>Allow Auto-Tracking</span>
-            <ArrowRight className="w-4 h-4" />
+            <span className="inline-flex items-center gap-2">
+              <span>Allow Auto-Tracking</span>
+              <ArrowRight className="w-4 h-4" />
+            </span>
           </button>
 
           <button
             onClick={onDecline}
-            className="w-full py-3 px-4 bg-[#18181C] hover:bg-white/10 text-slate-300 font-medium text-xs rounded-xl transition-colors cursor-pointer"
+            className="btn-12 w-full py-3 px-4 text-xs border-white/40"
           >
-            Enter Manually Instead
+            <span>Enter Manually Instead</span>
           </button>
         </div>
 

@@ -218,11 +218,13 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
                       type="button"
                       disabled={isScanning}
                       onClick={() => cameraInputRef.current?.click()}
-                      className="px-3 py-1.5 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 rounded-full text-xs font-semibold flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-50"
+                      className="btn-12 px-3 py-1.5 text-xs"
                       title="Scan receipt with camera"
                     >
-                      <Camera className="w-3.5 h-3.5" />
-                      <span>{isScanning ? 'Scanning...' : 'Scan Receipt'}</span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Camera className="w-3.5 h-3.5" />
+                        <span>{isScanning ? 'Scanning...' : 'Scan Receipt'}</span>
+                      </span>
                     </button>
                     <button onClick={onClose} className="p-2 bg-white/5 rounded-full hover:bg-white/10 text-text-secondary transition-colors active:scale-90">
                       <X className="w-5 h-5" />
@@ -363,9 +365,9 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
                     <button
                       type="submit"
                       disabled={loading}
-                      className="w-full py-3.5 rounded-2xl font-semibold text-sm bg-emerald-500 hover:bg-emerald-400 text-slate-950 active:scale-[0.98] transition-colors cursor-pointer disabled:opacity-50"
+                      className="btn-12 w-full py-3.5 text-sm"
                     >
-                      {loading ? "Saving..." : (overdraftWarning !== null ? "Confirm & Deduct from Savings" : (txnType === 'credit' ? "Save Income" : "Save Expense"))}
+                      <span>{loading ? "Saving..." : (overdraftWarning !== null ? "Confirm & Deduct from Savings" : (txnType === 'credit' ? "Save Income" : "Save Expense"))}</span>
                     </button>
                   </div>
                   

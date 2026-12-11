@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Users, Plus, Check, Trash2, X, Receipt, ArrowRight, User as UserIcon, Zap, MessageCircle, Copy, Share2, ArrowLeft } from 'lucide-react';
 import { AuthGuard } from '@/components/AuthGuard';
@@ -11,15 +11,19 @@ import { formatCurrency, formatLocalDate, appBack } from '@/lib/utils';
 import { splitPaiseEqually } from '@/lib/db';
 import { soundFX } from '@/lib/soundFx';
 import { useAuth } from '@/hooks/useAuth';
+import { usePageEntrance } from '@/hooks/usePageEntrance';
 import confetti from 'canvas-confetti';
 import toast from 'react-hot-toast';
 
 export default function SplitsPage() {
+  const pageRef = useRef<HTMLDivElement>(null);
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'balances' | 'activity'>('balances');
   const [splits, setSplits] = useState<any[]>([]);
   const [balances, setBalances] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+
+  usePageEntrance(pageRef, { enabled: !loading, replayKey: activeTab });
   
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -145,14 +149,14 @@ export default function SplitsPage() {
   return (
     <ErrorBoundary>
       <AuthGuard>
-        <div className="min-h-screen bg-[#060D0F] text-white pb-24 safe-pt">
+        <div ref={pageRef} className="min-h-screen bg-[#09090B] text-white pb-24 safe-pt">
           {/* Top Bar */}
-          <div className="p-5 pb-2">
+          <div className="gsap-header p-5 pb-2">
             <div className="flex justify-between items-center mb-5">
               <div className="flex items-center gap-3">
                 <button
                   onClick={() => appBack('/')}
-                  className="p-2 rounded-xl bg-[#0E1618] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+                  className="p-2 rounded-xl bg-[#111114] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
                   title="Back"
                 >
                   <ArrowLeft className="w-5 h-5" />
@@ -166,10 +170,12 @@ export default function SplitsPage() {
               </div>
               <button
                 onClick={() => setIsModalOpen(true)}
-                className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs flex items-center gap-1.5 active:scale-95 transition-colors cursor-pointer"
+                className="btn-12 px-3.5 py-2 text-xs"
               >
-                <Plus className="w-4 h-4" />
-                <span>New Split</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>New Split</span>
+                </span>
               </button>
             </div>
 
@@ -213,9 +219,9 @@ export default function SplitsPage() {
                     </p>
                     <button
                       onClick={() => setIsModalOpen(true)}
-                      className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl text-xs font-semibold"
+                      className="btn-12 px-5 py-2 text-xs"
                     >
-                      + Split a Bill
+                      <span>Split a Bill</span>
                     </button>
                   </div>
                 ) : (
@@ -224,7 +230,7 @@ export default function SplitsPage() {
                     return (
                       <div
                         key={idx}
-                        className="bg-[#111114] border border-white/[0.07] p-4 rounded-2xl flex justify-between items-center"
+                        className="gsap-stagger bg-[#111114] border border-white/[0.07] p-4 rounded-2xl flex justify-between items-center"
                       >
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-xl bg-[#18181C] flex items-center justify-center font-bold text-sm text-emerald-400">
@@ -246,9 +252,9 @@ export default function SplitsPage() {
                           </div>
                           <button
                             onClick={() => setSettleModalOpen(b)}
-                            className="px-3 py-1.5 rounded-xl bg-[#18181C] hover:bg-white/10 text-xs font-semibold text-white transition-colors"
+                            className="btn-12 px-3.5 py-1.5 text-xs"
                           >
-                            Settle
+                            <span>Settle</span>
                           </button>
                         </div>
                       </div>

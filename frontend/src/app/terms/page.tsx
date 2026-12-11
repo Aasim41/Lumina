@@ -5,7 +5,7 @@ import { appBack } from '@/lib/utils';
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen bg-[#0B0A09] text-white p-4 sm:p-6 pb-28 safe-pt">
+    <div className="min-h-screen bg-[#000000] text-white p-4 sm:p-6 pb-28 safe-pt">
       {/* Header */}
       <div className="max-w-2xl mx-auto flex items-center justify-between gap-3 mb-6">
         <div className="flex items-center gap-3">

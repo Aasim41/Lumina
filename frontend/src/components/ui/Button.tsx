@@ -11,15 +11,15 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = 'primary', size = 'md', isLoading, children, disabled, ...props }, ref) => {
     const variants = {
-      primary: 'custom-btn',
-      secondary: 'custom-btn opacity-80',
-      danger: 'custom-btn danger-btn',
+      primary: 'border-white/85',
+      secondary: 'border-white/40 opacity-90',
+      danger: 'border-rose-500/80',
     };
 
     const sizes = {
-      sm: 'text-sm h-10',
-      md: 'text-base h-12',
-      lg: 'text-lg font-medium h-14',
+      sm: 'text-xs px-4 py-2 min-h-[38px]',
+      md: 'text-sm px-6 py-3 min-h-[46px]',
+      lg: 'text-base px-8 py-3.5 min-h-[52px]',
     };
 
     return (
@@ -27,20 +27,15 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={disabled || isLoading}
         className={cn(
-          'inline-flex items-center justify-center transition-all duration-200 disabled:opacity-50 disabled:pointer-events-none w-full sm:w-auto',
+          'btn-12 w-full sm:w-auto',
           variants[variant],
           sizes[size],
           className
         )}
         {...props}
       >
-        <span></span>
-        <span></span>
-        <span></span>
-        <span></span>
-        <span></span>
-        <span className="flex items-center justify-center relative z-10 w-full h-full">
-          {isLoading && <Spinner className="mr-2 h-4 w-4" />}
+        <span className="inline-flex items-center justify-center gap-2">
+          {isLoading && <Spinner className="h-4 w-4" />}
           {children}
         </span>
       </button>

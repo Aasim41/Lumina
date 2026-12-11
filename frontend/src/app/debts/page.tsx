@@ -1,21 +1,25 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Landmark, Plus, Trash2, ArrowRight, Percent, Calendar, CheckCircle2, ArrowLeft } from 'lucide-react';
 import { AuthGuard } from '@/components/AuthGuard';
 import { BottomNav } from '@/components/BottomNav';
 import { getDebts, createDebt, updateDebt, deleteDebt } from '@/lib/api';
 import { formatCurrency, appBack } from '@/lib/utils';
+import { usePageEntrance } from '@/hooks/usePageEntrance';
 import toast from 'react-hot-toast';
 
 export default function DebtsPage() {
+  const pageRef = useRef<HTMLDivElement>(null);
   const [debts, setDebts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [paymentModalOpen, setPaymentModalOpen] = useState<string | null>(null);
   const [paymentAmount, setPaymentAmount] = useState('');
+
+  usePageEntrance(pageRef, { enabled: !loading });
 
   // Form state
   const [name, setName] = useState('');
@@ -136,13 +140,13 @@ export default function DebtsPage() {
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-[#110809] pb-24 text-white">
-        <header className="px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#110809] border-b border-white/[0.06]">
+      <div ref={pageRef} className="min-h-screen bg-[#0D0A08] pb-24 text-white">
+        <header className="gsap-header px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#0D0A08] border-b border-white/[0.06]">
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => appBack('/')}
-                className="p-2 rounded-xl bg-[#1A0F10] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+                className="p-2 rounded-xl bg-[#111114] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
                 title="Back"
               >
                 <ArrowLeft className="w-5 h-5" />
@@ -186,7 +190,7 @@ export default function DebtsPage() {
               return (
                 <div
                   key={debt.id}
-                  className={`bg-[#111114] p-5 rounded-2xl border ${isPaidOff ? 'border-emerald-500/30' : 'border-white/[0.07]'} relative`}
+                  className={`gsap-stagger bg-[#111114] p-5 rounded-2xl border ${isPaidOff ? 'border-emerald-500/30' : 'border-white/[0.07]'} relative`}
                 >
                   <div className="flex justify-between items-start mb-4">
                     <div>
@@ -231,9 +235,9 @@ export default function DebtsPage() {
                     {!isPaidOff ? (
                       <button 
                         onClick={() => setPaymentModalOpen(debt.id)}
-                        className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold rounded-xl transition-colors"
+                        className="btn-12 px-4 py-2 text-xs"
                       >
-                        Add Payment
+                        <span>Add Payment</span>
                       </button>
                     ) : (
                       <span className="px-3 py-1.5 bg-emerald-500/15 text-emerald-400 text-xs font-medium rounded-xl flex items-center gap-1">
@@ -273,15 +277,15 @@ export default function DebtsPage() {
                               <button
                                 type="button"
                                 onClick={() => { setPaymentModalOpen(null); setPaymentAmount(''); }}
-                                className="flex-1 py-3 bg-white/5 text-white rounded-2xl font-medium"
+                                className="btn-12 flex-1 py-3 text-xs border-white/40"
                               >
-                                Cancel
+                                <span>Cancel</span>
                               </button>
                               <button
                                 type="submit"
-                                className="flex-1 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl font-semibold"
+                                className="btn-12 flex-1 py-3 text-xs"
                               >
-                                Save
+                                <span>Save</span>
                               </button>
                             </div>
                           </form>
@@ -366,9 +370,9 @@ export default function DebtsPage() {
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl font-semibold disabled:opacity-50"
+                      className="btn-12 w-full py-3.5 text-sm"
                     >
-                      {isSubmitting ? 'Saving...' : 'Save Loan'}
+                      <span>{isSubmitting ? 'Saving...' : 'Save Loan'}</span>
                     </button>
                   </div>
                 </form>

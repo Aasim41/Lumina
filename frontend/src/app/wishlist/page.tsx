@@ -1,19 +1,23 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Gift, Plus, ExternalLink, X, Image as ImageIcon, CheckCircle2, Heart, ArrowLeft } from 'lucide-react';
 import { AuthGuard } from '@/components/AuthGuard';
 import { BottomNav } from '@/components/BottomNav';
 import { getWishlist, createWishlistItem, markWishlistPurchased, deleteWishlistItem } from '@/lib/api';
 import { formatCurrency, appBack } from '@/lib/utils';
+import { usePageEntrance } from '@/hooks/usePageEntrance';
 import toast from 'react-hot-toast';
 
 export default function WishlistPage() {
+  const pageRef = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  usePageEntrance(pageRef, { enabled: !loading });
   
   const [name, setName] = useState('');
   const [price, setPrice] = useState('');
@@ -81,13 +85,13 @@ export default function WishlistPage() {
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-[#11070E] pb-24 text-white font-sans">
-        <header className="px-6 pb-6 pt-14 safe-pt bg-[#11070E] border-b border-white/[0.06] sticky top-0 z-10">
+      <div ref={pageRef} className="min-h-screen bg-[#0B080E] pb-24 text-white font-sans">
+        <header className="gsap-header px-6 pb-6 pt-14 safe-pt bg-[#0B080E] border-b border-white/[0.06] sticky top-0 z-10">
           <div className="flex justify-between items-center mb-2">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => appBack('/')}
-                className="p-2 rounded-xl bg-[#1A0E16] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+                className="p-2 rounded-xl bg-[#111114] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
                 title="Go Back"
               >
                 <ArrowLeft className="w-5 h-5" />
@@ -119,11 +123,9 @@ export default function WishlistPage() {
             <div className="grid grid-cols-1 gap-4 mt-2">
               {items.map((item) => {
                 return (
-                  <motion.div
+                  <div
                     key={item.id}
-                    initial={{ opacity: 0, scale: 0.98 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    className={`rounded-2xl overflow-hidden border relative group transition-colors ${
+                    className={`gsap-stagger rounded-2xl overflow-hidden border relative group transition-colors ${
                       item.is_purchased === 'true' 
                         ? 'bg-[#111114]/60 border-white/[0.05] opacity-60' 
                         : 'bg-[#111114] border-white/[0.08]'
@@ -170,13 +172,13 @@ export default function WishlistPage() {
                       ) : (
                         <button 
                           onClick={() => handlePurchase(item.id)}
-                          className="w-full py-3 bg-white/10 text-white font-bold uppercase tracking-wider rounded-xl hover:bg-white/20 hover:scale-[1.02] active:scale-95 transition-all"
+                          className="btn-12 w-full py-3 text-xs"
                         >
-                          Mark as Purchased
+                          <span>Mark as Purchased</span>
                         </button>
                       )}
                     </div>
-                  </motion.div>
+                  </div>
                 );
               })}
             </div>
@@ -236,8 +238,8 @@ export default function WishlistPage() {
                   </div>
                 )}
 
-                <button type="submit" disabled={isSubmitting} className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold py-3.5 rounded-xl transition-colors mt-4 cursor-pointer">
-                  {isSubmitting ? 'Saving...' : 'Add to Board'}
+                <button type="submit" disabled={isSubmitting} className="btn-12 w-full py-3.5 text-sm mt-4">
+                  <span>{isSubmitting ? 'Saving...' : 'Add to Board'}</span>
                 </button>
               </form>
             </motion.div>

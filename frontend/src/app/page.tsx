@@ -110,27 +110,93 @@ export default function Dashboard() {
 
 
 
+  const hasAnimatedDashboardRef = useRef(false);
+
   useGSAP(() => {
-    if (!mounted) return;
+    if (!mounted || loading || hasAnimatedDashboardRef.current || !dashboardRef.current) return;
+    hasAnimatedDashboardRef.current = true;
 
-    const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+    const mm = gsap.matchMedia();
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
 
-    tl.fromTo('.gsap-budget-card',
-      { opacity: 0, y: 24, scale: 0.96 },
-      { opacity: 1, y: 0, scale: 1, duration: 0.7 }
-    );
+      if (dashboardRef.current?.querySelector('.gsap-header')) {
+        tl.fromTo(
+          '.gsap-header',
+          { opacity: 0, y: -10 },
+          { opacity: 1, y: 0, duration: 0.35, clearProps: 'transform,opacity' },
+          0
+        );
+      }
 
-    tl.fromTo('.gsap-cash-item',
-      { opacity: 0, y: 18, scale: 0.92 },
-      { opacity: 1, y: 0, scale: 1, stagger: 0.08, duration: 0.55, ease: 'back.out(1.5)' },
-      '-=0.35'
-    );
+      if (dashboardRef.current?.querySelector('.gsap-budget-card')) {
+        tl.fromTo(
+          '.gsap-budget-card',
+          { opacity: 0, y: 18, scale: 0.975 },
+          { opacity: 1, y: 0, scale: 1, duration: 0.48, clearProps: 'transform,opacity' },
+          0.06
+        );
+      }
 
-    tl.fromTo('.gsap-metric-card',
-      { opacity: 0, y: 16, scale: 0.95 },
-      { opacity: 1, y: 0, scale: 1, stagger: 0.06, duration: 0.45 },
-      '-=0.2'
-    );
+      if (dashboardRef.current?.querySelector('.gsap-today-card')) {
+        tl.fromTo(
+          '.gsap-today-card',
+          { opacity: 0, y: 14 },
+          { opacity: 1, y: 0, duration: 0.38, clearProps: 'transform,opacity' },
+          0.14
+        );
+      }
+
+      if (dashboardRef.current?.querySelector('.gsap-metric-card')) {
+        tl.fromTo(
+          '.gsap-metric-card',
+          { opacity: 0, y: 16, scale: 0.96 },
+          {
+            opacity: 1,
+            y: 0,
+            scale: 1,
+            stagger: 0.055,
+            duration: 0.42,
+            ease: 'back.out(1.25)',
+            clearProps: 'transform,opacity',
+          },
+          0.18
+        );
+      }
+
+      if (dashboardRef.current?.querySelector('.gsap-section')) {
+        tl.fromTo(
+          '.gsap-section',
+          { opacity: 0, y: 16 },
+          {
+            opacity: 1,
+            y: 0,
+            stagger: 0.065,
+            duration: 0.4,
+            ease: 'power2.out',
+            clearProps: 'transform,opacity',
+          },
+          0.24
+        );
+      }
+
+      if (dashboardRef.current?.querySelector('.gsap-bar')) {
+        tl.fromTo(
+          '.gsap-bar',
+          { scaleX: 0 },
+          {
+            scaleX: 1,
+            transformOrigin: 'left center',
+            duration: 0.65,
+            stagger: 0.06,
+            clearProps: 'transform',
+          },
+          0.32
+        );
+      }
+    });
+
+    return () => mm.revert();
   }, { scope: dashboardRef, dependencies: [mounted, loading] });
 
   // SMS auto-sync: syncs on open, every 15 min, and on foreground resume
@@ -459,7 +525,7 @@ export default function Dashboard() {
         <div ref={dashboardRef} className="min-h-screen bg-[#000000] pb-24 overflow-x-hidden">
           {/* Header with Budget Tracker */}
           <header className="px-4 sm:px-6 pb-4 pt-12 safe-pt relative">
-            <div className="flex flex-col items-center gap-1.5 mb-5">
+            <div className="gsap-header flex flex-col items-center gap-1.5 mb-5">
               <LuminaLogo size={24} showText={true} />
               <button
                 onClick={() => setIsPersonaPickerOpen(true)}
@@ -632,16 +698,18 @@ export default function Dashboard() {
             </div>
 
             {/* Today's Spending */}
-            <TodaySpendingCard 
-              spentToday={summary?.spent_today || 0}
-              todayTxCount={summary?.today_tx_count || 0}
-              onInfoClick={showInfoToast}
-            />
+            <div className="gsap-today-card">
+              <TodaySpendingCard 
+                spentToday={summary?.spent_today || 0}
+                todayTxCount={summary?.today_tx_count || 0}
+                onInfoClick={showInfoToast}
+              />
+            </div>
           </header>
 
           <div className="px-4 sm:px-6 space-y-4 pb-24">
-            <MiniCalendar />
-            <UpcomingBillsCard />
+            <div className="gsap-section"><MiniCalendar /></div>
+            <div className="gsap-section"><UpcomingBillsCard /></div>
 
             <AnimatePresence>
               {alerts.map((alert, i) => {
@@ -732,7 +800,7 @@ export default function Dashboard() {
                 )}
 
                 {/* Subscriptions Section */}
-                <div className="bg-[#111114] p-5 rounded-2xl border border-white/[0.07]">
+                <div className="gsap-section bg-[#111114] p-5 rounded-2xl border border-white/[0.07]">
                   <div className="flex justify-between items-center mb-4">
                     <h3 className="text-base font-display font-semibold text-white">Subscriptions</h3>
                     <button onClick={() => setIsSubModalOpen(true)} className="p-1.5 bg-white/[0.06] text-slate-300 rounded-lg hover:bg-white/10 hover:text-white transition-colors cursor-pointer">
@@ -768,16 +836,18 @@ export default function Dashboard() {
                           <div className="flex gap-2 mt-3">
                             <button
                               onClick={() => handleAcceptDetectedSubscription(detected)}
-                              className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs flex items-center gap-1 active:scale-95 transition-all cursor-pointer"
+                              className="btn-12 px-4 py-1.5 text-xs"
                             >
-                              <Plus className="w-3.5 h-3.5" />
-                              <span>Add {formatCurrency(detected.amount)}/mo</span>
+                              <span className="inline-flex items-center gap-1">
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Add {formatCurrency(detected.amount)}/mo</span>
+                              </span>
                             </button>
                             <button
                               onClick={() => handleDismissDetectedSubscription(detected.merchant)}
-                              className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/10 text-slate-300 text-xs font-medium cursor-pointer"
+                              className="btn-12 px-4 py-1.5 text-xs border-white/40"
                             >
-                              Ignore
+                              <span>Ignore</span>
                             </button>
                           </div>
                         </div>
@@ -820,7 +890,7 @@ export default function Dashboard() {
 
                 {/* Goals Widget */}
                 {goals.length > 0 && (
-                  <div className="bg-[#111114] p-5 rounded-2xl border border-white/[0.07]">
+                  <div className="gsap-section bg-[#111114] p-5 rounded-2xl border border-white/[0.07]">
                     <div className="flex justify-between items-center mb-4">
                       <h3 className="text-base font-display font-semibold text-white flex items-center">
                         <Target className="w-4 h-4 mr-2 text-emerald-400" />
@@ -848,7 +918,7 @@ export default function Dashboard() {
                             </div>
                             <div className="h-2 bg-[#000000] rounded-full overflow-hidden">
                               <div 
-                                className="h-full bg-emerald-500 rounded-full"
+                                className="gsap-bar h-full bg-emerald-500 rounded-full"
                                 style={{ width: `${progress}%` }}
                               />
                             </div>
@@ -860,11 +930,11 @@ export default function Dashboard() {
                 )}
 
                 {categories && categories.length > 0 && (
-                  <CategoryDonutChart data={categories} />
+                  <div className="gsap-section"><CategoryDonutChart data={categories} /></div>
                 )}
 
                 {trends && trends.length > 0 && (
-                  <SpendingLineChart data={trends} />
+                  <div className="gsap-section"><SpendingLineChart data={trends} /></div>
                 )}
               </>
             )}

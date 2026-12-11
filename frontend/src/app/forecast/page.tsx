@@ -1,24 +1,29 @@
 'use client';
 
+import { useRef } from 'react';
 import { AuthGuard } from '@/components/AuthGuard';
 import { BottomNav } from '@/components/BottomNav';
 import { ForecastChart } from '@/components/ForecastChart';
 import { useExpenseData } from '@/hooks/useExpenseData';
+import { usePageEntrance } from '@/hooks/usePageEntrance';
 import { formatCurrency, getCategoryColor, appBack } from '@/lib/utils';
 import { Card } from '@/components/ui/Card';
 import { Spinner } from '@/components/ui/Spinner';
 import { ArrowLeft } from 'lucide-react';
 
 export default function ForecastPage() {
+  const pageRef = useRef<HTMLDivElement>(null);
   const { forecast, loading } = useExpenseData();
+
+  usePageEntrance(pageRef, { enabled: !loading });
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-[#0A0712] pb-24">
-        <header className="px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#0A0712] border-b border-white/[0.06] mb-5 flex items-center gap-3">
+      <div ref={pageRef} className="min-h-screen bg-[#070C09] pb-24">
+        <header className="gsap-header px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#070C09] border-b border-white/[0.06] mb-5 flex items-center gap-3">
           <button
             onClick={() => appBack('/')}
-            className="p-2 rounded-xl bg-[#130E1D] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+            className="p-2 rounded-xl bg-[#111114] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
             title="Back"
           >
             <ArrowLeft className="w-5 h-5" />

@@ -262,10 +262,12 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
                 <button
                   onClick={handleUpdateBudget}
                   disabled={savingBudget}
-                  className="w-full py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl font-semibold text-sm flex items-center justify-center transition-colors"
+                  className="btn-12 w-full py-3 text-xs"
                 >
-                  {savingBudget ? <Spinner className="w-4 h-4 mr-2" /> : null}
-                  Save Budget
+                  <span className="inline-flex items-center gap-2">
+                    {savingBudget ? <Spinner className="w-4 h-4" /> : null}
+                    <span>Save Budget</span>
+                  </span>
                 </button>
               </div>
 
@@ -358,35 +360,43 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       onClick={() => handleExportData(false)}
-                      className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-400 flex items-center justify-center space-x-2 hover:bg-blue-500/20 transition-colors text-xs font-semibold"
+                      className="btn-12 px-3 py-2.5 text-[11px] border-white/50"
                     >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Save Backup</span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Save Backup</span>
+                      </span>
                     </button>
 
                     <button
                       onClick={() => handleExportData(true)}
-                      className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center space-x-2 hover:bg-emerald-500/20 transition-colors text-xs font-semibold"
+                      className="btn-12 px-3 py-2.5 text-[11px] border-emerald-400/70"
                     >
-                      <ShieldCheck className="w-3.5 h-3.5" />
-                      <span>Password Lock</span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>Password Lock</span>
+                      </span>
                     </button>
                   </div>
 
                   <button
                     onClick={() => fileInputRef.current?.click()}
-                    className="w-full p-3 rounded-xl bg-purple-500/10 border border-purple-500/30 text-purple-400 flex items-center space-x-3 hover:bg-purple-500/20 transition-colors"
+                    className="btn-12 w-full px-4 py-3 text-xs border-white/50"
                   >
-                    <Upload className="w-4 h-4" />
-                    <span className="text-sm font-medium">Restore from Backup File</span>
+                    <span className="inline-flex items-center gap-2">
+                      <Upload className="w-4 h-4" />
+                      <span>Restore from Backup File</span>
+                    </span>
                   </button>
 
                   <button
                     onClick={handleExportCSV}
-                    className="w-full p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center space-x-3 hover:bg-emerald-500/20 transition-colors"
+                    className="btn-12 w-full px-4 py-3 text-xs border-white/50"
                   >
-                    <FileText className="w-4 h-4" />
-                    <span className="text-sm font-medium">Export Transactions (Excel / CSV)</span>
+                    <span className="inline-flex items-center gap-2">
+                      <FileText className="w-4 h-4" />
+                      <span>Export Transactions (CSV)</span>
+                    </span>
                   </button>
 
                   <input
@@ -412,10 +422,12 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
                       onClose();
                       appNavigate('/privacy');
                     }}
-                    className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-white/70 hover:text-white text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-95"
+                    className="btn-12 px-3 py-2.5 text-[11px] border-white/40"
                   >
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Privacy Policy</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>Privacy Policy</span>
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -423,20 +435,24 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
                       onClose();
                       appNavigate('/terms');
                     }}
-                    className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-white/70 hover:text-white text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-95"
+                    className="btn-12 px-3 py-2.5 text-[11px] border-white/40"
                   >
-                    <FileText className="w-3.5 h-3.5 text-cyan-400" />
-                    <span>Terms of Use</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>Terms of Use</span>
+                    </span>
                   </button>
                 </div>
 
                 <button
                   type="button"
                   onClick={handleDeleteAccount}
-                  className="w-full p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="btn-12 w-full px-4 py-3 text-xs border-rose-500/80"
                 >
-                  <Trash2 className="w-4 h-4 text-rose-400" />
-                  <span>Delete Account & Wipe All Data</span>
+                  <span className="inline-flex items-center gap-2">
+                    <Trash2 className="w-4 h-4" />
+                    <span>Delete Account & Wipe All Data</span>
+                  </span>
                 </button>
               </div>
             </div>

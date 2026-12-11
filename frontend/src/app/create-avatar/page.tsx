@@ -295,7 +295,7 @@ export default function CreateAvatarPage() {
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-[#09090D] flex flex-col">
+      <div className="min-h-screen bg-[#09090B] flex flex-col">
         {/* Header */}
         <div className="px-6 pt-8 pb-2 safe-pt relative flex items-center justify-between">
           <button
@@ -406,9 +406,11 @@ export default function CreateAvatarPage() {
         {/* Save Button */}
         <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto p-5 bg-[#000000] border-t border-white/[0.06]">
           <button onClick={handleSave} disabled={saving}
-            className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-base rounded-2xl transition-colors active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2">
-            {saving ? 'Saving...' : 'Continue'}
-            {!saving && <ChevronRight className="w-5 h-5" />}
+            className="btn-12 w-full py-3.5 text-sm">
+            <span className="inline-flex items-center gap-2">
+              <span>{saving ? 'Saving...' : 'Continue'}</span>
+              {!saving && <ChevronRight className="w-5 h-5" />}
+            </span>
           </button>
         </div>
       </div>

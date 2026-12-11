@@ -83,20 +83,24 @@ export function RolloverModal({ onSuccess }: { onSuccess: () => void }) {
             <div className="space-y-3">
               <button 
                 onClick={() => handleAction('budget')} 
-                className="w-full flex items-center justify-center space-x-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 py-3.5 px-5 rounded-xl font-semibold text-sm transition-colors active:scale-95 disabled:opacity-50"
+                className="btn-12 w-full py-3.5 px-5 text-xs"
                 disabled={processing}
               >
-                <Rocket className="w-4 h-4" />
-                <span>Add to This Month&apos;s Budget</span>
+                <span className="inline-flex items-center gap-2">
+                  <Rocket className="w-4 h-4" />
+                  <span>Add to This Month&apos;s Budget</span>
+                </span>
               </button>
               
               <button 
                 onClick={() => handleAction('vault')} 
-                className="w-full flex items-center justify-center space-x-2 bg-[#18181C] hover:bg-white/10 text-slate-200 py-3.5 px-5 rounded-xl font-semibold text-sm transition-colors active:scale-95 border border-white/[0.08] disabled:opacity-50"
+                className="btn-12 w-full py-3.5 px-5 text-xs border-white/40"
                 disabled={processing}
               >
-                <PiggyBank className="w-4 h-4" />
-                <span>Keep Hidden in Vault</span>
+                <span className="inline-flex items-center gap-2">
+                  <PiggyBank className="w-4 h-4" />
+                  <span>Keep Hidden in Vault</span>
+                </span>
               </button>
             </div>
           </div>

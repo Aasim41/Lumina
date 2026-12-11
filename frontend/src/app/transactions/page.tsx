@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { AuthGuard } from '@/components/AuthGuard';
 import { BottomNav } from '@/components/BottomNav';
 import { TransactionList } from '@/components/TransactionList';
@@ -12,6 +12,7 @@ import { FileUploadZone } from '@/components/FileUploadZone';
 import { AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { useExpenseData } from '@/hooks/useExpenseData';
+import { usePageEntrance } from '@/hooks/usePageEntrance';
 import { motion } from 'framer-motion';
 import { generateMonthlyStatement } from '@/lib/PDFGenerator';
 import { useAuth } from '@/hooks/useAuth';
@@ -19,10 +20,13 @@ import { Spinner } from '@/components/ui/Spinner';
 import { appBack } from '@/lib/utils';
 
 export default function TransactionsPage() {
+  const pageRef = useRef<HTMLDivElement>(null);
   const { user } = useAuth();
   const [transactions, setTransactions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isFormOpen, setIsFormOpen] = useState(false);
+
+  usePageEntrance(pageRef, { enabled: !loading });
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [scannedReceipt, setScannedReceipt] = useState<any>(null);
   const [exporting, setExporting] = useState(false);
@@ -95,12 +99,12 @@ export default function TransactionsPage() {
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-[#0A0B0E] pb-24">
-        <header className="px-5 pb-5 pt-14 safe-pt sticky top-0 z-20 bg-[#0A0B0E] border-b border-white/[0.06] flex justify-between items-center">
+      <div ref={pageRef} className="min-h-screen bg-[#000000] pb-24">
+        <header className="gsap-header px-5 pb-5 pt-14 safe-pt sticky top-0 z-20 bg-[#000000] border-b border-white/[0.06] flex justify-between items-center">
           <div className="flex items-center gap-3">
             <button
               onClick={() => appBack('/')}
-              className="p-2 rounded-xl bg-[#141519] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+              className="p-2 rounded-xl bg-[#111114] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
               title="Back"
             >
               <ArrowLeft className="w-5 h-5" />
@@ -110,7 +114,7 @@ export default function TransactionsPage() {
           <div className="flex space-x-2 items-center">
             <button 
               onClick={() => setIsUploadOpen(true)}
-              className="w-9 h-9 shrink-0 rounded-xl bg-[#141519] border border-white/[0.08] text-amber-400 flex items-center justify-center hover:border-white/15 transition-colors"
+              className="w-9 h-9 shrink-0 rounded-xl bg-[#111114] border border-white/[0.08] text-amber-400 flex items-center justify-center hover:border-white/15 transition-colors"
               title="Upload Bill"
             >
               <Upload className="w-4 h-4" />
@@ -118,7 +122,7 @@ export default function TransactionsPage() {
             <button 
               onClick={handleExport}
               disabled={exporting}
-              className="w-9 h-9 shrink-0 rounded-xl bg-[#141519] border border-white/[0.08] flex items-center justify-center text-slate-300 hover:text-white transition-colors disabled:opacity-50"
+              className="w-9 h-9 shrink-0 rounded-xl bg-[#111114] border border-white/[0.08] flex items-center justify-center text-slate-300 hover:text-white transition-colors disabled:opacity-50"
               title="Download PDF"
             >
               {exporting ? <Spinner className="w-4 h-4 text-white" /> : <Download className="w-4 h-4" />}

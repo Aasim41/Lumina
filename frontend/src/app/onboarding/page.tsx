@@ -135,7 +135,7 @@ export default function OnboardingPage() {
                 <Button 
                   onClick={handleNextFromStep1} 
                   size="lg" 
-                  className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold border-none" 
+                  className="w-full" 
                   disabled={!persona}
                 >
                   Continue
@@ -203,15 +203,16 @@ export default function OnboardingPage() {
                 <div className="pt-6 flex gap-3">
                   <Button 
                     type="button" 
+                    variant="secondary"
                     onClick={() => setStep(1)} 
-                    className="w-1/3 bg-[#111114] hover:bg-[#18181C] text-white border border-white/10 cursor-pointer"
+                    className="w-1/3"
                   >
                     Back
                   </Button>
                   <Button 
                     type="submit" 
                     size="lg" 
-                    className="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold border-none cursor-pointer" 
+                    className="flex-1" 
                     isLoading={loading}
                   >
                     Finish Setup

@@ -1,20 +1,25 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TrendingUp, Plus, Trash2, ArrowUpRight, ArrowDownRight, RefreshCw, BarChart2, ArrowLeft } from 'lucide-react';
 import { AuthGuard } from '@/components/AuthGuard';
 import { BottomNav } from '@/components/BottomNav';
 import { Button } from '@/components/ui/Button';
+import { AnimatedCounter } from '@/components/AnimatedCounter';
+import { usePageEntrance } from '@/hooks/usePageEntrance';
 import { getInvestments, createInvestment, updateInvestment, deleteInvestment } from '@/lib/api';
 import { formatCurrency, appBack } from '@/lib/utils';
 import toast from 'react-hot-toast';
 
 export default function InvestmentsPage() {
+  const pageRef = useRef<HTMLDivElement>(null);
   const [investments, setInvestments] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  usePageEntrance(pageRef, { enabled: !loading });
 
   // Form state
   const [name, setName] = useState('');
@@ -89,13 +94,13 @@ export default function InvestmentsPage() {
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-[#080A12] pb-24 text-white">
-        <header className="px-5 pb-6 pt-14 safe-pt bg-[#080A12] border-b border-white/[0.06] mb-5">
+      <div ref={pageRef} className="min-h-screen bg-[#09090B] pb-24 text-white">
+        <header className="gsap-header px-5 pb-6 pt-14 safe-pt bg-[#09090B] border-b border-white/[0.06] mb-5">
           <div className="flex justify-between items-center mb-6">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => appBack('/')}
-                className="p-2 rounded-xl bg-[#111420] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+                className="p-2 rounded-xl bg-[#111114] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
                 title="Go Back"
               >
                 <ArrowLeft className="w-5 h-5" />
@@ -110,13 +115,13 @@ export default function InvestmentsPage() {
             </button>
           </div>
           
-          <div className="bg-[#111114] p-6 rounded-2xl border border-white/[0.07] relative overflow-hidden">
+          <div className="gsap-hero bg-[#111114] p-6 rounded-2xl border border-white/[0.07] relative overflow-hidden">
             <div className="absolute top-0 right-0 p-4 opacity-10">
               <BarChart2 className="w-24 h-24 text-emerald-400" />
             </div>
             <p className="text-sm text-slate-400 mb-1">Current Value</p>
             <h2 className="text-3xl sm:text-4xl font-display font-bold text-white tabular-nums mb-4">
-              {formatCurrency(currentPortfolioValue)}
+              <AnimatedCounter value={currentPortfolioValue} />
             </h2>
             
             <div className="flex justify-between items-end border-t border-white/[0.07] pt-4">
@@ -140,9 +145,9 @@ export default function InvestmentsPage() {
             <h3 className="text-lg font-semibold text-white/90">Your Assets</h3>
             <button
               onClick={() => setIsModalOpen(true)}
-              className="flex items-center gap-1 text-sm font-medium text-indigo-400 bg-indigo-500/10 px-3 py-1.5 rounded-full hover:bg-indigo-500/20 transition-colors"
+              className="btn-12 text-xs px-4 py-1.5"
             >
-              <Plus className="w-4 h-4" /> Add Asset
+              <span className="inline-flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> Add Asset</span>
             </button>
           </div>
 
@@ -162,11 +167,9 @@ export default function InvestmentsPage() {
               const isInvPositive = invReturn >= 0;
 
               return (
-                <motion.div
+                <div
                   key={inv.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="glass p-5 rounded-2xl border border-white/5 flex items-center justify-between"
+                  className="gsap-stagger bg-[#111114] p-5 rounded-2xl border border-white/[0.07] flex items-center justify-between"
                 >
                   <div className="flex items-center gap-4">
                     <div className="w-12 h-12 rounded-full bg-white/5 flex items-center justify-center border border-white/10 flex-shrink-0">
@@ -196,7 +199,7 @@ export default function InvestmentsPage() {
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
-                </motion.div>
+                </div>
               );
             })
           )}

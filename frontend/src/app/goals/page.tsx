@@ -1,22 +1,26 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { AuthGuard } from '@/components/AuthGuard';
 import { BottomNav } from '@/components/BottomNav';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Target, Plus, Trash2, IndianRupee, Calendar, TrendingUp, Lightbulb, Sparkles, ArrowLeft } from 'lucide-react';
 import { getGoals, createGoal, contributeToGoal, deleteGoal } from '@/lib/api';
 import { formatCurrency, formatDate, appBack } from '@/lib/utils';
+import { usePageEntrance } from '@/hooks/usePageEntrance';
 import toast from 'react-hot-toast';
 import { Spinner } from '@/components/ui/Spinner';
 import { Button } from '@/components/ui/Button';
 
 export default function GoalsPage() {
+  const pageRef = useRef<HTMLDivElement>(null);
   const [goals, setGoals] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isContributeModalOpen, setIsContributeModalOpen] = useState(false);
   const [selectedGoal, setSelectedGoal] = useState<any>(null);
+
+  usePageEntrance(pageRef, { enabled: !loading });
 
   const fetchGoals = async () => {
     try {
@@ -50,12 +54,12 @@ export default function GoalsPage() {
 
   return (
     <AuthGuard>
-      <div className="min-h-screen bg-[#0F0B05] pb-24">
-        <header className="px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#0F0B05] border-b border-white/[0.06]">
+      <div ref={pageRef} className="min-h-screen bg-[#0D0A08] pb-24">
+        <header className="gsap-header px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#0D0A08] border-b border-white/[0.06]">
           <div className="flex items-center gap-3">
             <button
               onClick={() => appBack('/')}
-              className="p-2 rounded-xl bg-[#18130B] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
+              className="p-2 rounded-xl bg-[#111114] border border-white/[0.08] text-white transition-colors active:scale-95 cursor-pointer"
               title="Back"
             >
               <ArrowLeft className="w-5 h-5" />
@@ -96,7 +100,7 @@ export default function GoalsPage() {
               return (
                 <div 
                   key={goal.id}
-                  className="bg-[#111114] p-5 rounded-2xl border border-white/[0.07] relative group"
+                  className="gsap-stagger bg-[#111114] p-5 rounded-2xl border border-white/[0.07] relative group"
                 >
                   <div className="flex justify-between items-start mb-4">
                     <div className="flex items-center gap-3">
@@ -132,7 +136,7 @@ export default function GoalsPage() {
 
                   <div className="h-2 bg-[#000000] rounded-full overflow-hidden flex mb-4">
                     <div 
-                      className="h-full bg-emerald-500 rounded-full transition-all duration-700"
+                      className="gsap-bar h-full bg-emerald-500 rounded-full"
                       style={{ width: `${progress}%` }}
                     />
                   </div>
@@ -145,15 +149,15 @@ export default function GoalsPage() {
                       </div>
                     ) : (
                       <div className="text-xs text-slate-400">
-                        {progress >= 100 ? 'Goal reached! 🎉' : 'Keep going'}
+                        {progress >= 100 ? 'Goal reached' : 'Keep going'}
                       </div>
                     )}
                     <Button 
                       size="sm" 
                       onClick={() => openContribute(goal)}
-                      className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold shrink-0"
+                      className="w-auto px-4 py-2 text-xs shrink-0"
                     >
-                      <Plus className="w-4 h-4 mr-1" /> Add Money
+                      <Plus className="w-3.5 h-3.5" /> Add Money
                     </Button>
                   </div>
                 </div>
