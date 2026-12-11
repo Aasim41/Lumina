@@ -105,6 +105,7 @@ export function HeroSpotlightBanner({
 
   return (
     <div
+      data-no-swipe="true"
       className="mb-4 relative select-none group"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}

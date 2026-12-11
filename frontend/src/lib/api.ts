@@ -6,7 +6,7 @@
  * calling the FastAPI backend.
  */
 
-import { db, generateId, nowISO, todayISO, toPaise, fromPaise } from './db';
+import { db, generateId, nowISO, todayISO, toPaise, fromPaise, calcRoundUpPaise } from './db';
 import type { DBTransaction, DBUser } from './db';
 import { isAuthenticated, getUser } from './auth';
 import { categorize, recordCategoryCorrection } from './categorizer';
@@ -27,6 +27,7 @@ import {
   computeGoalMetrics,
   syncRollover,
   computeSpentThisMonth,
+  getBudgetCycle,
   EXCLUDED_EXPENSE_CATEGORIES,
   isCreditTransaction,
 } from './analytics';
@@ -226,6 +227,7 @@ export const createTransaction = async (data: { date: string; merchant: string; 
     merchant_raw: data.merchant,
     merchant_clean: merchantClean,
     amount: normAmount,
+    amount_paise: toPaise(normAmount),
     currency: data.currency || 'INR',
     original_amount: data.original_amount,
     category,
@@ -238,16 +240,19 @@ export const createTransaction = async (data: { date: string; merchant: string; 
 
   // Auto round-up to nearest ₹10 for expenses (secret spare change stash)
   if (txnType === 'debit' && !['Savings', 'SecretVault', 'SecretVault_Processed'].includes(category) && data.source !== 'csv_upload') {
-    const roundUp = Math.round((Math.ceil(normAmount / 10) * 10 - normAmount) * 100) / 100;
-    if (roundUp > 0 && roundUp < 10 && isVaultRoundUpEnabled()) {
+    const roundUpPaise = calcRoundUpPaise(normAmount);
+    const roundUp = fromPaise(roundUpPaise);
+    if (roundUpPaise > 0 && roundUpPaise < 1000 && isVaultRoundUpEnabled()) {
       try {
         const roundUpTxn: DBTransaction = {
           id: generateId(),
           user_id: userId,
+          sms_hash: `roundup_${txn.id}`,
           date: data.date,
           merchant_raw: 'Spare Change Round-Up',
           merchant_clean: 'Spare Change Stash',
           amount: roundUp,
+          amount_paise: roundUpPaise,
           currency: data.currency || 'INR',
           category: 'SecretVault',
           type: 'debit',
@@ -280,16 +285,57 @@ export const updateTransaction = async (id: string, data: any) => {
     recordCategoryCorrection(existing.merchant_clean || existing.merchant_raw, data.category, existing.category);
   }
   await db.transactions.update(id, data);
+  const updated = await db.transactions.get(id);
+
+  // Sync linked round-up entry when an expense is edited
+  if (updated) {
+    try {
+      await db.transactions.where('sms_hash').equals(`roundup_${id}`).delete();
+      const updType: 'debit' | 'credit' = updated.type || (['Income', 'Salary', 'Refund'].includes(updated.category) ? 'credit' : 'debit');
+      if (updType === 'debit' && !['Savings', 'SecretVault', 'SecretVault_Processed'].includes(updated.category) && updated.source !== 'csv_upload' && isVaultRoundUpEnabled()) {
+        const roundUpPaise = calcRoundUpPaise(updated.amount);
+        if (roundUpPaise > 0 && roundUpPaise < 1000) {
+          await db.transactions.add({
+            id: generateId(),
+            user_id: updated.user_id,
+            sms_hash: `roundup_${id}`,
+            date: updated.date,
+            merchant_raw: 'Spare Change Round-Up',
+            merchant_clean: 'Spare Change Stash',
+            amount: fromPaise(roundUpPaise),
+            amount_paise: roundUpPaise,
+            currency: updated.currency || 'INR',
+            category: 'SecretVault',
+            type: 'debit',
+            source: 'auto_roundup',
+            created_at: nowISO(),
+          });
+        }
+      }
+    } catch {}
+  }
+
   if (typeof window !== 'undefined') {
+    localStorage.removeItem('lumina_transactions');
+    localStorage.removeItem('lumina_summary');
+    localStorage.removeItem('lumina_categories');
+    localStorage.removeItem('lumina_trends');
     window.dispatchEvent(new Event('lumina_refresh_data'));
   }
-  return db.transactions.get(id);
+  return updated;
 };
 
 export const deleteTransaction = async (id: string) => {
   invalidateTransactionCache();
   await db.transactions.delete(id);
+  try {
+    await db.transactions.where('sms_hash').equals(`roundup_${id}`).delete();
+  } catch {}
   if (typeof window !== 'undefined') {
+    localStorage.removeItem('lumina_transactions');
+    localStorage.removeItem('lumina_summary');
+    localStorage.removeItem('lumina_categories');
+    localStorage.removeItem('lumina_trends');
     window.dispatchEvent(new Event('lumina_refresh_data'));
   }
   return null;
@@ -924,6 +970,7 @@ export const withdrawFromVault = async (amount: number) => {
   if (normAmount <= 0) throw new Error('Invalid withdrawal amount');
 
   const user = await getLocalUser();
+  const cycle = getBudgetCycle(user);
   const allTxns = await db.transactions.toArray();
   const activeStashTxns = allTxns.filter(t => t.category === 'SecretVault');
   const activeStashPaise = activeStashTxns.reduce((sum, t) => sum + toPaise(t.amount), 0);
@@ -934,50 +981,56 @@ export const withdrawFromVault = async (amount: number) => {
     throw new Error('Withdrawal amount exceeds total vault balance');
   }
 
-  // Deduct from permanent balance first, then active stash
+  // Deduct from permanent balance first, then active stash.
+  // Amounts drawn from permanent balance or prior cycles restore budget headroom via monthly_budget;
+  // amounts removed from current-cycle SecretVault rows already reduce spent/adjust remaining automatically.
   let remainingToDeduct = deductPaise;
+  let budgetRestorePaise = 0;
   const userVaultPaise = toPaise(user.vault_balance || 0);
   if (userVaultPaise >= remainingToDeduct) {
     const newPermanent = fromPaise(userVaultPaise - remainingToDeduct);
     await db.users.update(user.id!, { vault_balance: newPermanent });
+    budgetRestorePaise += remainingToDeduct;
     remainingToDeduct = 0;
   } else {
+    budgetRestorePaise += userVaultPaise;
     remainingToDeduct -= userVaultPaise;
     await db.users.update(user.id!, { vault_balance: 0 });
     for (const st of activeStashTxns) {
       if (remainingToDeduct <= 0) break;
       const stPaise = toPaise(st.amount);
+      const isOutsideActiveCycle = !st.date || st.date < cycle.startStr;
       if (stPaise <= remainingToDeduct) {
+        if (isOutsideActiveCycle) budgetRestorePaise += stPaise;
         remainingToDeduct -= stPaise;
         await db.transactions.delete(st.id!);
       } else {
+        if (isOutsideActiveCycle) budgetRestorePaise += remainingToDeduct;
         const newAmt = fromPaise(stPaise - remainingToDeduct);
-        await db.transactions.update(st.id!, { amount: newAmt });
+        await db.transactions.update(st.id!, { amount: newAmt, amount_paise: stPaise - remainingToDeduct });
         remainingToDeduct = 0;
       }
     }
   }
 
-  // Add the withdrawn amount back to the monthly budget
-  const newBudget = fromPaise(toPaise(user.monthly_budget || 0) + deductPaise);
-  await db.users.update(user.id!, { monthly_budget: newBudget });
+  // Restore withdrawn prior-cycle/permanent vault funds into the active budget
+  const newBudget = fromPaise(toPaise(user.monthly_budget || 0) + budgetRestorePaise);
+  if (budgetRestorePaise > 0) {
+    await db.users.update(user.id!, { monthly_budget: newBudget });
+    if (typeof window !== 'undefined') {
+      try {
+        const existing = localStorage.getItem('lumina_user');
+        const parsed = existing ? JSON.parse(existing) : {};
+        localStorage.setItem('lumina_user', JSON.stringify({ ...parsed, ...user, monthly_budget: newBudget }));
+      } catch {}
+    }
+  }
 
-  // Record an audit credit transaction
-  const txn: DBTransaction = {
-    id: generateId(),
-    user_id: user.id,
-    date: todayISO(),
-    merchant_raw: 'Secret Vault Withdrawal',
-    merchant_clean: 'Secret Vault Withdrawal',
-    amount: normAmount,
-    currency: 'INR',
-    category: 'Income',
-    type: 'credit',
-    source: 'manual_entry',
-    created_at: nowISO(),
-  };
-  await db.transactions.add(txn);
   invalidateTransactionCache();
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem('lumina_summary');
+    window.dispatchEvent(new Event('lumina_refresh_data'));
+  }
 
   return { success: true, withdrawn: normAmount, new_budget: newBudget };
 };

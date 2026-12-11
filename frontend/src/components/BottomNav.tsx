@@ -52,7 +52,7 @@ export function BottomNav() {
     try {
       await createTransaction(data);
       soundFX.playChaChing();
-      toast.success('Transaction logged successfully! 🎉');
+      toast.success('Transaction logged successfully');
       setIsAddExpenseOpen(false);
       if (typeof window !== 'undefined') {
         localStorage.removeItem('lumina_transactions');
@@ -106,6 +106,94 @@ export function BottomNav() {
     }
     appNavigate(href);
   };
+
+  // Horizontal swipe navigation between Home <-> Expenses <-> Budget
+  useEffect(() => {
+    const PRIMARY_TABS: Array<{ path: string; href: string }> = [
+      { path: '/', href: '/' },
+      { path: '/transactions', href: '/transactions/' },
+      { path: '/budget', href: '/budget/' },
+    ];
+
+    const currentIdx = PRIMARY_TABS.findIndex(t =>
+      t.path === '/' ? normalizedPath === '/' : normalizedPath.startsWith(t.path)
+    );
+    if (currentIdx === -1) return;
+
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let tracking = false;
+
+    const hasHorizontalScrollAncestor = (el: HTMLElement | null): boolean => {
+      let cur: HTMLElement | null = el;
+      while (cur && cur !== document.body) {
+        if (cur.hasAttribute('data-no-swipe')) return true;
+        const style = window.getComputedStyle(cur);
+        const overflowX = style.overflowX;
+        if ((overflowX === 'auto' || overflowX === 'scroll') && cur.scrollWidth > cur.clientWidth + 4) {
+          return true;
+        }
+        cur = cur.parentElement;
+      }
+      return false;
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (moreOpen || isAddExpenseOpen || e.touches.length !== 1) {
+        tracking = false;
+        return;
+      }
+      if (document.querySelector('[role="dialog"], .fixed.inset-0')) {
+        tracking = false;
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest('input, textarea, select, canvas, [data-no-swipe]')) {
+        tracking = false;
+        return;
+      }
+      if (hasHorizontalScrollAncestor(target)) {
+        tracking = false;
+        return;
+      }
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      startTime = Date.now();
+      tracking = true;
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (!tracking || e.changedTouches.length !== 1) return;
+      tracking = false;
+
+      const endX = e.changedTouches[0].clientX;
+      const endY = e.changedTouches[0].clientY;
+      const dx = endX - startX;
+      const dy = endY - startY;
+      const dt = Date.now() - startTime;
+
+      if (dt > 650 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) {
+        return;
+      }
+
+      if (dx < 0 && currentIdx < PRIMARY_TABS.length - 1) {
+        soundFX.playTap();
+        appNavigate(PRIMARY_TABS[currentIdx + 1].href);
+      } else if (dx > 0 && currentIdx > 0) {
+        soundFX.playTap();
+        appNavigate(PRIMARY_TABS[currentIdx - 1].href);
+      }
+    };
+
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
+    return () => {
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchend', onTouchEnd);
+    };
+  }, [normalizedPath, moreOpen, isAddExpenseOpen]);
 
 
 

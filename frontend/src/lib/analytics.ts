@@ -91,10 +91,14 @@ export async function computeSummary(user: DBUser, transactions?: DBTransaction[
   const isCredit = isCreditTransaction;
   
   const thisMonthExpenses = thisMonthTxs.filter(t => !excludeCats.includes(t.category) && !isCredit(t));
+  const thisCycleVaultTxns = thisMonthTxs.filter(t => t.category === 'SecretVault');
   const thisMonthCredits = thisMonthTxs.filter(t => isCredit(t));
   const lastMonthExpenses = lastMonthTxs.filter(t => !excludeCats.includes(t.category) && !isCredit(t));
   
-  const total_this_month = sumAmounts(thisMonthExpenses);
+  const raw_expenses_this_month = sumAmounts(thisMonthExpenses);
+  const vault_cycle_saved = sumAmounts(thisCycleVaultTxns);
+  // Adjust spent amount for active-cycle Secret Vault round-ups & stealth micro-savings
+  const total_this_month = fromPaise(toPaise(raw_expenses_this_month) + toPaise(vault_cycle_saved));
   const total_income_this_month = sumAmounts(thisMonthCredits);
   const net_cash_flow = fromPaise(toPaise(total_income_this_month) - toPaise(total_this_month));
   const total_saved_this_month = sumAmounts(thisMonthTxs.filter(t => excludeCats.includes(t.category)));
@@ -143,7 +147,7 @@ export async function computeSummary(user: DBUser, transactions?: DBTransaction[
   
   const dailyTotalsPaise: Record<string, number> = {};
   allTransactions.forEach(t => {
-    if (!excludeCats.includes(t.category) && !isCreditTransaction(t)) {
+    if ((!excludeCats.includes(t.category) || t.category === 'SecretVault') && !isCreditTransaction(t)) {
       const txDate = parseLocalDate(t.date);
       if (!isNaN(txDate.getTime())) {
         const key = toLocalDateStr(txDate);
@@ -206,14 +210,15 @@ export async function computeSummary(user: DBUser, transactions?: DBTransaction[
     return !isNaN(parsed.getTime()) ? toLocalDateStr(parsed) === todayLocalStr : t.date.startsWith(todayLocalStr);
   });
   const todayExpenses = todayTxs.filter(t => !excludeCats.includes(t.category) && !isCredit(t));
-  const spent_today = sumAmounts(todayExpenses);
+  const todayVaultTxns = todayTxs.filter(t => t.category === 'SecretVault');
+  const spent_today = fromPaise(toPaise(sumAmounts(todayExpenses)) + toPaise(sumAmounts(todayVaultTxns)));
   const today_tx_count = todayExpenses.length;
   const income_today = sumAmounts(todayTxs.filter(t => isCredit(t)));
 
-  const remainingMonthlyPaise = Math.max(
-    0,
-    toPaise(monthly_budget) - toPaise(total_this_month) - toPaise(total_subscriptions_this_month)
-  );
+  const rawRemainingMonthlyPaise =
+    toPaise(monthly_budget) - toPaise(total_this_month) - toPaise(total_subscriptions_this_month);
+  const remaining_monthly = fromPaise(rawRemainingMonthlyPaise);
+  const remainingMonthlyPaise = Math.max(0, rawRemainingMonthlyPaise);
   const remainingMonthly = fromPaise(remainingMonthlyPaise);
   const remainingDays = cycle.remainingDays;
 
@@ -246,6 +251,9 @@ export async function computeSummary(user: DBUser, transactions?: DBTransaction[
 
   return {
     total_this_month,
+    raw_expenses_this_month,
+    vault_cycle_saved,
+    remaining_monthly,
     total_income_this_month,
     net_cash_flow,
     total_saved_this_month,

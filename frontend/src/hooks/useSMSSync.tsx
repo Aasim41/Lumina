@@ -2,7 +2,7 @@ import { useEffect, useRef, useCallback } from 'react';
 import { parseMultipleSMS, ParsedTransaction } from '@/lib/smsParser';
 import { categorize } from '@/lib/categorizer';
 import { cleanMerchantName, normalizeAmount } from '@/lib/cleaner';
-import { db, DBTransaction, generateId, nowISO, toPaise } from '@/lib/db';
+import { db, DBTransaction, generateId, nowISO, toPaise, fromPaise, calcRoundUpPaise } from '@/lib/db';
 import { invalidateTransactionCache, isVaultRoundUpEnabled } from '@/lib/api';
 import { isAuthenticated, getUser } from '@/lib/auth';
 import { parseBillFromSMS, saveTrackedBill } from '@/lib/billTracker';
@@ -243,15 +243,18 @@ async function syncTransactions(parsed: ParsedTransaction[]): Promise<{
     if (isVaultRoundUpEnabled()) {
       for (const realTxn of txnsToInsert) {
         if (realTxn.type === 'debit' && !['Savings', 'SecretVault', 'SecretVault_Processed'].includes(realTxn.category)) {
-          const roundUp = Math.round((Math.ceil(realTxn.amount / 10) * 10 - realTxn.amount) * 100) / 100;
-          if (roundUp > 0 && roundUp < 10) {
+          const roundUpPaise = calcRoundUpPaise(realTxn.amount);
+          const roundUp = fromPaise(roundUpPaise);
+          if (roundUpPaise > 0 && roundUpPaise < 1000) {
             vaultRoundUpTxns.push({
               id: generateId(),
               user_id: userId,
+              sms_hash: `roundup_${realTxn.id}`,
               date: realTxn.date,
               merchant_raw: 'Spare Change Round-Up',
               merchant_clean: 'Spare Change Stash',
               amount: roundUp,
+              amount_paise: roundUpPaise,
               currency: 'INR',
               category: 'SecretVault',
               type: 'debit',

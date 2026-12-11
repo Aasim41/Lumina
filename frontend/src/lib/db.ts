@@ -205,6 +205,13 @@ export function fromPaise(paise: number): number {
   return Math.round(Number(paise || 0)) / 100;
 }
 
+export function calcRoundUpPaise(amount: number): number {
+  const paise = toPaise(Math.abs(Number(amount) || 0));
+  if (paise <= 0) return 0;
+  const remainder = paise % 1000; // ₹10 = 1000 paise
+  return remainder === 0 ? 0 : 1000 - remainder;
+}
+
 export function splitPaiseEqually(totalRupees: number, count: number): number[] {
   if (count <= 0) return [];
   const totalPaise = toPaise(totalRupees);

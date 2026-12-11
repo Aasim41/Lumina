@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import { db, toPaise, fromPaise, splitPaiseEqually, todayISO, generateId, nowISO } from '../src/lib/db';
 import { cleanMerchantName, normalizeAmount } from '../src/lib/cleaner';
 import { EXCLUDED_EXPENSE_CATEGORIES, getBudgetCycle, computeSummary, computeWrapUp } from '../src/lib/analytics';
-import { guestLogin, createTransaction, getTransactions, autoDeductStealth, updateUserProfile } from '../src/lib/api';
+import { guestLogin, createTransaction, getTransactions, autoDeductStealth, updateUserProfile, deleteTransaction, withdrawFromVault, getVaultDetails } from '../src/lib/api';
 
 console.log('========================================================');
 console.log('🧪 RUNNING SECRET VAULT & FINANCIAL CALCULATIONS AUDIT');
@@ -131,12 +131,21 @@ async function runLiveVaultAudit() {
   assert.strictEqual(visibleTxns.length, 3, 'getTransactions must hide all SecretVault round-ups and stealth stashes');
   assert.ok(visibleTxns.every(t => !['SecretVault', 'SecretVault_Processed'].includes(t.category)), 'Zero vault rows visible in public transactions');
 
-  // Verify summary calculations
+  // Verify summary calculations: raw expenses stay 30.30, while active-cycle vault micro-savings adjust all money cards
   const summary = await computeSummary(testUser);
-  assert.strictEqual(summary.total_this_month, 30.3, '10.10 + 20.20 must equal exact 30.3 with zero float drift');
+  const expectedRoundUp = fromPaise(toPaise(9.9) + toPaise(9.8));
+  const expectedVaultCycle = fromPaise(toPaise(expectedRoundUp) + toPaise(stealthRes.amount || 0));
+  const expectedAdjustedSpent = fromPaise(toPaise(30.3) + toPaise(expectedVaultCycle));
+  const expectedRemaining = fromPaise(toPaise(10000) - toPaise(expectedAdjustedSpent));
+
+  assert.strictEqual(summary.raw_expenses_this_month, 30.3, '10.10 + 20.20 must equal exact 30.3 with zero float drift');
+  assert.strictEqual(summary.vault_cycle_saved, expectedVaultCycle, 'Active-cycle vault micro-savings must equal round-ups + daily stealth');
+  assert.strictEqual(summary.total_this_month, expectedAdjustedSpent, 'total_this_month must reflect expenses + active-cycle vault round-ups/stealth');
+  assert.strictEqual(summary.spent_today, expectedAdjustedSpent, 'spent_today must include today round-ups and stealth stashes');
+  assert.strictEqual(summary.remaining_monthly, expectedRemaining, 'remaining_monthly must deduct vault micro-savings from budget');
   assert.strictEqual(summary.total_income_this_month, 50000, 'Income must equal ₹50,000');
   assert.strictEqual(summary.transaction_count, 2, 'transaction_count must count only visible expenses and hide secret vault');
-  assert.ok(summary.vault_balance > 0, 'Secret vault balance must accumulate round-ups + daily stealth');
+  assert.strictEqual(summary.vault_balance, expectedVaultCycle, 'Secret vault balance must accumulate round-ups + daily stealth');
 
   // Verify wrap-up excludes Salary & SecretVault from expenses
   const wrapUp = await computeWrapUp();
@@ -203,8 +212,47 @@ async function runLiveVaultAudit() {
   const shortCycleDec6 = getBudgetCycle({ ...updatedCustomUser, budget_days: 7, last_budget_update: '2026-12-05' }, dec6);
   assert.strictEqual(shortCycleDec6.remainingDays, 6, 'Day 2 of 7-day budget (Dec 5 -> Dec 6) must have 6 remaining days');
 
+  // 9. Round-up Card Adjustments, Delete Cleanup & Vault Withdrawal Budget Consistency
+  console.log('\n--- 9. Round-up Card Adjustments, Delete Cleanup & Vault Withdrawal ---');
+  await db.transactions.clear();
+  const roundUpUser = await updateUserProfile({ monthly_budget: 1000, budget_days: 10 });
+  localStorage.setItem('lumina_vault_roundup', 'true');
+
+  // ₹83 purchase rounds up by ₹7 -> effective spend ₹90, remaining ₹910, daily spendable ₹91/day
+  const snackTxn = await createTransaction({ date: todayISO(), merchant: 'Snack', amount: 83, type: 'debit', category: 'Food' });
+  const sumAfterSnack = await computeSummary(roundUpUser);
+  assert.strictEqual(sumAfterSnack.raw_expenses_this_month, 83, 'Raw expense stays ₹83');
+  assert.strictEqual(sumAfterSnack.vault_cycle_saved, 7, '₹83 rounds up to ₹90 -> ₹7 stashed');
+  assert.strictEqual(sumAfterSnack.total_this_month, 90, 'Spent card must show ₹90 after ₹7 round-up');
+  assert.strictEqual(sumAfterSnack.spent_today, 90, 'Spent today card must show ₹90 after ₹7 round-up');
+  assert.strictEqual(sumAfterSnack.remaining_monthly, 910, 'Remaining budget must be ₹910');
+  assert.strictEqual(sumAfterSnack.daily_allowance, 91, 'Daily spendable must adjust to ₹910 / 10 days = ₹91/day');
+  assert.strictEqual(sumAfterSnack.vault_balance, 7, 'Vault balance must hold ₹7');
+
+  // Deleting the ₹83 purchase must also delete its linked ₹7 round-up
+  await deleteTransaction(snackTxn.id!);
+  const sumAfterDelete = await computeSummary(roundUpUser);
+  assert.strictEqual(sumAfterDelete.raw_expenses_this_month, 0, 'Deleted expense clears raw spend');
+  assert.strictEqual(sumAfterDelete.vault_cycle_saved, 0, 'Deleting transaction removes its linked ₹7 round-up');
+  assert.strictEqual(sumAfterDelete.total_this_month, 0, 'Spent card resets to ₹0');
+  assert.strictEqual(sumAfterDelete.remaining_monthly, 1000, 'Remaining budget restores to ₹1,000');
+  assert.strictEqual(sumAfterDelete.daily_allowance, 100, 'Daily spendable restores to ₹100/day');
+
+  // Withdrawing from active-cycle vault restores headroom without double-inflating monthly_budget
+  await createTransaction({ date: todayISO(), merchant: 'Coffee A', amount: 92, type: 'debit', category: 'Food' }); // ₹8 round-up -> ₹100
+  await createTransaction({ date: todayISO(), merchant: 'Coffee B', amount: 91, type: 'debit', category: 'Food' }); // ₹9 round-up -> ₹100
+  await withdrawFromVault(10);
+  const vaultAfterWithdraw = await getVaultDetails();
+  const latestUser = await db.users.get(roundUpUser.id!);
+  const sumAfterWithdraw = await computeSummary(latestUser || roundUpUser);
+  assert.strictEqual(vaultAfterWithdraw.vault_balance, 7, 'Withdrawing ₹10 from ₹17 leaves ₹7 in vault');
+  assert.strictEqual(latestUser?.monthly_budget, 1000, 'Withdrawing active-cycle vault funds must not double-inflate monthly_budget');
+  assert.strictEqual(sumAfterWithdraw.total_this_month, 190, 'Active spent drops from ₹200 to ₹190 after withdrawing ₹10');
+  assert.strictEqual(sumAfterWithdraw.remaining_monthly, 810, 'Remaining budget increases cleanly to ₹810');
+
   localStorage.removeItem('lumina_vault_roundup');
-  console.log('✅ [PASS] Secret Vault anonymity, paise precision, wrap-up math & time/date daily spend sync verified');
+  localStorage.removeItem('lumina_vault_autosave');
+  console.log('✅ [PASS] Secret Vault anonymity, round-up card sync, delete cleanup & withdrawal math verified');
 
   console.log('\n========================================================');
   console.log('🏁 ALL SECRET VAULT & MONEY CALCULATION AUDITS PASSED! 100%');

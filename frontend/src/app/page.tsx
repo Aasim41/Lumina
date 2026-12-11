@@ -209,7 +209,7 @@ export default function Dashboard() {
   const totalSaved = summary?.total_saved_this_month || 0;
   const totalSubscriptions = summary?.total_subscriptions_this_month || 0;
   const budget = user?.monthly_budget || 0;
-  const remaining = Math.round((budget - totalSpent - totalSubscriptions) * 100) / 100;
+  const remaining = summary?.remaining_monthly ?? Math.round((budget - totalSpent - totalSubscriptions) * 100) / 100;
   const progressPercent = budget > 0 ? Math.min(((totalSpent + totalSubscriptions) / budget) * 100, 100) : 0;
   
   useEffect(() => {
