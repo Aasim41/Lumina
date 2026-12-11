@@ -58,7 +58,6 @@ export async function scheduleSubscriptionReminders(subscriptions: any[], curren
         hash = (hash * 31 + idStr.charCodeAt(i)) >>> 0;
       }
       const notifId = 100000 + (hash % 800000);
-      notificationsToCancel.push({ id: notifId });
 
       const now = new Date();
       // Calculate target billing date
@@ -78,6 +77,7 @@ export async function scheduleSubscriptionReminders(subscriptions: any[], curren
         continue;
       }
 
+      notificationsToCancel.push({ id: notifId });
       notificationsToSchedule.push({
         title: 'Upcoming Subscription 🔔',
         body: `Your ${sub.merchant} subscription (${currencyFormat(sub.amount)}) bills in 3 days.`,

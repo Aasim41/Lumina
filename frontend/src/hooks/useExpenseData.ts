@@ -4,7 +4,35 @@ import { isAuthenticated } from '../lib/auth';
 import { scheduleDailyEveningRecap } from '../lib/notifications';
 import { usePathname } from 'next/navigation';
 
-export function useExpenseData() {
+export interface UseExpenseDataOptions {
+  includeCategories?: boolean;
+  includeTrends?: boolean;
+  includeForecast?: boolean;
+  includeSubscriptions?: boolean;
+  scheduleRecap?: boolean;
+  enabled?: boolean;
+}
+
+function readCachedJSON<T>(key: string): T | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function useExpenseData(options: UseExpenseDataOptions = {}) {
+  const {
+    includeCategories = true,
+    includeTrends = true,
+    includeForecast = false,
+    includeSubscriptions = true,
+    scheduleRecap = true,
+    enabled = true,
+  } = options;
+
   const [summary, setSummary] = useState<any>(null);
   const [categories, setCategories] = useState<any[]>([]);
   const [trends, setTrends] = useState<any[]>([]);
@@ -14,35 +42,83 @@ export function useExpenseData() {
   const [error, setError] = useState<string | null>(null);
   const pathname = usePathname();
   const hasLoadedRef = useRef(false);
+  const inFlightRef = useRef(false);
+  const lastFetchAtRef = useRef(0);
+  const isMountedRef = useRef(true);
 
-  const fetchData = useCallback(async (silent = false) => {
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const fetchData = useCallback(async (silent = false, force = false) => {
+    if (!enabled) {
+      if (isMountedRef.current) setLoading(false);
+      return;
+    }
+
+    const now = Date.now();
+    if (!force && (inFlightRef.current || (silent && now - lastFetchAtRef.current < 350))) {
+      return;
+    }
+
+    inFlightRef.current = true;
     try {
       if (!isAuthenticated()) {
-        setLoading(false);
+        if (isMountedRef.current) setLoading(false);
         return;
       }
 
-      if (!silent && !hasLoadedRef.current) {
-        setLoading(true);
+      if (!silent && !hasLoadedRef.current && isMountedRef.current) {
+        // Hydrate from localStorage SWR cache immediately before awaiting IndexedDB
+        const cachedSum = readCachedJSON<any>('lumina_summary');
+        const cachedCats = includeCategories ? readCachedJSON<any[]>('lumina_categories') : null;
+        const cachedTrends = includeTrends ? readCachedJSON<any[]>('lumina_trends') : null;
+        const cachedSubs = includeSubscriptions ? readCachedJSON<any[]>('lumina_subscriptions') : null;
+
+        if (cachedSum) {
+          setSummary(cachedSum);
+          if (cachedCats) setCategories(cachedCats);
+          if (cachedTrends) setTrends(cachedTrends);
+          if (cachedSubs) setSubscriptions(cachedSubs);
+          setLoading(false);
+          hasLoadedRef.current = true;
+        } else {
+          setLoading(true);
+        }
       }
-      setError(null);
-      
+      if (isMountedRef.current) setError(null);
+
       const [sumData, catData, trendData, forecastData, subData] = await Promise.all([
         getSummary().catch(() => null),
-        getCategories().catch(() => []),
-        getTrends().catch(() => []),
-        getForecast().catch(() => null),
-        getSubscriptions().catch(() => []),
+        includeCategories ? getCategories().catch(() => []) : Promise.resolve(null),
+        includeTrends ? getTrends().catch(() => []) : Promise.resolve(null),
+        includeForecast ? getForecast().catch(() => null) : Promise.resolve(null),
+        includeSubscriptions ? getSubscriptions().catch(() => []) : Promise.resolve(null),
       ]);
-      
+
+      if (!isMountedRef.current) return;
+
+      lastFetchAtRef.current = Date.now();
       setSummary(sumData);
-      setCategories(catData || []);
-      setTrends(trendData || []);
-      setForecast(forecastData);
-      setSubscriptions(subData || []);
+      if (catData !== null) setCategories(catData || []);
+      if (trendData !== null) setTrends(trendData || []);
+      if (includeForecast) setForecast(forecastData);
+      if (subData !== null) setSubscriptions(subData || []);
       hasLoadedRef.current = true;
 
-      if (sumData) {
+      if (typeof window !== 'undefined') {
+        try {
+          if (sumData) localStorage.setItem('lumina_summary', JSON.stringify(sumData));
+          if (catData !== null) localStorage.setItem('lumina_categories', JSON.stringify(catData || []));
+          if (trendData !== null) localStorage.setItem('lumina_trends', JSON.stringify(trendData || []));
+          if (subData !== null) localStorage.setItem('lumina_subscriptions', JSON.stringify(subData || []));
+        } catch {}
+      }
+
+      if (scheduleRecap && sumData) {
         scheduleDailyEveningRecap(
           sumData.spent_today,
           sumData.daily_start_cap || sumData.daily_allowance,
@@ -51,29 +127,38 @@ export function useExpenseData() {
       }
     } catch (err: any) {
       console.error('Dashboard data fetch error:', err);
-      setError(err.message || 'Failed to fetch dashboard data');
+      if (isMountedRef.current) setError(err.message || 'Failed to fetch dashboard data');
     } finally {
-      setLoading(false);
+      inFlightRef.current = false;
+      if (isMountedRef.current) setLoading(false);
     }
-  }, []);
+  }, [enabled, includeCategories, includeTrends, includeForecast, includeSubscriptions, scheduleRecap]);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData, pathname]);
+    if (enabled) {
+      fetchData(false, true);
+    }
+  }, [fetchData, pathname, enabled]);
 
   useEffect(() => {
-    const handleGlobalRefresh = () => {
-      fetchData(true);
+    if (!enabled) return;
+
+    const handleExplicitRefresh = () => {
+      fetchData(true, true);
+    };
+
+    const handleThrottledFocus = () => {
+      fetchData(true, false);
     };
 
     const handleVisibilityChange = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-        fetchData(true);
+        fetchData(true, false);
       }
     };
 
-    window.addEventListener('lumina_refresh_data', handleGlobalRefresh);
-    window.addEventListener('focus', handleGlobalRefresh);
+    window.addEventListener('lumina_refresh_data', handleExplicitRefresh);
+    window.addEventListener('focus', handleThrottledFocus);
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     // Sync automatically at local midnight so daily limits and calendar update on date change
@@ -83,19 +168,21 @@ export function useExpenseData() {
       const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
       const delayMs = Math.max(1000, nextMidnight.getTime() - now.getTime());
       midnightTimer = setTimeout(() => {
-        fetchData(true);
+        fetchData(true, true);
         scheduleMidnightRefresh();
       }, delayMs);
     };
     scheduleMidnightRefresh();
 
     return () => {
-      window.removeEventListener('lumina_refresh_data', handleGlobalRefresh);
-      window.removeEventListener('focus', handleGlobalRefresh);
+      window.removeEventListener('lumina_refresh_data', handleExplicitRefresh);
+      window.removeEventListener('focus', handleThrottledFocus);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (midnightTimer) clearTimeout(midnightTimer);
     };
-  }, [fetchData]);
+  }, [fetchData, enabled]);
+
+  const refresh = useCallback(() => fetchData(false, true), [fetchData]);
 
   return {
     summary,
@@ -105,6 +192,6 @@ export function useExpenseData() {
     subscriptions,
     loading,
     error,
-    refresh: () => fetchData(false)
+    refresh
   };
 }

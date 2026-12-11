@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { 
   LayoutDashboard, 
@@ -17,10 +18,14 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { appNavigate } from '@/lib/utils';
-import { ManualEntryForm } from './ManualEntryForm';
 import { createTransaction } from '@/lib/api';
 import { soundFX } from '@/lib/soundFx';
 import toast from 'react-hot-toast';
+
+const ManualEntryForm = dynamic(
+  () => import('./ManualEntryForm').then(m => m.ManualEntryForm),
+  { ssr: false }
+);
 
 const MORE_TABS = [
   { name: 'Goals', href: '/goals/', path: '/goals', icon: Target, color: '#f59e0b', desc: 'Savings targets' },
@@ -129,10 +134,11 @@ export function BottomNav() {
       let cur: HTMLElement | null = el;
       while (cur && cur !== document.body) {
         if (cur.hasAttribute('data-no-swipe')) return true;
-        const style = window.getComputedStyle(cur);
-        const overflowX = style.overflowX;
-        if ((overflowX === 'auto' || overflowX === 'scroll') && cur.scrollWidth > cur.clientWidth + 4) {
-          return true;
+        if (cur.scrollWidth > cur.clientWidth + 4) {
+          const overflowX = window.getComputedStyle(cur).overflowX;
+          if (overflowX === 'auto' || overflowX === 'scroll') {
+            return true;
+          }
         }
         cur = cur.parentElement;
       }
@@ -352,11 +358,13 @@ export function BottomNav() {
       </nav>
 
       {/* Global Add Expense Modal */}
-      <ManualEntryForm
-        isOpen={isAddExpenseOpen}
-        onClose={() => setIsAddExpenseOpen(false)}
-        onSubmit={handleCreateTransaction}
-      />
+      {isAddExpenseOpen && (
+        <ManualEntryForm
+          isOpen={isAddExpenseOpen}
+          onClose={() => setIsAddExpenseOpen(false)}
+          onSubmit={handleCreateTransaction}
+        />
+      )}
     </>
   );
 }

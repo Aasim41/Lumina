@@ -550,10 +550,17 @@ export async function computeInsights(user: DBUser, transactions?: DBTransaction
 }
 
 // 7. computeAlerts
-export async function computeAlerts(user: DBUser) {
+export async function computeAlerts(user: DBUser, transactions?: DBTransaction[]) {
   const alerts: Array<{ id: string, type: string, title: string, message: string, icon: string }> = [];
-  
-  const summary = await computeSummary(user);
+
+  const [allTransactions, categories, subs, goals] = await Promise.all([
+    transactions ? Promise.resolve(transactions) : db.transactions.toArray(),
+    db.categoryBudgets.toArray(),
+    db.subscriptions.toArray(),
+    db.goals.toArray(),
+  ]);
+
+  const summary = await computeSummary(user, allTransactions);
   const monthly_budget = user.monthly_budget || 0;
   
   if (monthly_budget > 0 && summary.total_this_month >= monthly_budget * 0.8) {
@@ -569,7 +576,6 @@ export async function computeAlerts(user: DBUser) {
   const todayDate = new Date();
   const daysInMonth = new Date(todayDate.getFullYear(), todayDate.getMonth() + 1, 0).getDate();
   const daily_limit = monthly_budget / daysInMonth;
-  const allTransactions = await db.transactions.toArray();
   const todayStr = toLocalDateStr(todayDate);
   const todayTxs = allTransactions.filter(t => t.date.startsWith(todayStr) && !EXCLUDED_EXPENSE_CATEGORIES.includes(t.category));
   const todayTotal = todayTxs.reduce((sum, t) => sum + t.amount, 0);
@@ -584,7 +590,6 @@ export async function computeAlerts(user: DBUser) {
     });
   }
 
-  const categories = await db.categoryBudgets.toArray();
   for (const cat of categories) {
     const spent = await computeSpentThisMonth(cat.category, allTransactions);
     if (cat.amount > 0 && spent >= cat.amount * 0.8) {
@@ -598,7 +603,6 @@ export async function computeAlerts(user: DBUser) {
     }
   }
 
-  const subs = await db.subscriptions.toArray();
   const todayDay = todayDate.getDate();
   for (const sub of subs) {
     let diff = sub.billing_day - todayDay;
@@ -614,7 +618,6 @@ export async function computeAlerts(user: DBUser) {
     }
   }
 
-  const goals = await db.goals.toArray();
   for (const goal of goals) {
     if (goal.target_amount > 0) {
       const progress = goal.saved_amount / goal.target_amount;
@@ -692,11 +695,12 @@ export async function generateRoast(user: DBUser, data: { amount: number, catego
 export async function computeWrapUp() {
   const allTransactions = await db.transactions.toArray();
   const todayDate = new Date();
+  const todayStr = todayISO();
   const firstOfThisMonthStr = toLocalDateStr(new Date(todayDate.getFullYear(), todayDate.getMonth(), 1));
   const firstOfLastMonthStr = toLocalDateStr(new Date(todayDate.getFullYear(), todayDate.getMonth() - 1, 1));
   const excludeCats = ['Savings', 'SecretVault', 'SecretVault_Processed'];
 
-  const thisMonthExpenses = allTransactions.filter(t => t.date >= firstOfThisMonthStr && t.date <= todayISO() && !excludeCats.includes(t.category) && !isCreditTransaction(t));
+  const thisMonthExpenses = allTransactions.filter(t => t.date >= firstOfThisMonthStr && t.date <= todayStr && !excludeCats.includes(t.category) && !isCreditTransaction(t));
   const lastMonthExpenses = allTransactions.filter(t => t.date >= firstOfLastMonthStr && t.date < firstOfThisMonthStr && !excludeCats.includes(t.category) && !isCreditTransaction(t));
 
   const total_spent = sumAmounts(thisMonthExpenses);
@@ -745,7 +749,7 @@ export async function computeWrapUp() {
 
   // Calculate Income
   const thisMonthIncome = sumAmounts(
-    allTransactions.filter(t => t.date >= firstOfThisMonthStr && t.date <= todayISO() && isCreditTransaction(t))
+    allTransactions.filter(t => t.date >= firstOfThisMonthStr && t.date <= todayStr && isCreditTransaction(t))
   );
 
   const net_savings = fromPaise(toPaise(thisMonthIncome) - toPaise(total_spent));

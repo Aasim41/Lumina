@@ -92,7 +92,10 @@ export function detectRecurringSubscriptions(
 
     if (isKnownSubscription) {
       // Known subscription provider: even 1 transaction can trigger recommendation
-      const latestTx = [...txns].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
+      let latestTx = txns[0];
+      for (let i = 1; i < txns.length; i++) {
+        if ((txns[i].date || '') > (latestTx.date || '')) latestTx = txns[i];
+      }
       const dateObj = new Date(latestTx.date);
       const billingDay = isNaN(dateObj.getDate()) ? 1 : dateObj.getDate();
 
@@ -122,7 +125,10 @@ export function detectRecurringSubscriptions(
         const allClose = amounts.every(a => Math.abs(a - avg) / avg < 0.15); // within 15%
 
         if (allClose) {
-          const latestTx = [...txns].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
+          let latestTx = txns[0];
+          for (let i = 1; i < txns.length; i++) {
+            if ((txns[i].date || '') > (latestTx.date || '')) latestTx = txns[i];
+          }
           const dateObj = new Date(latestTx.date);
           const billingDay = isNaN(dateObj.getDate()) ? 1 : dateObj.getDate();
 

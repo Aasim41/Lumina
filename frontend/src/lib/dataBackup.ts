@@ -85,16 +85,29 @@ function b64ToBuf(b64: string): ArrayBuffer {
 // ── Database Serialization & Restore Primitives ───────────────────
 
 export async function exportDatabasePayload(): Promise<BackupData> {
-  const users = await db.users.toArray();
-  const transactions = await db.transactions.toArray();
-  const subscriptions = await db.subscriptions.toArray();
-  const categoryBudgets = await db.categoryBudgets.toArray();
-  const wishlistItems = await db.wishlistItems.toArray();
-  const splitBills = await db.splitBills.toArray();
-  const splitMembers = await db.splitMembers.toArray();
-  const debts = await db.debts.toArray();
-  const investments = await db.investments.toArray();
-  const goals = await db.goals.toArray();
+  const [
+    users,
+    transactions,
+    subscriptions,
+    categoryBudgets,
+    wishlistItems,
+    splitBills,
+    splitMembers,
+    debts,
+    investments,
+    goals,
+  ] = await Promise.all([
+    db.users.toArray(),
+    db.transactions.toArray(),
+    db.subscriptions.toArray(),
+    db.categoryBudgets.toArray(),
+    db.wishlistItems.toArray(),
+    db.splitBills.toArray(),
+    db.splitMembers.toArray(),
+    db.debts.toArray(),
+    db.investments.toArray(),
+    db.goals.toArray(),
+  ]);
 
   let trackedBills: any[] = [];
   let savedPayees: any[] = [];
@@ -278,7 +291,14 @@ let snapshotDebounceTimer: any = null;
 export function triggerAutoSnapshot(): void {
   if (snapshotDebounceTimer) clearTimeout(snapshotDebounceTimer);
   snapshotDebounceTimer = setTimeout(() => {
-    saveAutoFilesystemSnapshot().catch(err => console.warn('Auto snapshot failed:', err));
+    const run = () => {
+      saveAutoFilesystemSnapshot().catch(err => console.warn('Auto snapshot failed:', err));
+    };
+    if (typeof window !== 'undefined' && typeof (window as any).requestIdleCallback === 'function') {
+      (window as any).requestIdleCallback(run, { timeout: 3000 });
+    } else {
+      run();
+    }
   }, 2000);
 }
 

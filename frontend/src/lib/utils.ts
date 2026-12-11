@@ -86,12 +86,37 @@ export function formatTitleCase(str: string): string {
     .replace(/\b\w/g, c => c.toUpperCase());
 }
 
+const INR_CURRENCY_FORMATTER = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  maximumFractionDigits: 0,
+});
+
+const DATE_UTC_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+const DATE_LOCAL_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
+
+const MONTH_UTC_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+const FORMAT_DATE_CACHE = new Map<string, string>();
+const FORMAT_MONTH_CACHE = new Map<string, string>();
+const ISO_DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 export function formatCurrency(amount: number): string {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(amount);
+  return INR_CURRENCY_FORMATTER.format(amount);
 }
 
 export function formatLocalDate(date: Date): string {
@@ -105,29 +130,26 @@ export function formatDate(dateStr?: string | null): string {
   if (!dateStr || typeof dateStr !== 'string' || !dateStr.trim()) {
     return 'N/A';
   }
+  const trimmed = dateStr.trim();
+  const cached = FORMAT_DATE_CACHE.get(trimmed);
+  if (cached !== undefined) return cached;
+
   try {
-    const trimmed = dateStr.trim();
-    let date: Date;
+    let formatted: string;
     // Interpret YYYY-MM-DD in UTC to prevent timezone day-shift glitches
-    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    if (ISO_DATE_ONLY_RE.test(trimmed)) {
       const [year, month, day] = trimmed.split('-').map(Number);
-      date = new Date(Date.UTC(year, month - 1, day));
+      const date = new Date(Date.UTC(year, month - 1, day));
       if (isNaN(date.getTime())) return 'N/A';
-      return new Intl.DateTimeFormat('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        timeZone: 'UTC',
-      }).format(date);
+      formatted = DATE_UTC_FORMATTER.format(date);
     } else {
-      date = new Date(trimmed);
+      const date = new Date(trimmed);
       if (isNaN(date.getTime())) return 'N/A';
-      return new Intl.DateTimeFormat('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      }).format(date);
+      formatted = DATE_LOCAL_FORMATTER.format(date);
     }
+    if (FORMAT_DATE_CACHE.size >= 500) FORMAT_DATE_CACHE.clear();
+    FORMAT_DATE_CACHE.set(trimmed, formatted);
+    return formatted;
   } catch {
     return 'N/A';
   }
@@ -137,8 +159,11 @@ export function formatMonth(monthStr?: string | null): string {
   if (!monthStr || typeof monthStr !== 'string' || !monthStr.trim()) {
     return '';
   }
+  const trimmed = monthStr.trim();
+  const cached = FORMAT_MONTH_CACHE.get(trimmed);
+  if (cached !== undefined) return cached;
+
   try {
-    const trimmed = monthStr.trim();
     const parts = trimmed.split('-');
     if (parts.length !== 2) return monthStr;
     const year = parseInt(parts[0], 10);
@@ -148,11 +173,10 @@ export function formatMonth(monthStr?: string | null): string {
     }
     const date = new Date(Date.UTC(year, month - 1, 1));
     if (isNaN(date.getTime())) return monthStr;
-    return new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'UTC',
-    }).format(date);
+    const formatted = MONTH_UTC_FORMATTER.format(date);
+    if (FORMAT_MONTH_CACHE.size >= 120) FORMAT_MONTH_CACHE.clear();
+    FORMAT_MONTH_CACHE.set(trimmed, formatted);
+    return formatted;
   } catch {
     return monthStr;
   }

@@ -107,13 +107,8 @@ export const updateUserProfile = async (data: any) => {
 // ── Transactions ──────────────────────────────────────────────────
 
 export const getTransactions = async (params?: URLSearchParams) => {
-  let txns: DBTransaction[] = [];
-  try {
-    txns = await db.transactions.orderBy('date').reverse().toArray();
-  } catch (e) {
-    txns = await db.transactions.toArray();
-    txns.sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
-  }
+  const rawTxns = await getCachedTransactions();
+  let txns: DBTransaction[] = [...rawTxns].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
   // Isolate by user_id
   try {
@@ -400,15 +395,19 @@ let cachedTxnsPromise: Promise<DBTransaction[]> | null = null;
 let cachedTxnsData: DBTransaction[] | null = null;
 let cachedTxnsTimestamp = 0;
 
+const IS_NODE_ENV = typeof process !== 'undefined' && Boolean(process?.versions?.node);
+
 export async function getCachedTransactions(): Promise<DBTransaction[]> {
   const now = Date.now();
-  if (cachedTxnsData && (now - cachedTxnsTimestamp) < 1200) {
+  if (!IS_NODE_ENV && cachedTxnsData && (now - cachedTxnsTimestamp) < 1200) {
     return cachedTxnsData;
   }
   if (!cachedTxnsPromise) {
     cachedTxnsPromise = db.transactions.toArray().then(txns => {
-      cachedTxnsData = txns;
-      cachedTxnsTimestamp = Date.now();
+      if (!IS_NODE_ENV) {
+        cachedTxnsData = txns;
+        cachedTxnsTimestamp = Date.now();
+      }
       cachedTxnsPromise = null;
       return txns;
     }).catch(err => {
@@ -474,8 +473,8 @@ export const getInsights = async () => {
 };
 
 export const getAlerts = async () => {
-  const user = await getLocalUser();
-  return computeAlerts(user);
+  const [user, txns] = await Promise.all([getLocalUser(), getCachedTransactions()]);
+  return computeAlerts(user, txns);
 };
 
 export const getRoast = async (data: { amount: number; category: string; merchant: string }) => {
@@ -519,11 +518,17 @@ export const createSubscription = async (data: { merchant: string; amount: numbe
     created_at: nowISO(),
   };
   await db.subscriptions.add(sub);
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem('lumina_subscriptions');
+  }
   return sub;
 };
 
 export const deleteSubscription = async (id: string) => {
   await db.subscriptions.delete(id);
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem('lumina_subscriptions');
+  }
   return null;
 };
 

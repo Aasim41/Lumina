@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import dynamic from 'next/dynamic';
 import { AuthGuard } from '@/components/AuthGuard';
 import { BottomNav } from '@/components/BottomNav';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -9,23 +10,16 @@ import { useExpenseData } from '@/hooks/useExpenseData';
 import { appNavigate } from '@/lib/utils';
 import { useAuth } from '@/hooks/useAuth';
 import { MetricCard } from '@/components/MetricCard';
-import { CategoryDonutChart } from '@/components/CategoryDonutChart';
-import { SpendingLineChart } from '@/components/SpendingLineChart';
 import { AnimatedCounter } from '@/components/AnimatedCounter';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 
 import { MiniCalendar } from '@/components/MiniCalendar';
-import { SaveMoneyModal } from '@/components/SaveMoneyModal';
-import { SubscriptionModal } from '@/components/SubscriptionModal';
 import { RolloverModal } from '@/components/RolloverModal';
-import { AchievementModal } from '@/components/AchievementModal';
-import { SettingsModal } from '@/components/SettingsModal';
 import { UpcomingBillsCard } from '@/components/UpcomingBillsCard';
 import { TodaySpendingCard } from '@/components/TodaySpendingCard';
 import { HeroSpotlightBanner } from '@/components/HeroSpotlightBanner';
 import { PendingPaymentBanner } from '@/components/PendingPaymentBanner';
-import { SMSDisclosureModal } from '@/components/SMSDisclosureModal';
 import { LuminaLogo } from '@/components/LuminaLogo';
 import { Calendar, Trash2, Award, Plus, Rocket, Trophy, TrendingUp, Activity, Target, PiggyBank, Flame, RefreshCw, X, Settings, AlertTriangle, Bell, ArrowRight, Lock, MoreVertical, LogOut, Wallet, ChevronDown } from 'lucide-react';
 import { deleteSubscription, createSubscription, getTransactions, getAlerts, getGoals, updateUserProfile, autoDeductStealth } from '@/lib/api';
@@ -36,7 +30,6 @@ import { App as CapApp } from '@capacitor/app';
 import { restoreFromAutoFilesystemSnapshotIfEmpty, saveAutoFilesystemSnapshot } from '@/lib/dataBackup';
 
 import { formatCurrency, PERSONA_CONFIGS, formatTitleCase } from '@/lib/utils';
-import { generateMonthlyStatement } from '@/lib/PDFGenerator';
 import { Spinner } from '@/components/ui/Spinner';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { getCategoryColor } from '@/lib/utils';
@@ -45,6 +38,15 @@ import { useSMSSync } from '@/hooks/useSMSSync';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { Preferences } from '@capacitor/preferences';
 import { scheduleSubscriptionReminders } from '@/lib/notifications';
+
+const CategoryDonutChart = dynamic(() => import('@/components/CategoryDonutChart').then(m => m.CategoryDonutChart), { ssr: false });
+const SpendingLineChart = dynamic(() => import('@/components/SpendingLineChart').then(m => m.SpendingLineChart), { ssr: false });
+const SaveMoneyModal = dynamic(() => import('@/components/SaveMoneyModal').then(m => m.SaveMoneyModal), { ssr: false });
+const SubscriptionModal = dynamic(() => import('@/components/SubscriptionModal').then(m => m.SubscriptionModal), { ssr: false });
+const AchievementModal = dynamic(() => import('@/components/AchievementModal').then(m => m.AchievementModal), { ssr: false });
+const SettingsModal = dynamic(() => import('@/components/SettingsModal').then(m => m.SettingsModal), { ssr: false });
+const SMSDisclosureModal = dynamic(() => import('@/components/SMSDisclosureModal').then(m => m.SMSDisclosureModal), { ssr: false });
+
 export default function Dashboard() {
   const { user, logout, refreshUser } = useAuth();
   usePushNotifications();
@@ -251,13 +253,19 @@ export default function Dashboard() {
   const [calendarTxns, setCalendarTxns] = useState<any[]>([]);
 
   useEffect(() => {
+    if (loading) return;
+    let cancelled = false;
     getTransactions().then(txns => {
+      if (cancelled) return;
       const list = txns || [];
       setCalendarTxns(list);
       const detected = detectRecurringSubscriptions(list, subscriptions || []);
       setDetectedSubs(detected);
     }).catch(console.error);
-  }, [subscriptions, summary]);
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, subscriptions, summary]);
 
   const handleAcceptDetectedSubscription = async (sub: DetectedSubscription) => {
     try {
@@ -397,7 +405,10 @@ export default function Dashboard() {
       return () => clearTimeout(timer);
     }
   }, [user]);
-  const handleDeleteSubscription = async (id: string) => {
+  const handleViewExpenses = useCallback(() => appNavigate('/transactions'), []);
+  const handleOpenSubModal = useCallback(() => setIsSubModalOpen(true), []);
+
+  const handleDeleteSubscription = useCallback(async (id: string) => {
     try {
       await deleteSubscription(id);
       toast.success('Subscription removed');
@@ -405,7 +416,7 @@ export default function Dashboard() {
     } catch (error) {
       toast.error('Failed to remove subscription');
     }
-  };
+  }, [refresh]);
 
   // Stealth Savings feature removed per user request
 
@@ -464,18 +475,24 @@ export default function Dashboard() {
   return (
     <ErrorBoundary>
       <AuthGuard>
-        <SaveMoneyModal 
-          isOpen={isSaveModalOpen} 
-          onClose={() => setIsSaveModalOpen(false)} 
-          onSuccess={refresh} 
-        />
-        <SubscriptionModal 
-          isOpen={isSubModalOpen}
-          onClose={() => setIsSubModalOpen(false)}
-          onSuccess={refresh}
-        />
+        {isSaveModalOpen && (
+          <SaveMoneyModal 
+            isOpen={isSaveModalOpen} 
+            onClose={() => setIsSaveModalOpen(false)} 
+            onSuccess={refresh} 
+          />
+        )}
+        {isSubModalOpen && (
+          <SubscriptionModal 
+            isOpen={isSubModalOpen}
+            onClose={() => setIsSubModalOpen(false)}
+            onSuccess={refresh}
+          />
+        )}
         <RolloverModal onSuccess={refresh} />
-        <AchievementModal isOpen={!!unlockedBadge} onClose={() => setUnlockedBadge(null)} badgeId={unlockedBadge || ''} />
+        {!!unlockedBadge && (
+          <AchievementModal isOpen={!!unlockedBadge} onClose={() => setUnlockedBadge(null)} badgeId={unlockedBadge || ''} />
+        )}
         
         {/* Persona Picker Modal */}
         <AnimatePresence>
@@ -783,7 +800,7 @@ export default function Dashboard() {
                 spentToday={summary?.spent_today || 0}
                 dailyAllowance={dailyAllowed}
                 todayTxCount={summary?.today_tx_count || 0}
-                onViewExpenses={() => appNavigate('/transactions')}
+                onViewExpenses={handleViewExpenses}
               />
             </div>
           </header>
@@ -793,7 +810,7 @@ export default function Dashboard() {
               <MiniCalendar
                 subscriptions={subscriptions || []}
                 transactions={calendarTxns}
-                onAddSubscription={() => setIsSubModalOpen(true)}
+                onAddSubscription={handleOpenSubModal}
                 onDeleteSubscription={handleDeleteSubscription}
               />
             </div>
@@ -988,12 +1005,16 @@ export default function Dashboard() {
         </div>
 
         {/* Modals & Overlays */}
-        <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
-        <SMSDisclosureModal
-          isOpen={isSMSDisclosureOpen}
-          onAccept={handleAcceptSMS}
-          onDecline={handleDeclineSMS}
-        />
+        {isSettingsOpen && (
+          <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+        )}
+        {isSMSDisclosureOpen && (
+          <SMSDisclosureModal
+            isOpen={isSMSDisclosureOpen}
+            onAccept={handleAcceptSMS}
+            onDecline={handleDeclineSMS}
+          />
+        )}
 
         <BottomNav />
       </AuthGuard>

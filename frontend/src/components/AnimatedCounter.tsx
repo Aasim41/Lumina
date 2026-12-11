@@ -14,7 +14,7 @@ interface AnimatedCounterProps {
 
 export function AnimatedCounter({ 
   value, 
-  duration = 1.2, 
+  duration = 0.75, 
   prefix = '', 
   className = '',
   decimals = 0
@@ -42,6 +42,15 @@ export function AnimatedCounter({
 
     const targetVal = isNaN(value) ? 0 : value;
     const proxy = proxyRef.current;
+
+    if (
+      Math.abs(targetVal - proxy.val) < 0.01 ||
+      (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+    ) {
+      proxy.val = targetVal;
+      spanRef.current.innerText = formatVal(targetVal);
+      return;
+    }
 
     const tween = gsap.to(proxy, {
       val: targetVal,

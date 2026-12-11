@@ -1,24 +1,28 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import dynamic from 'next/dynamic';
 import { AuthGuard } from '@/components/AuthGuard';
 import { BottomNav } from '@/components/BottomNav';
 import { TransactionList } from '@/components/TransactionList';
-import { ManualEntryForm } from '@/components/ManualEntryForm';
-import { Button } from '@/components/ui/Button';
-import { getTransactions, updateTransaction, deleteTransaction, createTransaction, exportCSV, exportPDF } from '@/lib/api';
+import { getTransactions, updateTransaction, deleteTransaction, createTransaction } from '@/lib/api';
 import { Plus, Download, Upload, X, ArrowLeft } from 'lucide-react';
-import { FileUploadZone } from '@/components/FileUploadZone';
-import { AnimatePresence } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import toast from 'react-hot-toast';
-import { useExpenseData } from '@/hooks/useExpenseData';
 import { usePageEntrance } from '@/hooks/usePageEntrance';
-import { motion } from 'framer-motion';
-import { generateMonthlyStatement } from '@/lib/PDFGenerator';
 import { soundFX } from '@/lib/soundFx';
 import { useAuth } from '@/hooks/useAuth';
 import { Spinner } from '@/components/ui/Spinner';
 import { appBack } from '@/lib/utils';
+
+const ManualEntryForm = dynamic(
+  () => import('@/components/ManualEntryForm').then(m => m.ManualEntryForm),
+  { ssr: false }
+);
+const FileUploadZone = dynamic(
+  () => import('@/components/FileUploadZone').then(m => m.FileUploadZone),
+  { ssr: false }
+);
 
 export default function TransactionsPage() {
   const pageRef = useRef<HTMLDivElement>(null);
@@ -31,7 +35,6 @@ export default function TransactionsPage() {
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [scannedReceipt, setScannedReceipt] = useState<any>(null);
   const [exporting, setExporting] = useState(false);
-  const { refresh, summary } = useExpenseData();
 
   const fetchTransactions = async () => {
     try {
@@ -63,7 +66,6 @@ export default function TransactionsPage() {
   const handleUpdate = async (id: string, category: string) => {
     await updateTransaction(id, { category });
     toast.success('Category updated');
-    refresh();
     fetchTransactions();
   };
 
@@ -71,7 +73,6 @@ export default function TransactionsPage() {
     await deleteTransaction(id);
     soundFX.playSoftThud();
     toast.success('Transaction deleted');
-    refresh();
     fetchTransactions();
   };
 
@@ -79,7 +80,6 @@ export default function TransactionsPage() {
     await createTransaction(data);
     soundFX.playChaChing();
     toast.success(data.type === 'credit' ? 'Income added' : 'Expense added');
-    refresh();
     fetchTransactions();
   };
   
@@ -88,6 +88,9 @@ export default function TransactionsPage() {
     setExporting(true);
     const toastId = toast.loading('Generating PDF Statement...');
     try {
+      const [{ generateMonthlyStatement }] = await Promise.all([
+        import('@/lib/PDFGenerator'),
+      ]);
       const monthName = new Date().toLocaleString('en-IN', { month: 'long', year: 'numeric' });
       await generateMonthlyStatement(user, transactions, monthName, { purpose: 'Monthly Expense Review & Tax' });
       toast.success('Statement Downloaded!', { id: toastId });
@@ -150,20 +153,24 @@ export default function TransactionsPage() {
         </div>
       </div>
 
-      <ManualEntryForm 
-        isOpen={isFormOpen} 
-        onClose={() => setIsFormOpen(false)} 
-        onSubmit={handleCreate}
-      />
-      <ManualEntryForm 
-        isOpen={!!scannedReceipt} 
-        onClose={() => setScannedReceipt(null)}
-        initialData={scannedReceipt}
-        onSubmit={async (data) => {
-          await handleCreate(data);
-          setScannedReceipt(null);
-        }}
-      />
+      {isFormOpen && (
+        <ManualEntryForm 
+          isOpen={isFormOpen} 
+          onClose={() => setIsFormOpen(false)} 
+          onSubmit={handleCreate}
+        />
+      )}
+      {!!scannedReceipt && (
+        <ManualEntryForm 
+          isOpen={!!scannedReceipt} 
+          onClose={() => setScannedReceipt(null)}
+          initialData={scannedReceipt}
+          onSubmit={async (data) => {
+            await handleCreate(data);
+            setScannedReceipt(null);
+          }}
+        />
+      )}
       
       <AnimatePresence>
         {isUploadOpen && (
@@ -187,7 +194,7 @@ export default function TransactionsPage() {
                   <X className="w-5 h-5" />
                 </button>
               </div>
-              <FileUploadZone onUploadSuccess={() => { refresh(); fetchTransactions(); setIsUploadOpen(false); }} onReceiptScanned={(data) => { setScannedReceipt(data); setIsUploadOpen(false); }} />
+              <FileUploadZone onUploadSuccess={() => { fetchTransactions(); setIsUploadOpen(false); }} onReceiptScanned={(data) => { setScannedReceipt(data); setIsUploadOpen(false); }} />
             </motion.div>
           </>
         )}

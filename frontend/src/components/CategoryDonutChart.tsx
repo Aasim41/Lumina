@@ -1,5 +1,6 @@
 'use client';
 
+import { memo, useMemo } from 'react';
 import { Doughnut } from 'react-chartjs-2';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import { PieChart } from 'lucide-react';
@@ -15,8 +16,57 @@ interface CategoryData {
   count: number;
 }
 
-export function CategoryDonutChart({ data }: { data: CategoryData[] }) {
-  if (!data || data.length === 0) {
+const DONUT_OPTIONS = {
+  cutout: '75%',
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: {
+      display: false,
+    },
+    tooltip: {
+      backgroundColor: '#1e293b',
+      titleColor: '#f8fafc',
+      bodyColor: '#e2e8f0',
+      borderColor: 'rgba(255,255,255,0.1)',
+      borderWidth: 1,
+      padding: 12,
+      callbacks: {
+        label: function(context: any) {
+          let label = context.label || '';
+          if (label) label += ': ';
+          if (context.parsed !== null) {
+            label += formatCurrency(context.parsed);
+          }
+          return label;
+        }
+      }
+    }
+  }
+};
+
+export const CategoryDonutChart = memo(function CategoryDonutChart({ data }: { data: CategoryData[] }) {
+  const { chartData, total } = useMemo(() => {
+    if (!data || data.length === 0) {
+      return { chartData: null, total: 0 };
+    }
+    return {
+      chartData: {
+        labels: data.map(d => d.category),
+        datasets: [
+          {
+            data: data.map(d => d.amount),
+            backgroundColor: data.map(d => getCategoryColor(d.category)),
+            borderWidth: 0,
+            hoverOffset: 4,
+          },
+        ],
+      },
+      total: data.reduce((sum, d) => sum + d.amount, 0),
+    };
+  }, [data]);
+
+  if (!data || data.length === 0 || !chartData) {
     return (
       <Card className="p-6 flex flex-col items-center justify-center min-h-[300px]">
         <div className="w-14 h-14 rounded-2xl border border-white/10 bg-white/[0.03] flex items-center justify-center mb-3">
@@ -26,49 +76,6 @@ export function CategoryDonutChart({ data }: { data: CategoryData[] }) {
       </Card>
     );
   }
-
-  const chartData = {
-    labels: data.map(d => d.category),
-    datasets: [
-      {
-        data: data.map(d => d.amount),
-        backgroundColor: data.map(d => getCategoryColor(d.category)),
-        borderWidth: 0,
-        hoverOffset: 4,
-      },
-    ],
-  };
-
-  const total = data.reduce((sum, d) => sum + d.amount, 0);
-
-  const options = {
-    cutout: '75%',
-    responsive: true,
-    maintainAspectRatio: false,
-    plugins: {
-      legend: {
-        display: false, // We'll build a custom legend
-      },
-      tooltip: {
-        backgroundColor: '#1e293b',
-        titleColor: '#f8fafc',
-        bodyColor: '#e2e8f0',
-        borderColor: 'rgba(255,255,255,0.1)',
-        borderWidth: 1,
-        padding: 12,
-        callbacks: {
-          label: function(context: any) {
-            let label = context.label || '';
-            if (label) label += ': ';
-            if (context.parsed !== null) {
-              label += formatCurrency(context.parsed);
-            }
-            return label;
-          }
-        }
-      }
-    }
-  };
 
   return (
     <Card className="p-6 animate-fadeIn">
@@ -82,7 +89,7 @@ export function CategoryDonutChart({ data }: { data: CategoryData[] }) {
       </div>
       
       <div className="relative h-[220px] mb-6">
-        <Doughnut data={chartData} options={options} />
+        <Doughnut data={chartData} options={DONUT_OPTIONS} />
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
           <span className="text-xs text-text-secondary">Total</span>
           <span className="text-xl font-display font-bold text-text-primary">{formatCurrency(total)}</span>
@@ -108,4 +115,4 @@ export function CategoryDonutChart({ data }: { data: CategoryData[] }) {
       </div>
     </Card>
   );
-}
+});

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { memo, useState, useEffect, useRef, useMemo } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { cn, formatCurrency, getCategoryColor } from '@/lib/utils';
@@ -64,7 +64,7 @@ function SubscriptionBadgeIcon({ merchant, category, className }: { merchant: st
   return <CategoryIcon category={category || 'Miscellaneous'} className={className} />;
 }
 
-export function MiniCalendar({
+export const MiniCalendar = memo(function MiniCalendar({
   subscriptions = [],
   transactions = [],
   onAddSubscription,
@@ -402,4 +402,4 @@ export function MiniCalendar({
       )}
     </div>
   );
-}
+});

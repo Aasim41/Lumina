@@ -93,7 +93,14 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
   }, [initialData, isOpen]);
 
   const { user } = useAuth();
-  const { summary } = useExpenseData();
+  const { summary } = useExpenseData({
+    includeCategories: false,
+    includeTrends: false,
+    includeForecast: false,
+    includeSubscriptions: false,
+    scheduleRecap: false,
+    enabled: isOpen,
+  });
   const [roastMessage, setRoastMessage] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {

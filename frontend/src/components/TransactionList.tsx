@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { formatCurrency, formatDate, getCategoryColor, CATEGORY_COLORS, appNavigate } from '@/lib/utils';
 import {
   Edit2, Trash2, X, Utensils, Film, ShoppingBag, Car, Zap, Home,
@@ -11,20 +11,7 @@ import { cn } from '@/lib/utils';
 import { Spinner } from './ui/Spinner';
 import { motion, AnimatePresence } from 'framer-motion';
 
-const container = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.05,
-    },
-  },
-};
-
-const item: any = {
-  hidden: { opacity: 0, y: 15 },
-  show: { opacity: 1, y: 0, transition: { type: 'spring', stiffness: 300, damping: 24 } },
-};
+const PAGE_SIZE = 60;
 
 interface Transaction {
   id: string;
@@ -89,6 +76,7 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
   const [maxAmount, setMaxAmount] = useState('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
+  const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
 
   const isTxnCredit = (t: Transaction) => t.type === 'credit' || ['Income', 'Salary', 'Refund'].includes(t.category);
 
@@ -156,11 +144,16 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
     } else if (sortBy === 'lowest') {
       result = [...result].sort((a, b) => a.amount - b.amount);
     } else {
-      result = [...result].sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
+      result = [...result].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     }
 
     return result;
   }, [transactions, filterType, selectedCategory, searchQuery, sortBy, dateRange, minAmount, maxAmount, selectedTag]);
+
+  // Reset visible window when filters change
+  useEffect(() => {
+    setVisibleLimit(PAGE_SIZE);
+  }, [filterType, selectedCategory, searchQuery, sortBy, dateRange, minAmount, maxAmount, selectedTag]);
 
   // Aggregate stats of filtered results
   const stats = useMemo(() => {
@@ -176,6 +169,22 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
     return { totalOutflow, totalInflow, count: filtered.length };
   }, [filtered]);
 
+  const visibleTransactions = useMemo(
+    () => (filtered.length > visibleLimit ? filtered.slice(0, visibleLimit) : filtered),
+    [filtered, visibleLimit]
+  );
+
+  // Group visible transactions by date
+  const grouped = useMemo(() => {
+    const acc: Record<string, Transaction[]> = {};
+    for (const txn of visibleTransactions) {
+      const dateStr = formatDate(txn.date);
+      if (!acc[dateStr]) acc[dateStr] = [];
+      acc[dateStr].push(txn);
+    }
+    return acc;
+  }, [visibleTransactions]);
+
   if (loading) {
     return (
       <div className="flex justify-center p-8">
@@ -183,14 +192,6 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
       </div>
     );
   }
-
-  // Group by date
-  const grouped = filtered.reduce((acc: any, txn) => {
-    const dateStr = formatDate(txn.date);
-    if (!acc[dateStr]) acc[dateStr] = [];
-    acc[dateStr].push(txn);
-    return acc;
-  }, {});
 
   const handleCategoryChange = async (id: string, newCategory: string) => {
     setUpdatingId(id);
@@ -512,22 +513,18 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
         </div>
       ) : (
         Object.entries(grouped).map(([date, txns]: [string, any]) => (
-          <div key={date} className="animate-fadeIn">
+          <div key={date}>
             <h4 className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2 px-2 sticky top-0 bg-[#000000] py-1 z-10">
               {date}
             </h4>
-            <motion.ul
-              variants={container}
-              initial="hidden"
-              animate="show"
+            <ul
               className="bg-[#111114] border border-white/[0.07] rounded-2xl overflow-hidden divide-y divide-white/[0.05]"
             >
               {txns.map((txn: Transaction) => {
                 const isCredit = isTxnCredit(txn);
 
                 return (
-                  <motion.li
-                    variants={item}
+                  <li
                     key={txn.id}
                     className="p-3.5 hover:bg-white/5 transition-colors relative group"
                   >
@@ -647,12 +644,24 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
                         <Spinner className="w-4 h-4 text-primary" />
                       </div>
                     )}
-                  </motion.li>
+                  </li>
                 );
               })}
-            </motion.ul>
+            </ul>
           </div>
         ))
+      )}
+
+      {filtered.length > visibleTransactions.length && (
+        <div className="flex justify-center pt-2">
+          <button
+            type="button"
+            onClick={() => setVisibleLimit(prev => prev + PAGE_SIZE)}
+            className="btn-12 px-5 py-2 text-xs"
+          >
+            <span>Show More ({filtered.length - visibleTransactions.length} remaining)</span>
+          </button>
+        </div>
       )}
     </div>
   );
