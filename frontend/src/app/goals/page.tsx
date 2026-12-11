@@ -8,6 +8,7 @@ import { Target, Plus, Trash2, IndianRupee, Calendar, TrendingUp, Lightbulb, Spa
 import { getGoals, createGoal, contributeToGoal, deleteGoal } from '@/lib/api';
 import { formatCurrency, formatDate, appBack } from '@/lib/utils';
 import { usePageEntrance } from '@/hooks/usePageEntrance';
+import { soundFX } from '@/lib/soundFx';
 import toast from 'react-hot-toast';
 import { Spinner } from '@/components/ui/Spinner';
 import { Button } from '@/components/ui/Button';
@@ -40,6 +41,7 @@ export default function GoalsPage() {
   const handleDelete = async (id: string) => {
     try {
       await deleteGoal(id);
+      soundFX.playSoftThud();
       toast.success('Goal deleted');
       fetchGoals();
     } catch (error) {
@@ -54,8 +56,8 @@ export default function GoalsPage() {
 
   return (
     <AuthGuard>
-      <div ref={pageRef} className="min-h-screen bg-[#0D0A08] pb-24">
-        <header className="gsap-header px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#0D0A08] border-b border-white/[0.06]">
+      <div ref={pageRef} className="min-h-screen bg-[#0F0D05] pb-24">
+        <header className="gsap-header px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#0F0D05] border-b border-yellow-500/10">
           <div className="flex items-center gap-3">
             <button
               onClick={() => appBack('/')}
@@ -64,8 +66,8 @@ export default function GoalsPage() {
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/15 flex items-center justify-center">
-              <Target className="w-5 h-5 text-emerald-400" />
+            <div className="w-9 h-9 rounded-xl bg-yellow-400/15 flex items-center justify-center">
+              <Target className="w-5 h-5 text-yellow-400" />
             </div>
             <h1 className="text-xl font-display font-bold text-white">Savings Goals</h1>
           </div>
@@ -74,18 +76,18 @@ export default function GoalsPage() {
         <div className="p-4 space-y-4">
           {loading ? (
             <div className="flex justify-center p-12">
-              <Spinner className="w-8 h-8 text-emerald-500" />
+              <Spinner className="w-8 h-8 text-yellow-400" />
             </div>
           ) : goals.length === 0 ? (
-            <div className="bg-[#111114] p-8 rounded-2xl text-center border border-white/[0.07] mt-6">
-              <div className="w-16 h-16 mx-auto bg-emerald-500/12 rounded-2xl flex items-center justify-center mb-4">
-                <Target className="w-8 h-8 text-emerald-400" />
+            <div className="bg-[#111114] p-8 rounded-2xl text-center border border-yellow-500/15 mt-6">
+              <div className="w-16 h-16 mx-auto bg-yellow-400/12 rounded-2xl flex items-center justify-center mb-4">
+                <Target className="w-8 h-8 text-yellow-400" />
               </div>
               <h3 className="text-lg font-display font-semibold text-white mb-2">No goals yet</h3>
               <p className="text-xs text-slate-400 mb-5">
                 Pick something you want to save for.
               </p>
-              <Button onClick={() => setIsAddModalOpen(true)} className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold">
+              <Button onClick={() => setIsAddModalOpen(true)} className="border-yellow-400/70">
                 Add Goal
               </Button>
             </div>
@@ -126,17 +128,17 @@ export default function GoalsPage() {
 
                   <div className="mb-2 flex justify-between items-end">
                     <div>
-                      <span className="text-2xl font-bold text-emerald-400 tabular-nums">{formatCurrency(goal.saved_amount)}</span>
+                      <span className="text-2xl font-bold text-yellow-400 tabular-nums">{formatCurrency(goal.saved_amount)}</span>
                       <span className="text-xs text-slate-400 ml-1">/ {formatCurrency(goal.target_amount)}</span>
                     </div>
-                    <span className="text-xs font-semibold text-emerald-400 bg-emerald-500/12 px-2 py-1 rounded-lg">
+                    <span className="text-xs font-semibold text-yellow-400 bg-yellow-400/12 px-2 py-1 rounded-lg">
                       {progress.toFixed(0)}%
                     </span>
                   </div>
 
                   <div className="h-2 bg-[#000000] rounded-full overflow-hidden flex mb-4">
                     <div 
-                      className="gsap-bar h-full bg-emerald-500 rounded-full"
+                      className="gsap-bar h-full bg-yellow-400 rounded-full"
                       style={{ width: `${progress}%` }}
                     />
                   </div>
@@ -169,7 +171,7 @@ export default function GoalsPage() {
         {/* FAB */}
         <button
           onClick={() => setIsAddModalOpen(true)}
-          className="fixed bottom-24 right-5 w-13 h-13 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform z-40"
+          className="fixed bottom-24 right-5 w-13 h-13 bg-yellow-400 hover:bg-yellow-300 text-slate-950 rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform z-40"
         >
           <Plus className="w-6 h-6" />
         </button>

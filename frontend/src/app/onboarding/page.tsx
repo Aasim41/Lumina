@@ -90,7 +90,7 @@ export default function OnboardingPage() {
       {/* Top Header */}
       <div className="w-full max-w-sm flex justify-between items-center z-10 pt-4">
         <LuminaLogo size={28} showText={true} />
-        <div className="text-xs font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full">
+        <div className="text-xs font-medium text-zinc-300 bg-white/[0.06] border border-white/10 px-3 py-1 rounded-full">
           Step {step} of 2
         </div>
       </div>
@@ -121,7 +121,7 @@ export default function OnboardingPage() {
                     onClick={(e) => { e.preventDefault(); setPersona(key); }}
                     className={`cursor-pointer p-4 rounded-2xl border transition-colors flex flex-col items-center text-center gap-2.5 ${
                       persona === key 
-                        ? 'bg-emerald-500/15 border-emerald-500/50' 
+                        ? 'bg-white/12 border-white/35' 
                         : 'bg-[#111114] border-white/[0.07] hover:border-white/15'
                     }`}
                   >

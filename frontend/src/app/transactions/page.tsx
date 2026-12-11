@@ -15,6 +15,7 @@ import { useExpenseData } from '@/hooks/useExpenseData';
 import { usePageEntrance } from '@/hooks/usePageEntrance';
 import { motion } from 'framer-motion';
 import { generateMonthlyStatement } from '@/lib/PDFGenerator';
+import { soundFX } from '@/lib/soundFx';
 import { useAuth } from '@/hooks/useAuth';
 import { Spinner } from '@/components/ui/Spinner';
 import { appBack } from '@/lib/utils';
@@ -68,6 +69,7 @@ export default function TransactionsPage() {
 
   const handleDelete = async (id: string) => {
     await deleteTransaction(id);
+    soundFX.playSoftThud();
     toast.success('Transaction deleted');
     refresh();
     fetchTransactions();
@@ -75,6 +77,7 @@ export default function TransactionsPage() {
 
   const handleCreate = async (data: any) => {
     await createTransaction(data);
+    soundFX.playChaChing();
     toast.success(data.type === 'credit' ? 'Income added' : 'Expense added');
     refresh();
     fetchTransactions();
@@ -129,7 +132,7 @@ export default function TransactionsPage() {
             </button>
             <button 
               onClick={() => setIsFormOpen(true)}
-              className="w-9 h-9 shrink-0 rounded-xl bg-emerald-500 flex items-center justify-center text-slate-950 hover:bg-emerald-400 transition-colors"
+              className="w-9 h-9 shrink-0 rounded-xl bg-zinc-100 flex items-center justify-center text-zinc-950 hover:bg-white transition-colors"
               title="Add Expense"
             >
               <Plus className="w-5 h-5" />

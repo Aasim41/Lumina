@@ -203,7 +203,7 @@ export default function Dashboard() {
   const handleSMSSyncComplete = useCallback((_count: number) => {
     refresh(); // refresh dashboard data (useSMSSync already displays the customized money/expense toast)
   }, [refresh]);
-  const { syncNow } = useSMSSync(handleSMSSyncComplete);
+  const { enableSMSPermission } = useSMSSync(handleSMSSyncComplete);
 
   const totalSpent = summary?.total_this_month || 0;
   const totalSaved = summary?.total_saved_this_month || 0;
@@ -298,10 +298,14 @@ export default function Dashboard() {
     }
   }, []);
 
-  const handleAcceptSMS = () => {
+  const handleAcceptSMS = async () => {
     localStorage.setItem('lumina_sms_disclosure_seen', 'true');
     setIsSMSDisclosureOpen(false);
-    syncNow(true);
+    const granted = await enableSMSPermission();
+    if (granted) {
+      soundFX.playSuccess();
+      toast.success('Auto SMS tracking enabled for future bills');
+    }
   };
 
   const handleDeclineSMS = () => {
@@ -506,7 +510,7 @@ export default function Dashboard() {
                         onClick={() => handlePersonaChange(key)}
                         className={`p-4 rounded-2xl border text-left transition-colors active:scale-95 ${
                           user?.user_persona === key
-                            ? 'bg-emerald-500/15 border-emerald-500/50'
+                            ? 'bg-white/12 border-white/30'
                             : 'bg-[#18181C] border-white/[0.06] hover:border-white/15'
                         }`}
                       >
@@ -542,13 +546,13 @@ export default function Dashboard() {
               <div className="flex items-center space-x-2.5 min-w-0">
                 <button 
                   onClick={() => { appNavigate('/create-avatar'); }}
-                  className="w-10 h-10 rounded-full border-2 border-emerald-500/60 bg-[#111114] shrink-0 overflow-hidden relative group cursor-pointer"
+                  className="w-10 h-10 rounded-full border-2 border-white/25 bg-[#111114] shrink-0 overflow-hidden relative group cursor-pointer"
                 >
                   {user?.avatar_url ? (
                     <img src={user.avatar_url} alt="Profile" className="w-full h-full rounded-full object-cover" />
                   ) : (
                     <div className="w-full h-full bg-[#111114] rounded-full flex items-center justify-center">
-                      <span className="text-sm font-bold text-emerald-400">
+                      <span className="text-sm font-bold text-zinc-200">
                         {user?.name?.charAt(0).toUpperCase()}
                       </span>
                     </div>
@@ -668,7 +672,7 @@ export default function Dashboard() {
                 </div>
                 <div className="text-right">
                   <p className="text-xs text-slate-400 mb-1">Left to spend</p>
-                  <p className={`text-base font-display font-bold tabular-nums ${remaining < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                  <p className={`text-base font-display font-bold tabular-nums ${remaining < 0 ? 'text-rose-400' : 'text-zinc-100'}`}>
                     <AnimatedCounter value={remaining} />
                   </p>
                 </div>
@@ -676,13 +680,13 @@ export default function Dashboard() {
               
               <div className="h-2 bg-[#000000] rounded-full overflow-hidden flex">
                 <motion.div 
-                  className="h-full bg-indigo-500"
+                  className="h-full bg-zinc-200"
                   initial={{ width: 0 }}
                   animate={{ width: `${budget > 0 ? (totalSpent / Math.max(budget, totalSpent + totalSubscriptions)) * 100 : 0}%` }}
                   transition={{ duration: 0.8, ease: 'easeOut' }}
                 />
                 <motion.div 
-                  className="h-full bg-purple-400"
+                  className="h-full bg-zinc-500"
                   initial={{ width: 0 }}
                   animate={{ width: `${budget > 0 ? (totalSubscriptions / Math.max(budget, totalSpent + totalSubscriptions)) * 100 : 0}%` }}
                   transition={{ duration: 0.8, delay: 0.15, ease: 'easeOut' }}
@@ -708,7 +712,13 @@ export default function Dashboard() {
           </header>
 
           <div className="px-4 sm:px-6 space-y-4 pb-24">
-            <div className="gsap-section"><MiniCalendar /></div>
+            <div className="gsap-section">
+              <MiniCalendar
+                subscriptions={subscriptions || []}
+                onAddSubscription={() => setIsSubModalOpen(true)}
+                onDeleteSubscription={handleDeleteSubscription}
+              />
+            </div>
             <div className="gsap-section"><UpcomingBillsCard /></div>
 
             <AnimatePresence>
@@ -776,13 +786,13 @@ export default function Dashboard() {
                       value={budget > 0 ? <AnimatedCounter value={dailyAllowed} /> : 'No Budget'}
                       subtitle={budget > 0 ? `${remainingDays} ${remainingDays === 1 ? 'day' : 'days'} left` : 'Tap to set budget'}
                       icon={<Wallet className="w-4 h-4" />}
-                      theme={budget > 0 && dailyAllowed <= 0 ? 'red' : 'green'}
+                      theme={budget > 0 && dailyAllowed <= 0 ? 'red' : 'blue'}
                       onClick={() =>
                         budget > 0
                           ? showInfoToast(
                               "Spend Every Day",
                               `You can spend ${formatCurrency(dailyAllowed)} per day over the next ${remainingDays} day${remainingDays === 1 ? '' : 's'} out of your ${cycleDays}-day budget (${formatCurrency(Math.max(0, remaining))} left).`,
-                              <Wallet className="w-5 h-5 text-emerald-400" />
+                              <Wallet className="w-5 h-5 text-sky-400" />
                             )
                           : setIsSettingsOpen(true)
                       }
@@ -799,106 +809,64 @@ export default function Dashboard() {
                   </div>
                 )}
 
-                {/* Subscriptions Section */}
-                <div className="gsap-section bg-[#111114] p-5 rounded-2xl border border-white/[0.07]">
-                  <div className="flex justify-between items-center mb-4">
-                    <h3 className="text-base font-display font-semibold text-white">Subscriptions</h3>
-                    <button onClick={() => setIsSubModalOpen(true)} className="p-1.5 bg-white/[0.06] text-slate-300 rounded-lg hover:bg-white/10 hover:text-white transition-colors cursor-pointer">
-                      <Plus className="w-4 h-4" />
-                    </button>
+                {/* Detected Recurring Subscriptions (subscriptions themselves are shown as icons on the calendar) */}
+                {detectedSubs.length > 0 && (
+                  <div className="gsap-section space-y-2.5">
+                    {detectedSubs.slice(0, 2).map((detected) => (
+                      <div
+                        key={detected.merchant}
+                        className="p-4 rounded-2xl bg-[#111114] border border-white/[0.08] relative"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                              Monthly Bill Found
+                            </span>
+                            <p className="text-xs text-slate-200 mt-1">
+                              Add <strong className="text-white">{detected.merchant}</strong> ({formatCurrency(detected.amount)}/mo) to calendar?
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => handleDismissDetectedSubscription(detected.merchant)}
+                            className="p-1 text-slate-400 hover:text-white rounded-lg"
+                            title="Dismiss"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <div className="flex gap-2 mt-3">
+                          <button
+                            onClick={() => handleAcceptDetectedSubscription(detected)}
+                            className="btn-12 px-4 py-1.5 text-xs"
+                          >
+                            <span className="inline-flex items-center gap-1">
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Add {formatCurrency(detected.amount)}/mo</span>
+                            </span>
+                          </button>
+                          <button
+                            onClick={() => handleDismissDetectedSubscription(detected.merchant)}
+                            className="btn-12 px-4 py-1.5 text-xs border-white/40"
+                          >
+                            <span>Ignore</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-
-                  {/* Detected Recurring Subscriptions */}
-                  {detectedSubs.length > 0 && (
-                    <div className="mb-4 space-y-2.5">
-                      {detectedSubs.slice(0, 2).map((detected) => (
-                        <div
-                          key={detected.merchant}
-                          className="p-3.5 rounded-xl bg-[#18181C] border border-purple-500/25 relative"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <span className="text-[10px] font-semibold uppercase tracking-wide text-purple-300">
-                                Monthly Bill Found
-                              </span>
-                              <p className="text-xs text-slate-200 mt-1">
-                                Add <strong className="text-white">{detected.merchant}</strong> ({formatCurrency(detected.amount)}/mo) to get renewal reminders?
-                              </p>
-                            </div>
-                            <button
-                              onClick={() => handleDismissDetectedSubscription(detected.merchant)}
-                              className="p-1 text-slate-400 hover:text-white rounded-lg"
-                              title="Dismiss"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                          <div className="flex gap-2 mt-3">
-                            <button
-                              onClick={() => handleAcceptDetectedSubscription(detected)}
-                              className="btn-12 px-4 py-1.5 text-xs"
-                            >
-                              <span className="inline-flex items-center gap-1">
-                                <Plus className="w-3.5 h-3.5" />
-                                <span>Add {formatCurrency(detected.amount)}/mo</span>
-                              </span>
-                            </button>
-                            <button
-                              onClick={() => handleDismissDetectedSubscription(detected.merchant)}
-                              className="btn-12 px-4 py-1.5 text-xs border-white/40"
-                            >
-                              <span>Ignore</span>
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  
-                  {(!subscriptions || subscriptions.length === 0) ? (
-                    <p className="text-slate-400 text-xs text-center py-3">No subscriptions added yet.</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {subscriptions.map((sub: any) => (
-                        <div key={sub.id} className="flex justify-between items-center p-3 bg-[#18181C] rounded-xl">
-                          <div className="flex items-center space-x-3">
-                            <div 
-                              className="w-9 h-9 rounded-lg flex items-center justify-center"
-                              style={{ backgroundColor: `${getCategoryColor(sub.category || 'Miscellaneous')}20`, color: getCategoryColor(sub.category || 'Miscellaneous') }}
-                            >
-                              <CategoryIcon category={sub.category || 'Miscellaneous'} className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <p className="text-sm font-medium text-white">{sub.merchant}</p>
-                              <p className="text-[11px] text-slate-400 flex items-center">
-                                <Calendar className="w-3 h-3 mr-1" />
-                                Day {sub.billing_day} every month
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex items-center space-x-3">
-                            <span className="text-sm font-semibold tabular-nums">{formatCurrency(sub.amount)}</span>
-                            <button onClick={() => handleDeleteSubscription(sub.id)} className="text-slate-400 hover:text-rose-400 transition-colors">
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                )}
 
                 {/* Goals Widget */}
                 {goals.length > 0 && (
                   <div className="gsap-section bg-[#111114] p-5 rounded-2xl border border-white/[0.07]">
                     <div className="flex justify-between items-center mb-4">
                       <h3 className="text-base font-display font-semibold text-white flex items-center">
-                        <Target className="w-4 h-4 mr-2 text-emerald-400" />
+                        <Target className="w-4 h-4 mr-2 text-yellow-400" />
                         Savings Goals
                       </h3>
                       <button 
                         onClick={() => appNavigate('/goals')} 
-                        className="text-xs font-medium text-emerald-400 hover:text-emerald-300 flex items-center bg-transparent border-none cursor-pointer p-0"
+                        className="text-xs font-medium text-yellow-400 hover:text-yellow-300 flex items-center bg-transparent border-none cursor-pointer p-0"
                       >
                         View All <ArrowRight className="w-3 h-3 ml-1" />
                       </button>
@@ -914,11 +882,11 @@ export default function Dashboard() {
                               <span className="font-medium flex items-center gap-2 text-slate-200">
                                 <span>{goal.icon}</span> {goal.name}
                               </span>
-                              <span className="text-emerald-400 text-xs font-semibold">{progress.toFixed(0)}%</span>
+                              <span className="text-yellow-400 text-xs font-semibold">{progress.toFixed(0)}%</span>
                             </div>
                             <div className="h-2 bg-[#000000] rounded-full overflow-hidden">
                               <div 
-                                className="gsap-bar h-full bg-emerald-500 rounded-full"
+                                className="gsap-bar h-full bg-yellow-400 rounded-full"
                                 style={{ width: `${progress}%` }}
                               />
                             </div>

@@ -21,7 +21,7 @@ export default function NotFound() {
       <div className="flex flex-col items-center justify-center my-auto w-full max-w-sm px-2">
         <div className="gsap-hero relative mb-6">
           <div className="w-24 h-24 rounded-2xl bg-[#111114] border border-white/[0.08] flex items-center justify-center">
-            <Compass className="w-11 h-11 text-emerald-400" />
+            <Compass className="w-11 h-11 text-zinc-200" />
           </div>
           <div className="absolute -bottom-2 -right-2 px-2.5 py-0.5 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400 font-mono text-xs font-bold">
             404

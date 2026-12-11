@@ -149,7 +149,7 @@ export default function SplitsPage() {
   return (
     <ErrorBoundary>
       <AuthGuard>
-        <div ref={pageRef} className="min-h-screen bg-[#09090B] text-white pb-24 safe-pt">
+        <div ref={pageRef} className="min-h-screen bg-[#060D09] text-white pb-24 safe-pt">
           {/* Top Bar */}
           <div className="gsap-header p-5 pb-2">
             <div className="flex justify-between items-center mb-5">

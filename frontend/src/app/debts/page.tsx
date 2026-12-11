@@ -8,6 +8,7 @@ import { BottomNav } from '@/components/BottomNav';
 import { getDebts, createDebt, updateDebt, deleteDebt } from '@/lib/api';
 import { formatCurrency, appBack } from '@/lib/utils';
 import { usePageEntrance } from '@/hooks/usePageEntrance';
+import { soundFX } from '@/lib/soundFx';
 import toast from 'react-hot-toast';
 
 export default function DebtsPage() {
@@ -55,6 +56,7 @@ export default function DebtsPage() {
         interest_rate: interestRate ? parseFloat(interestRate) : undefined,
         next_emi_date: nextEmiDate || undefined,
       });
+      soundFX.playSuccess();
       toast.success('Debt tracker created!');
       setIsModalOpen(false);
       
@@ -81,6 +83,7 @@ export default function DebtsPage() {
     
     try {
       await updateDebt(debtId, { paid_amount: Math.min(newPaid, total) });
+      soundFX.playChaChing();
       toast.success('Payment recorded!');
       setPaymentModalOpen(null);
       setPaymentAmount('');
@@ -93,6 +96,7 @@ export default function DebtsPage() {
   const handleDelete = async (id: string) => {
     try {
       await deleteDebt(id);
+      soundFX.playSoftThud();
       toast.success('Tracker removed');
       fetchDebts();
     } catch (e) {
@@ -128,7 +132,7 @@ export default function DebtsPage() {
             initial={{ strokeDashoffset: circumference }}
             animate={{ strokeDashoffset }}
             transition={{ duration: 1, ease: "easeOut" }}
-            className={progress >= 100 ? "text-emerald-400" : "text-indigo-400"}
+            className={progress >= 100 ? "text-blue-300" : "text-blue-400"}
           />
         </svg>
         <div className="absolute flex flex-col items-center justify-center">
@@ -140,8 +144,8 @@ export default function DebtsPage() {
 
   return (
     <AuthGuard>
-      <div ref={pageRef} className="min-h-screen bg-[#0D0A08] pb-24 text-white">
-        <header className="gsap-header px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#0D0A08] border-b border-white/[0.06]">
+      <div ref={pageRef} className="min-h-screen bg-[#070A12] pb-24 text-white">
+        <header className="gsap-header px-5 pb-4 pt-14 safe-pt sticky top-0 z-20 bg-[#070A12] border-b border-blue-500/10">
           <div className="flex justify-between items-center">
             <div className="flex items-center gap-3">
               <button
@@ -158,7 +162,7 @@ export default function DebtsPage() {
             </div>
             <button
               onClick={() => setIsModalOpen(true)}
-              className="p-2 bg-emerald-500 text-slate-950 rounded-xl hover:bg-emerald-400 transition-colors"
+              className="p-2 bg-blue-500 text-white rounded-xl hover:bg-blue-400 transition-colors"
             >
               <Plus className="w-5 h-5" />
             </button>
@@ -190,7 +194,7 @@ export default function DebtsPage() {
               return (
                 <div
                   key={debt.id}
-                  className={`gsap-stagger bg-[#111114] p-5 rounded-2xl border ${isPaidOff ? 'border-emerald-500/30' : 'border-white/[0.07]'} relative`}
+                  className={`gsap-stagger bg-[#111114] p-5 rounded-2xl border ${isPaidOff ? 'border-blue-500/35' : 'border-blue-500/10'} relative`}
                 >
                   <div className="flex justify-between items-start mb-4">
                     <div>
@@ -198,7 +202,7 @@ export default function DebtsPage() {
                       <div className="flex items-center gap-2 mt-1.5">
                         {debt.interest_rate && (
                           <span className="text-xs text-slate-300 flex items-center bg-[#18181C] px-2 py-1 rounded-lg">
-                            <Percent className="w-3 h-3 mr-1 text-indigo-400" />
+                            <Percent className="w-3 h-3 mr-1 text-blue-400" />
                             {debt.interest_rate}% interest
                           </span>
                         )}
@@ -216,7 +220,7 @@ export default function DebtsPage() {
                   <div className="flex justify-between items-end mt-4 bg-[#18181C] p-3 rounded-xl">
                     <div>
                       <p className="text-xs text-slate-400 mb-0.5">Paid</p>
-                      <p className="font-semibold text-emerald-400 tabular-nums">{formatCurrency(debt.paid_amount)}</p>
+                      <p className="font-semibold text-blue-400 tabular-nums">{formatCurrency(debt.paid_amount)}</p>
                     </div>
                     <ArrowRight className="w-4 h-4 text-slate-500 mx-2" />
                     <div className="text-right">
@@ -235,12 +239,12 @@ export default function DebtsPage() {
                     {!isPaidOff ? (
                       <button 
                         onClick={() => setPaymentModalOpen(debt.id)}
-                        className="btn-12 px-4 py-2 text-xs"
+                        className="btn-12 px-4 py-2 text-xs border-blue-400/70"
                       >
                         <span>Add Payment</span>
                       </button>
                     ) : (
-                      <span className="px-3 py-1.5 bg-emerald-500/15 text-emerald-400 text-xs font-medium rounded-xl flex items-center gap-1">
+                      <span className="px-3 py-1.5 bg-blue-500/15 text-blue-300 text-xs font-medium rounded-xl flex items-center gap-1">
                         <CheckCircle2 className="w-4 h-4" /> Paid Off
                       </span>
                     )}

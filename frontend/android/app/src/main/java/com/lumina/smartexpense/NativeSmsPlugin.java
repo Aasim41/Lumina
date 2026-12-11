@@ -59,6 +59,24 @@ public class NativeSmsPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void requestPermission(PluginCall call) {
+        if (getPermissionState("sms") == PermissionState.GRANTED) {
+            JSObject ret = new JSObject();
+            ret.put("granted", true);
+            call.resolve(ret);
+        } else {
+            requestPermissionForAlias("sms", call, "smsPermissionOnlyCallback");
+        }
+    }
+
+    @PermissionCallback
+    private void smsPermissionOnlyCallback(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("granted", getPermissionState("sms") == PermissionState.GRANTED);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void getSms(PluginCall call) {
         if (getPermissionState("sms") != PermissionState.GRANTED) {
             requestPermissionForAlias("sms", call, "smsPermsCallback");
@@ -79,10 +97,13 @@ public class NativeSmsPlugin extends Plugin {
     private void readSmsAndResolve(PluginCall call) {
         JSArray smsList = new JSArray();
         Cursor cursor = null;
+        long sinceTimestamp = call.getData() != null ? call.getData().optLong("sinceTimestamp", 0L) : 0L;
         try {
             Uri uri = Uri.parse("content://sms/inbox");
             String[] projection = new String[]{ "body", "address", "date" };
-            cursor = getContext().getContentResolver().query(uri, projection, null, null, "date DESC");
+            String selection = sinceTimestamp > 0 ? "date >= ?" : null;
+            String[] selectionArgs = sinceTimestamp > 0 ? new String[]{ String.valueOf(sinceTimestamp) } : null;
+            cursor = getContext().getContentResolver().query(uri, projection, selection, selectionArgs, "date DESC");
             
             if (cursor != null) {
                 int indexBody = cursor.getColumnIndex("body");

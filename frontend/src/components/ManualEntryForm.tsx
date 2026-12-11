@@ -18,6 +18,7 @@ interface ManualEntryFormProps {
 import { useAuth } from '@/hooks/useAuth';
 import { useExpenseData } from '@/hooks/useExpenseData';
 import { getRoast, getCurrencyRates } from '@/lib/api';
+import { soundFX } from '@/lib/soundFx';
 import { RoastModal } from './RoastModal';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -131,6 +132,7 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
         category: finalCategory,
         type: txnType,
       });
+      soundFX.playChaChing();
       
       // If there was an overdraft that we are covering from savings
       if (overdraftWarning && overdraftWarning > 0) {

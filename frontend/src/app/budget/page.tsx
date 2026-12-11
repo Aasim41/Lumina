@@ -6,6 +6,7 @@ import { Target, Plus, Trash2, AlertCircle, RefreshCw, ArrowLeft } from 'lucide-
 import { BottomNav } from '@/components/BottomNav';
 import { appBack } from '@/lib/utils';
 import { usePageEntrance } from '@/hooks/usePageEntrance';
+import { soundFX } from '@/lib/soundFx';
 import toast from 'react-hot-toast';
 
 export default function BudgetDashboard() {
@@ -47,6 +48,7 @@ export default function BudgetDashboard() {
     if (!newBudgetCategory || !newBudgetAmount) return;
     try {
       await createCategoryBudget({ category: newBudgetCategory, amount: parseFloat(newBudgetAmount) });
+      soundFX.playSuccess();
       toast.success('Budget added!');
       setIsAddingBudget(false);
       setNewBudgetCategory('');
@@ -60,6 +62,7 @@ export default function BudgetDashboard() {
   const handleDeleteBudget = async (id: string) => {
     try {
       await deleteCategoryBudget(id);
+      soundFX.playSoftThud();
       toast.success('Budget removed');
       fetchData();
     } catch (err) {
@@ -70,6 +73,7 @@ export default function BudgetDashboard() {
   const handleDeleteSub = async (id: string) => {
     try {
       await deleteSubscription(id);
+      soundFX.playSoftThud();
       toast.success('Subscription removed');
       fetchData();
     } catch (err) {
@@ -171,8 +175,8 @@ export default function BudgetDashboard() {
               const isWarning = percent >= 80 && percent < 100;
               const isDanger = percent >= 100;
               
-              let barColor = "bg-emerald-500";
-              if (isWarning) barColor = "bg-amber-500";
+              let barColor = "bg-zinc-200";
+              if (isWarning) barColor = "bg-amber-400";
               if (isDanger) barColor = "bg-rose-500";
 
               return (

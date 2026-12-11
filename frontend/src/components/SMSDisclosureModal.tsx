@@ -50,8 +50,8 @@ export function SMSDisclosureModal({ isOpen, onAccept, onDecline }: SMSDisclosur
           </p>
 
           <div className="space-y-2 pt-1">
-            <div className="flex items-start gap-2 text-emerald-300">
-              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+            <div className="flex items-start gap-2 text-zinc-200">
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-zinc-300" />
               <span><strong>Stays on your phone:</strong> All messages are read locally on your device.</span>
             </div>
             <div className="flex items-start gap-2 text-slate-300">

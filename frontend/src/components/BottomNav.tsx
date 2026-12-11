@@ -215,13 +215,13 @@ export function BottomNav() {
           <button
             type="button"
             onClick={() => setIsAddExpenseOpen(true)}
-            className="flex-1 flex flex-col items-center justify-center text-[10px] p-1.5 cursor-pointer font-bold tracking-wide relative z-10 h-16 transition-transform select-none touch-manipulation text-emerald-400 hover:text-emerald-300 active:scale-95"
+            className="flex-1 flex flex-col items-center justify-center text-[10px] p-1.5 cursor-pointer font-bold tracking-wide relative z-10 h-16 transition-transform select-none touch-manipulation text-zinc-200 hover:text-white active:scale-95"
             title="Add Expense"
           >
-            <div className="w-8 h-8 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center mb-0.5">
+            <div className="w-8 h-8 rounded-xl bg-zinc-100 text-zinc-950 flex items-center justify-center mb-0.5">
               <Plus className="w-4 h-4" strokeWidth={2.75} />
             </div>
-            <span className="text-[10px] font-bold text-emerald-400">Add</span>
+            <span className="text-[10px] font-bold text-zinc-200">Add</span>
           </button>
 
           {/* Button 4: Budget */}

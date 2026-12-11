@@ -3,17 +3,6 @@
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
-  private soundEnabled: boolean = true;
-  private hapticsEnabled: boolean = true;
-
-  constructor() {
-    if (typeof window !== 'undefined') {
-      const savedSound = localStorage.getItem('lumina_sound_fx');
-      this.soundEnabled = savedSound !== 'false';
-      const savedHaptics = localStorage.getItem('lumina_haptics_fx');
-      this.hapticsEnabled = savedHaptics !== 'false';
-    }
-  }
 
   private getContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -30,31 +19,14 @@ class SoundEngine {
   }
 
   public isEnabled(): boolean {
-    return this.soundEnabled;
+    return true;
   }
 
   public isHapticsEnabled(): boolean {
-    return this.hapticsEnabled;
+    return true;
   }
 
-  public toggleSound(enabled?: boolean): boolean {
-    this.soundEnabled = enabled !== undefined ? enabled : !this.soundEnabled;
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('lumina_sound_fx', String(this.soundEnabled));
-    }
-    return this.soundEnabled;
-  }
-
-  public toggleHaptics(enabled?: boolean): boolean {
-    this.hapticsEnabled = enabled !== undefined ? enabled : !this.hapticsEnabled;
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('lumina_haptics_fx', String(this.hapticsEnabled));
-    }
-    return this.hapticsEnabled;
-  }
-
-  public triggerHaptic(pattern: number | number[] = 15) {
-    if (!this.hapticsEnabled) return;
+  public triggerHaptic(pattern: number | number[] = 12) {
     try {
       if (typeof navigator !== 'undefined' && navigator.vibrate) {
         navigator.vibrate(pattern);
@@ -62,9 +34,35 @@ class SoundEngine {
     } catch {}
   }
 
-  // 1. Subtle Coin Clink (for buttons, chips, micro-interactions)
+  // 0. Crisp UI Tap (for buttons & navigation feedback)
+  public playTap() {
+    this.triggerHaptic(10);
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const now = ctx.currentTime;
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(680, now);
+      osc.frequency.exponentialRampToValueAtTime(420, now + 0.032);
+
+      gain.gain.setValueAtTime(0.055, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.035);
+    } catch {}
+  }
+
+  // 1. Subtle Coin Clink (for cards, vault & micro-interactions)
   public playCoin() {
-    if (!this.soundEnabled) return;
+    this.triggerHaptic(15);
     const ctx = this.getContext();
     if (!ctx) return;
 
@@ -85,20 +83,17 @@ class SoundEngine {
 
       osc.start(now);
       osc.stop(now + 0.08);
-
-      this.triggerHaptic(15);
     } catch {}
   }
 
-  // 2. Uplifting Success Chime (for QR detected, goal saved)
+  // 2. Uplifting Success Chime (for saved entries, goals & confirmations)
   public playSuccess() {
-    if (!this.soundEnabled) return;
+    this.triggerHaptic([22, 30, 28]);
     const ctx = this.getContext();
     if (!ctx) return;
 
     try {
       const now = ctx.currentTime;
-      // Dual harmonic chime (F#5 -> C#6)
       const freqs = [740, 1108];
       freqs.forEach((freq, idx) => {
         const osc = ctx.createOscillator();
@@ -109,29 +104,52 @@ class SoundEngine {
         osc.frequency.setValueAtTime(freq, startTime);
 
         gain.gain.setValueAtTime(0.12, startTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.35);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.32);
 
         osc.connect(gain);
         gain.connect(ctx.destination);
 
         osc.start(startTime);
-        osc.stop(startTime + 0.35);
+        osc.stop(startTime + 0.32);
       });
-
-      this.triggerHaptic([30, 40, 30]);
     } catch {}
   }
 
-  // 3. Fintech "Cha-Ching / Cash Register" Bell (for payments logged & settled)
+  // 3. Soft Thud (for delete, cancel & dismiss actions)
+  public playSoftThud() {
+    this.triggerHaptic([18, 25]);
+    const ctx = this.getContext();
+    if (!ctx) return;
+
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const now = ctx.currentTime;
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.07);
+
+      gain.gain.setValueAtTime(0.09, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      osc.stop(now + 0.075);
+    } catch {}
+  }
+
+  // 4. Fintech "Cha-Ching / Cash Register" Bell (for payments logged & settled)
   public playChaChing() {
-    if (!this.soundEnabled) return;
+    this.triggerHaptic([35, 45, 55]);
     const ctx = this.getContext();
     if (!ctx) return;
 
     try {
       const now = ctx.currentTime;
-      
-      // Step 1: Mechanical cash drawer click
+
       const click = ctx.createOscillator();
       const clickGain = ctx.createGain();
       click.type = 'square';
@@ -143,8 +161,7 @@ class SoundEngine {
       click.start(now);
       click.stop(now + 0.03);
 
-      // Step 2: Bright twin bell rings
-      const bellPitches = [1320, 1980]; // E6 -> B6
+      const bellPitches = [1320, 1980];
       bellPitches.forEach((p, i) => {
         const bell = ctx.createOscillator();
         const bellGain = ctx.createGain();
@@ -153,20 +170,17 @@ class SoundEngine {
         bell.type = 'sine';
         bell.frequency.setValueAtTime(p, bellStart);
 
-        bellGain.gain.setValueAtTime(0.18, bellStart);
-        bellGain.gain.exponentialRampToValueAtTime(0.0001, bellStart + 0.55);
+        bellGain.gain.setValueAtTime(0.16, bellStart);
+        bellGain.gain.exponentialRampToValueAtTime(0.0001, bellStart + 0.5);
 
         bell.connect(bellGain);
         bellGain.connect(ctx.destination);
 
         bell.start(bellStart);
-        bell.stop(bellStart + 0.55);
+        bell.stop(bellStart + 0.5);
       });
-
-      this.triggerHaptic([40, 50, 60]);
     } catch {}
   }
 }
 
 export const soundFX = new SoundEngine();
-

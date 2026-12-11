@@ -56,9 +56,9 @@ export default function ForecastPage() {
                     </div>
                   </div>
                   <div className="h-2 bg-[#000000] rounded-full overflow-hidden">
-                    <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${Math.min(forecast.accuracy_percent, 100)}%` }} />
+                    <div className="h-full bg-cyan-400 rounded-full" style={{ width: `${Math.min(forecast.accuracy_percent, 100)}%` }} />
                   </div>
-                  <p className="text-center mt-2 text-xs font-semibold text-emerald-400">{forecast.accuracy_percent}% accurate</p>
+                  <p className="text-center mt-2 text-xs font-semibold text-cyan-400">{forecast.accuracy_percent}% accurate</p>
                 </div>
               )}
 

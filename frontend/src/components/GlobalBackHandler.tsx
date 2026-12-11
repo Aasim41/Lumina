@@ -5,11 +5,27 @@ import { usePathname } from 'next/navigation';
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { appBack, normalizeRoute } from '@/lib/utils';
+import { soundFX } from '@/lib/soundFx';
 import toast from 'react-hot-toast';
 
 export function GlobalBackHandler() {
   const pathname = usePathname() || '/';
   const lastBackPressTime = useRef<number>(0);
+
+  // Subtle tactile tap sound & vibration across interactive controls
+  useEffect(() => {
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      const interactive = target.closest('button:not(:disabled), a[href], [role="button"]');
+      if (interactive && !interactive.hasAttribute('data-silent')) {
+        soundFX.playTap();
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown, { passive: true });
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, []);
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;

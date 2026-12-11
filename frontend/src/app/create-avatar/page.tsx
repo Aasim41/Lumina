@@ -316,7 +316,7 @@ export default function CreateAvatarPage() {
         {/* Avatar Preview */}
         <div className="flex justify-center py-4">
           <motion.div key={activeUrl} initial={{ scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.25 }}
-            className="w-28 h-28 rounded-full bg-[#141418] border-2 border-emerald-500/40 overflow-hidden flex items-center justify-center">
+            className="w-28 h-28 rounded-full bg-[#141418] border-2 border-white/25 overflow-hidden flex items-center justify-center">
             <img src={activeUrl} alt="Avatar" className="w-24 h-24" />
           </motion.div>
         </div>
@@ -360,7 +360,7 @@ export default function CreateAvatarPage() {
                     const isSelected = selectedSeed === seed;
                     return (
                       <motion.button key={seed} whileTap={{ scale: 0.9 }} onClick={() => setSelectedSeed(seed)}
-                        className={`aspect-square rounded-2xl overflow-hidden flex items-center justify-center transition-all ${isSelected ? 'border-2 border-emerald-400 bg-emerald-500/10 scale-105' : 'border border-white/10 bg-[#141418] hover:bg-white/10'}`}>
+                        className={`aspect-square rounded-2xl overflow-hidden flex items-center justify-center transition-all ${isSelected ? 'border-2 border-white bg-white/10 scale-105' : 'border border-white/10 bg-[#141418] hover:bg-white/10'}`}>
                         <img src={url} alt={seed} className="w-full h-full p-1" />
                       </motion.button>
                     );

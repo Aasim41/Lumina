@@ -6,9 +6,11 @@ import { db, DBTransaction, generateId, nowISO, toPaise } from '@/lib/db';
 import { invalidateTransactionCache, isVaultRoundUpEnabled } from '@/lib/api';
 import { isAuthenticated, getUser } from '@/lib/auth';
 import { parseBillFromSMS, saveTrackedBill } from '@/lib/billTracker';
+import { soundFX } from '@/lib/soundFx';
 import toast from 'react-hot-toast';
 
 const SMS_PARSER_VERSION = 'v6';
+const SMS_BASELINE_KEY = 'lumina_sms_baseline_ts';
 
 // One-time migration to clean up outdated SMS caches and re-sync cleanly
 async function ensureParserMigration(): Promise<void> {
@@ -61,16 +63,33 @@ async function readSMSMessages(): Promise<Array<{ body: string; sender: string; 
     }
 
     const NativeSms = registerPlugin<any>('NativeSms');
-    const result = await NativeSms.getSms();
-    if (!result || !result.smsList || !Array.isArray(result.smsList)) return [];
 
+    // First-install safeguard: if permission was just granted and no baseline exists yet,
+    // anchor the baseline to right now and do NOT backfill historical pre-install SMS.
+    const storedBaseline = localStorage.getItem(SMS_BASELINE_KEY);
+    if (!storedBaseline) {
+      if (typeof NativeSms.requestPermission === 'function') {
+        const perm = await NativeSms.requestPermission();
+        if (!perm?.granted) return [];
+      } else {
+        await NativeSms.getSms();
+      }
+      localStorage.setItem(SMS_BASELINE_KEY, String(Date.now()));
+      return [];
+    }
+
+    const baselineTs = parseInt(storedBaseline, 10) || Date.now();
     const sixtyDaysAgo = Date.now() - (60 * 24 * 60 * 60 * 1000);
+    const minTimestamp = Math.max(sixtyDaysAgo, baselineTs);
+
+    const result = await NativeSms.getSms({ sinceTimestamp: minTimestamp });
+    if (!result || !result.smsList || !Array.isArray(result.smsList)) return [];
 
     return result.smsList
       .filter((sms: any) => {
         let smsTime = parseInt(sms.date || '0');
         if (smsTime > 0 && smsTime < 1e11) smsTime *= 1000;
-        return smsTime >= sixtyDaysAgo;
+        return smsTime >= minTimestamp;
       })
       .map((sms: any) => {
         let smsTime = parseInt(sms.date || '0');
@@ -344,6 +363,7 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
       }
 
       if (totalCount > 0) {
+        soundFX.playChaChing();
         let notificationTitle = 'Transactions Tracked';
         let notificationBody = `Synced ${totalCount} new transaction${totalCount > 1 ? 's' : ''}.`;
 
@@ -403,10 +423,12 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
     }
   }, [onSyncComplete]);
 
-  // Sync on app open
+  // Sync on app open only after disclosure has been acknowledged
   useEffect(() => {
     const timer = setTimeout(() => {
-      doSync(false);
+      if (typeof window !== 'undefined' && localStorage.getItem('lumina_sms_disclosure_seen') === 'true') {
+        doSync(false);
+      }
     }, 1200);
 
     return () => clearTimeout(timer);
@@ -415,7 +437,9 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
   // Background sync: re-sync every 15 minutes
   useEffect(() => {
     const interval = setInterval(() => {
-      doSync(false);
+      if (typeof window !== 'undefined' && localStorage.getItem('lumina_sms_disclosure_seen') === 'true') {
+        doSync(false);
+      }
     }, 15 * 60 * 1000);
 
     return () => clearInterval(interval);
@@ -424,7 +448,11 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
   // Sync when app comes back to foreground
   useEffect(() => {
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
+      if (
+        document.visibilityState === 'visible' &&
+        typeof window !== 'undefined' &&
+        localStorage.getItem('lumina_sms_disclosure_seen') === 'true'
+      ) {
         doSync(false);
       }
     };
@@ -463,5 +491,34 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
     };
   }, [doSync]);
 
-  return { syncNow: (isManual: boolean = true) => doSync(isManual) };
+  // Enable READ_SMS permission on fresh install without backfilling past SMS transactions
+  const enableSMSPermission = useCallback(async (): Promise<boolean> => {
+    try {
+      const { Capacitor, registerPlugin } = await import('@capacitor/core');
+      if (!Capacitor.isNativePlatform()) {
+        localStorage.setItem(SMS_BASELINE_KEY, String(Date.now()));
+        return true;
+      }
+      const NativeSms = registerPlugin<any>('NativeSms');
+      let granted = false;
+      if (typeof NativeSms.requestPermission === 'function') {
+        const res = await NativeSms.requestPermission();
+        granted = Boolean(res?.granted);
+      } else {
+        await NativeSms.getSms();
+        granted = true;
+      }
+      if (granted && !localStorage.getItem(SMS_BASELINE_KEY)) {
+        localStorage.setItem(SMS_BASELINE_KEY, String(Date.now()));
+      }
+      return granted;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  return {
+    syncNow: (isManual: boolean = true) => doSync(isManual),
+    enableSMSPermission,
+  };
 }

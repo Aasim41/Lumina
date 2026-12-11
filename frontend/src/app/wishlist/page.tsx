@@ -103,7 +103,7 @@ export default function WishlistPage() {
             </div>
             <button
               onClick={() => setIsModalOpen(true)}
-              className="p-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl transition-colors cursor-pointer"
+              className="p-2.5 bg-white/10 hover:bg-white/15 border border-white/15 text-white rounded-xl transition-colors cursor-pointer"
             >
               <Plus className="w-5 h-5" />
             </button>
@@ -161,7 +161,7 @@ export default function WishlistPage() {
                           </a>
                         )}
                       </div>
-                      <p className="font-bold text-2xl text-emerald-400 tabular-nums mb-4">
+                      <p className="font-bold text-2xl text-zinc-100 tabular-nums mb-4">
                         {formatCurrency(item.price)}
                       </p>
 

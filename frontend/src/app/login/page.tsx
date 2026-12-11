@@ -39,7 +39,7 @@ export default function LoginPage() {
       {/* Top Header */}
       <div className="gsap-header w-full max-w-sm mx-auto flex justify-between items-center pt-6 safe-pt">
         <LuminaLogo size={28} showText={true} />
-        <span className="text-[11px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
+        <span className="text-[11px] font-medium text-zinc-300 bg-white/[0.06] border border-white/10 px-2.5 py-1 rounded-full">
           On-Device
         </span>
       </div>

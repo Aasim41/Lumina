@@ -243,7 +243,7 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
           value={searchQuery}
           onChange={e => setSearchQuery(e.target.value)}
           placeholder="Search by store, category, amount..."
-          className="w-full bg-white/5 border border-white/10 rounded-2xl pl-10 pr-9 py-2.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400/40 transition-all"
+          className="w-full bg-white/5 border border-white/10 rounded-2xl pl-10 pr-9 py-2.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-white/30 focus:ring-1 focus:ring-white/20 transition-all"
         />
         {searchQuery && (
           <button
@@ -301,14 +301,14 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
             onClick={() => setIsFilterDrawerOpen(!isFilterDrawerOpen)}
             className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
               isFilterDrawerOpen || activeAdvancedFilterCount > 0
-                ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300 shadow-sm'
+                ? 'bg-white/15 border-white/30 text-white shadow-sm'
                 : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10 hover:text-white'
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
             <span>Filters</span>
             {activeAdvancedFilterCount > 0 && (
-              <span className="w-4 h-4 rounded-full bg-emerald-500 text-black font-black text-[9px] flex items-center justify-center">
+              <span className="w-4 h-4 rounded-full bg-white text-black font-black text-[9px] flex items-center justify-center">
                 {activeAdvancedFilterCount}
               </span>
             )}
@@ -319,7 +319,7 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
             <select
               value={sortBy}
               onChange={e => setSortBy(e.target.value as any)}
-              className="bg-[#111114] border border-white/[0.08] rounded-xl text-[11px] font-medium py-1.5 px-2.5 text-slate-200 focus:outline-none focus:border-emerald-400 cursor-pointer appearance-none pr-6"
+              className="bg-[#111114] border border-white/[0.08] rounded-xl text-[11px] font-medium py-1.5 px-2.5 text-slate-200 focus:outline-none focus:border-white/30 cursor-pointer appearance-none pr-6"
             >
               <option value="latest" className="bg-[#111114]">Latest</option>
               <option value="highest" className="bg-[#111114]">Highest</option>
@@ -469,7 +469,7 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
             onClick={() => setSelectedCategory(cat)}
             className={`px-3 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-all border shrink-0 cursor-pointer ${
               selectedCategory === cat
-                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-sm'
+                ? 'bg-white/15 text-white border-white/30 shadow-sm'
                 : 'bg-white/5 text-white/60 border-white/5 hover:text-white hover:bg-white/10'
             }`}
           >
@@ -490,7 +490,7 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
         {isAnyFilterActive && (
           <button
             onClick={clearFilters}
-            className="text-emerald-400 hover:text-emerald-300 font-semibold text-[11px] cursor-pointer"
+            className="text-zinc-300 hover:text-white font-semibold text-[11px] cursor-pointer"
           >
             Reset
           </button>
@@ -504,9 +504,9 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
           {isAnyFilterActive && (
             <button
               onClick={clearFilters}
-              className="px-4 py-2 bg-emerald-500 text-slate-950 rounded-xl text-xs font-semibold"
+              className="btn-12 px-4 py-2 text-xs"
             >
-              Clear Filters
+              <span>Clear Filters</span>
             </button>
           )}
         </div>
