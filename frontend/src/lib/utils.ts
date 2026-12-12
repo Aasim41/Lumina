@@ -195,6 +195,14 @@ export const CATEGORY_COLORS: Record<string, string> = {
   "Miscellaneous": "#64748b", // cat-misc
 };
 
+const UNCLEAR_CATEGORIES = new Set(['miscellaneous', 'other', 'uncategorized', 'unknown']);
+
+/** Returns true when a transaction has no specific inferred or assigned category label. */
+export function isUnclearCategory(category?: string | null): boolean {
+  if (!category) return true;
+  return UNCLEAR_CATEGORIES.has(category.trim().toLowerCase());
+}
+
 export function getCategoryColor(category: string): string {
   return CATEGORY_COLORS[category] || CATEGORY_COLORS["Miscellaneous"];
 }

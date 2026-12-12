@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Coffee, ChevronDown, ChevronUp, Sparkles, TrendingUp, ArrowRight, Zap } from 'lucide-react';
 import gsap from 'gsap';
-import { formatCurrency } from '@/lib/utils';
+import { formatCurrency, isUnclearCategory } from '@/lib/utils';
 
 interface MicroSpendProps {
   microSpend?: {
@@ -199,7 +199,9 @@ export function MicroSpendCard({ microSpend, onOpenQuickPay }: MicroSpendProps) 
                   >
                     <div>
                       <p className="font-semibold text-white">{tx.merchant_clean || tx.merchant || 'Store'}</p>
-                      <p className="text-[10px] text-text-secondary">{tx.date} • {tx.category}</p>
+                      <p className="text-[10px] text-text-secondary">
+                        {tx.date}{!isUnclearCategory(tx.category) ? ` • ${tx.category}` : ''}
+                      </p>
                     </div>
                     <span className="font-bold text-amber-300">
                       {formatCurrency(tx.amount)}

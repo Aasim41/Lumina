@@ -4,6 +4,7 @@ import { categorize, extractMerchantSignals, recordCategoryCorrection } from '..
 import { learnedCategorizer } from '../src/lib/learnedCategorizer';
 import { guestLogin, createTransaction, updateTransaction } from '../src/lib/api';
 import { parseSMS } from '../src/lib/smsParser';
+import { isUnclearCategory } from '../src/lib/utils';
 
 console.log('========================================================');
 console.log('🧪 RUNNING SMART AUTO-CATEGORIZER ENGINE AUDIT');
@@ -145,9 +146,15 @@ async function runHistoryAudit() {
   assert.strictEqual(sms2?.merchant, 'Balaji Kirana', 'Extracts parenthesized shop name next to phone VPA');
   assert.strictEqual(categorize(sms2!.merchant, 'debit', undefined, { amount: sms2!.amount }), 'Shopping', 'Extracted kirana shop classifies into Shopping');
 
+  // 9. Unclear category display helper
+  assert.strictEqual(isUnclearCategory('Miscellaneous'), true, 'Miscellaneous is unclear so row omits category label');
+  assert.strictEqual(isUnclearCategory(''), true, 'Empty category is unclear');
+  assert.strictEqual(isUnclearCategory('Food & Dining'), false, 'Clear Food & Dining category displays badge');
+  assert.strictEqual(isUnclearCategory('Chai & Snacks'), false, 'Clear Chai & Snacks category displays badge');
+
   console.log('✅ [PASS] Historical ledger lookup, sibling cleanup & VPA shop preservation verified');
   console.log('\n========================================================');
-  console.log('🏁 ALL AUTO-CATEGORIZER TESTS PASSED! (33 ASSERTIONS)');
+  console.log('🏁 ALL AUTO-CATEGORIZER TESTS PASSED! (37 ASSERTIONS)');
   console.log('========================================================\n');
 }
 

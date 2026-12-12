@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { formatCurrency, formatDate, getCategoryColor } from '@/lib/utils';
+import { formatCurrency, formatDate, getCategoryColor, isUnclearCategory } from '@/lib/utils';
 import {
   Trash2, X, Utensils, Film, ShoppingBag, Car, Zap, Home,
   HeartPulse, PiggyBank, CircleEllipsis, ArrowDownLeft,
@@ -466,11 +466,16 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
                       const isEditing = editingId === txn.id;
                       const catColor = getCategoryColor(txn.category);
                       const quickOptions = isCredit ? QUICK_CREDIT_CATEGORIES : QUICK_DEBIT_CATEGORIES;
+                      const hideCategoryLabel = isUnclearCategory(txn.category);
 
                       return (
                         <li key={txn.id} className="px-3.5 py-3 relative group">
                           <div className="flex items-center justify-between gap-3">
-                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <button
+                              type="button"
+                              onClick={() => setEditingId(isEditing ? null : txn.id)}
+                              className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                            >
                               <div
                                 className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
                                   isCredit
@@ -478,27 +483,27 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
                                     : 'bg-white/[0.04] border-white/[0.07] text-slate-300'
                                 }`}
                               >
-                                <CategoryIcon category={txn.category} className="w-4 h-4" isCredit={isCredit} />
+                                <CategoryIcon category={txn.category || 'Miscellaneous'} className="w-4 h-4" isCredit={isCredit} />
                               </div>
 
                               <div className="min-w-0 flex-1">
                                 <p className="font-medium text-[13px] text-white truncate leading-tight">
                                   {txn.merchant_clean}
                                 </p>
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingId(isEditing ? null : txn.id)}
-                                  className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium cursor-pointer transition-opacity hover:opacity-85"
-                                  style={
-                                    isCredit
-                                      ? { backgroundColor: 'rgba(16, 185, 129, 0.14)', color: '#6ee7b7' }
-                                      : { backgroundColor: `${catColor}1a`, color: catColor }
-                                  }
-                                >
-                                  <span>{txn.category}</span>
-                                </button>
+                                {!hideCategoryLabel && (
+                                  <span
+                                    className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium transition-opacity group-hover:opacity-90"
+                                    style={
+                                      isCredit
+                                        ? { backgroundColor: 'rgba(16, 185, 129, 0.14)', color: '#6ee7b7' }
+                                        : { backgroundColor: `${catColor}1a`, color: catColor }
+                                    }
+                                  >
+                                    {txn.category}
+                                  </span>
+                                )}
                               </div>
-                            </div>
+                            </button>
 
                             <div className="flex items-center gap-2 shrink-0">
                               <span
