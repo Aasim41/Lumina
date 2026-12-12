@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Button } from './ui/Button';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { SubscriptionLogo } from './SubscriptionLogo';
 import { createSubscription } from '@/lib/api';
 import toast from 'react-hot-toast';
 
@@ -130,15 +131,25 @@ export function SubscriptionModal({ isOpen, onClose, onSuccess }: SubscriptionMo
             <div className="grid grid-cols-2 gap-4 pt-2 border-t border-white/5 mt-4">
               <div className="col-span-2">
                 <label className="block text-sm font-medium text-text-secondary mb-1">Service Name</label>
-                <input
-                  type="text"
-                  required
-                  value={merchant}
-                  onChange={(e) => setMerchant(e.target.value)}
-                  className="w-full bg-surface border border-white/10 rounded-xl px-4 py-3 text-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
-                  placeholder="e.g. Netflix"
-                  disabled={Boolean(selectedPlanId && selectedPlanId !== 'custom')}
-                />
+                <div className="relative flex items-center">
+                  {merchant.trim() && (
+                    <div className="absolute left-3 pointer-events-none flex items-center">
+                      <SubscriptionLogo merchant={merchant} size="md" />
+                    </div>
+                  )}
+                  <input
+                    type="text"
+                    required
+                    value={merchant}
+                    onChange={(e) => setMerchant(e.target.value)}
+                    className={cn(
+                      'w-full bg-surface border border-white/10 rounded-xl py-3 pr-4 text-text-primary focus:outline-none focus:ring-2 focus:ring-primary',
+                      merchant.trim() ? 'pl-11' : 'pl-4'
+                    )}
+                    placeholder="e.g. Netflix"
+                    disabled={Boolean(selectedPlanId && selectedPlanId !== 'custom')}
+                  />
+                </div>
               </div>
 
               <div>

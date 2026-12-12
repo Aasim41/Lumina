@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import { getCategoryBudgets, createCategoryBudget, deleteCategoryBudget, getCategories, getSubscriptions, deleteSubscription } from '@/lib/api';
 import { Target, Plus, Trash2, AlertCircle, RefreshCw, ArrowLeft } from 'lucide-react';
 import { BottomNav } from '@/components/BottomNav';
+import { SubscriptionLogo } from '@/components/SubscriptionLogo';
 import { appBack } from '@/lib/utils';
 import { usePageEntrance } from '@/hooks/usePageEntrance';
 import { soundFX } from '@/lib/soundFx';
@@ -240,9 +241,14 @@ export default function BudgetDashboard() {
           <div className="space-y-2.5">
             {subscriptions.map(s => (
               <div key={s.id} className="gsap-stagger bg-[#111114] border border-white/[0.07] p-4 flex items-center justify-between rounded-2xl">
-                <div>
-                  <h3 className="font-medium text-sm text-white">{s.merchant}</h3>
-                  <p className="text-xs text-slate-400">Day {s.billing_day} every month</p>
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-[#18181C] border border-white/[0.06] flex items-center justify-center shrink-0">
+                    <SubscriptionLogo merchant={s.merchant} category={s.category} size="md" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-medium text-sm text-white truncate">{s.merchant}</h3>
+                    <p className="text-xs text-slate-400">Day {s.billing_day} every month</p>
+                  </div>
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="font-semibold text-sm text-white tabular-nums">{formatCurrency(s.amount)}</span>

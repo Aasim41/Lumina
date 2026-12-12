@@ -4,17 +4,11 @@ import { memo, useState, useEffect, useRef, useMemo } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { cn, formatCurrency, getCategoryColor } from '@/lib/utils';
-import { CategoryIcon } from '@/components/CategoryIcon';
+import { SubscriptionLogo } from '@/components/SubscriptionLogo';
 import { soundFX } from '@/lib/soundFx';
 import {
   Plus,
   Trash2,
-  Tv,
-  Music,
-  Cloud,
-  Dumbbell,
-  Wifi,
-  Smartphone,
   X,
   ChevronLeft,
   ChevronRight,
@@ -39,29 +33,6 @@ interface MiniCalendarProps {
   transactions?: CalendarTransaction[];
   onAddSubscription?: () => void;
   onDeleteSubscription?: (id: string) => void;
-}
-
-function SubscriptionBadgeIcon({ merchant, category, className }: { merchant: string; category?: string; className?: string }) {
-  const m = (merchant || '').toLowerCase();
-  if (/netflix|prime|hotstar|disney|youtube|sonyliv|zee5|jiocinema|hulu|apple tv/.test(m)) {
-    return <Tv className={className} />;
-  }
-  if (/spotify|apple music|wynk|gaana|jiosaavn|tidal/.test(m)) {
-    return <Music className={className} />;
-  }
-  if (/icloud|google one|dropbox|onedrive|chatgpt|openai|notion|adobe/.test(m)) {
-    return <Cloud className={className} />;
-  }
-  if (/gym|cult|fitness|health/.test(m)) {
-    return <Dumbbell className={className} />;
-  }
-  if (/jiofiber|airtel|act|broadband|wifi|internet/.test(m)) {
-    return <Wifi className={className} />;
-  }
-  if (/jio|airtel|vi|postpaid|recharge|mobile/.test(m)) {
-    return <Smartphone className={className} />;
-  }
-  return <CategoryIcon category={category || 'Miscellaneous'} className={className} />;
 }
 
 export const MiniCalendar = memo(function MiniCalendar({
@@ -294,7 +265,7 @@ export const MiniCalendar = memo(function MiniCalendar({
                 setSelectedDay(prev => (prev === d.day ? null : d.day));
               }}
               className={cn(
-                'gsap-cal-day h-9 flex flex-col items-center justify-center text-[11px] rounded-lg transition-all tabular-nums relative',
+                'gsap-cal-day h-10 flex flex-col items-center justify-center text-[11px] rounded-lg transition-all tabular-nums relative',
                 d.isToday
                   ? 'bg-sky-400 text-slate-950 font-bold'
                   : isSelected
@@ -310,18 +281,34 @@ export const MiniCalendar = memo(function MiniCalendar({
               <span className={cn((hasSubs || hasSpend) && 'leading-none text-[10px]')}>{d.day}</span>
               {hasSubs && primarySub ? (
                 <span className="mt-0.5 flex items-center gap-0.5">
-                  <span style={{ color: d.isToday ? '#020617' : accentColor }}>
-                    <SubscriptionBadgeIcon
+                  <span
+                    className={cn(
+                      'inline-flex items-center justify-center rounded-[4px]',
+                      d.isToday && 'bg-[#090B10] p-[1.5px]'
+                    )}
+                    style={{ color: d.isToday ? '#FFFFFF' : accentColor }}
+                  >
+                    <SubscriptionLogo
                       merchant={primarySub.merchant}
                       category={primarySub.category}
-                      className="w-2.5 h-2.5"
+                      size="xs"
                     />
                   </span>
                   {daySubs.length > 1 && (
                     <span
-                      className="w-1.5 h-1.5 rounded-full"
-                      style={{ backgroundColor: d.isToday ? '#020617' : accentColor }}
-                    />
+                      className={cn(
+                        'inline-flex items-center justify-center rounded-[4px]',
+                        d.isToday && 'bg-[#090B10] p-[1px]'
+                      )}
+                      style={{ color: d.isToday ? '#FFFFFF' : accentColor }}
+                    >
+                      <SubscriptionLogo
+                        merchant={daySubs[1].merchant}
+                        category={daySubs[1].category}
+                        size="xs"
+                        className="w-3 h-3"
+                      />
+                    </span>
                   )}
                 </span>
               ) : hasSpend ? (
@@ -369,10 +356,10 @@ export const MiniCalendar = memo(function MiniCalendar({
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div
-                    className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-                    style={{ backgroundColor: `${subColor}20`, color: subColor }}
+                    className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-[#111114] border border-white/[0.06]"
+                    style={{ color: subColor }}
                   >
-                    <SubscriptionBadgeIcon merchant={sub.merchant} category={sub.category} className="w-3.5 h-3.5" />
+                    <SubscriptionLogo merchant={sub.merchant} category={sub.category} size="md" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-medium text-white truncate">{sub.merchant}</p>
