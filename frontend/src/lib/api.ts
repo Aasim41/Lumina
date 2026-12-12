@@ -273,16 +273,55 @@ export const createTransaction = async (data: { date: string; merchant: string; 
   return txn;
 };
 
+const GENERIC_MERCHANT_BUCKETS = new Set([
+  'paytm merchant',
+  'phonepe merchant',
+  'bharatpe merchant',
+  'google pay merchant',
+  'razorpay merchant',
+  'cashfree merchant',
+  'pine labs pos',
+  'upi payment',
+  'money received',
+]);
+
 export const updateTransaction = async (id: string, data: any) => {
   invalidateTransactionCache();
   const existing = await db.transactions.get(id);
   if (existing && data.category && data.category !== existing.category) {
-    recordCategoryCorrection(
-      existing.merchant_clean || existing.merchant_raw,
-      data.category,
-      existing.category,
-      existing.merchant_raw ? [existing.merchant_raw] : []
-    );
+    const cleanLower = (existing.merchant_clean || '').toLowerCase().trim();
+    const rawLower = (existing.merchant_raw || '').toLowerCase().trim();
+    const isGenericBucket = GENERIC_MERCHANT_BUCKETS.has(cleanLower);
+
+    if (!isGenericBucket) {
+      recordCategoryCorrection(
+        existing.merchant_clean || existing.merchant_raw,
+        data.category,
+        existing.category,
+        existing.merchant_raw ? [existing.merchant_raw] : []
+      );
+    } else if (rawLower && rawLower !== cleanLower && !GENERIC_MERCHANT_BUCKETS.has(rawLower)) {
+      recordCategoryCorrection(existing.merchant_raw, data.category, existing.category);
+    }
+
+    // Retroactively recategorize older uncategorized ("Miscellaneous") transactions from the same payee
+    if (data.category !== 'Miscellaneous' && data.category !== 'Savings') {
+      try {
+        const siblings = await db.transactions
+          .filter(t => {
+            if (t.id === id || t.category !== 'Miscellaneous') return false;
+            const sRaw = (t.merchant_raw || '').toLowerCase().trim();
+            const sClean = (t.merchant_clean || '').toLowerCase().trim();
+            if (rawLower && sRaw && rawLower === sRaw && !GENERIC_MERCHANT_BUCKETS.has(sRaw)) return true;
+            if (!isGenericBucket && cleanLower && sClean === cleanLower) return true;
+            return false;
+          })
+          .toArray();
+        if (siblings.length > 0) {
+          await Promise.all(siblings.map(s => db.transactions.update(s.id!, { category: data.category })));
+        }
+      } catch {}
+    }
   }
   await db.transactions.update(id, data);
   const updated = await db.transactions.get(id);

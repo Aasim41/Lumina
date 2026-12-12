@@ -254,6 +254,8 @@ function cleanAndValidateMerchant(raw: string): string | null {
     .replace(/\s+(?:debited|credited|deposited|transferred|reversed)\b.*$/i, '')
     // Strip trailing "using <App>" or "via <App/UPI>" or "thru <UPI>"
     .replace(/\s+(?:using|via|thru|through)\s+.*$/i, '')
+    // Discard leading date/reference/balance/helpline clauses when extracted directly after a VPA
+    .replace(/^(?:on\s+(?:\d|[A-Za-z]{3}\s+\d)|dated\s+\d|dt\b|at\s+\d|ref(?:\s*no|\s*id|\.|\b)|upi\s*ref|txn(?:\s*id|\b)|utr\b|avl\b|avail\b|available\b|bal(?:ance)?\b|not\s+you|if\s+not|call\b|sms\b|block\b|dispute\b|helpline\b|http|www).*$/i, '')
     // Strip trailing reference, date, balance, bank footer, or helpline text
     .replace(/\s+(?:on|dated|dt|at\s+\d|ref(?:\s*no|\s*id|\.|\b)|upi\s*ref|txn(?:\s*id|\b)|utr|avl|avail|available|bal(?:ance)?|clear|not\s+you|if\s+not|call|sms|block|dispute|helpline|http|www)\b.*$/i, '')
     // Strip trailing "- Bank Name" footer (e.g. "- Axis Bank", "- HDFC Bank", "- SBI")
@@ -280,8 +282,8 @@ function cleanAndValidateMerchant(raw: string): string | null {
     return null;
   }
 
-  // Reject pure numbers or long numeric IDs
-  if (/^\d+$/.test(cleaned)) {
+  // Reject pure numbers, dates, or long numeric IDs
+  if (/^\d+$/.test(cleaned) || /^\d{1,4}[-/]\d{1,2}(?:[-/]\d{2,4})?$/.test(cleaned)) {
     return null;
   }
 
@@ -330,6 +332,40 @@ function parseVpaToName(vpa: string): string | null {
     .trim();
 
   return cleanAndValidateMerchant(cleanedHandle);
+}
+
+const GENERIC_VPA_PLACEHOLDER_RE = /^(?:Paytm Merchant|BharatPe Merchant|PhonePe Merchant|Google Pay Merchant|Pine Labs POS|Razorpay Merchant|Cashfree Merchant|UPI \(\d{10}\))$/i;
+
+function extractNameNearVpa(strippedText: string, vpa: string): string | null {
+  const idx = strippedText.indexOf(vpa);
+  if (idx === -1) return null;
+  const after = strippedText
+    .slice(idx + vpa.length)
+    .replace(/^[\s)\]\-:–/,]+/, '')
+    .trim();
+  if (!after || after.startsWith('@')) return null;
+
+  // Handle parenthesized shop name like "(Shri Sai Kirana)"
+  const parenMatch = after.match(/^\(([^)]{2,40})\)/);
+  if (parenMatch) {
+    const inside = cleanAndValidateMerchant(parenMatch[1]);
+    if (inside) return inside;
+  }
+
+  return cleanAndValidateMerchant(after);
+}
+
+function resolveVpaMerchant(strippedText: string, rawToken: string): string | null {
+  const vpaMatch = rawToken.match(/[A-Za-z0-9._-]+@[A-Za-z0-9.-]+/);
+  if (!vpaMatch) return null;
+  const pureVpa = vpaMatch[0];
+  const vpaName = parseVpaToName(pureVpa);
+  if (!vpaName) return null;
+  if (GENERIC_VPA_PLACEHOLDER_RE.test(vpaName)) {
+    const trailingName = extractNameNearVpa(strippedText, pureVpa);
+    if (trailingName) return trailingName;
+  }
+  return vpaName;
 }
 
 function parseMerchant(text: string, type: 'debit' | 'credit'): string {
@@ -388,8 +424,8 @@ function parseMerchant(text: string, type: 'debit' | 'credit'): string {
       if (match) {
         const rawMatch = match[1].trim();
         if (rawMatch.includes('@')) {
-          const vpaName = parseVpaToName(rawMatch);
-          if (vpaName) return vpaName;
+          const resolved = resolveVpaMerchant(stripped, rawMatch);
+          if (resolved) return resolved;
         }
         const candidate = cleanAndValidateMerchant(rawMatch);
         if (candidate) return candidate;
@@ -413,8 +449,8 @@ function parseMerchant(text: string, type: 'debit' | 'credit'): string {
       if (match) {
         const rawMatch = match[1].trim();
         if (rawMatch.includes('@')) {
-          const vpaName = parseVpaToName(rawMatch);
-          if (vpaName) return vpaName;
+          const resolved = resolveVpaMerchant(stripped, rawMatch);
+          if (resolved) return resolved;
         }
         const candidate = cleanAndValidateMerchant(rawMatch);
         if (candidate) return candidate;
@@ -425,8 +461,8 @@ function parseMerchant(text: string, type: 'debit' | 'credit'): string {
   // 5. Fallback: Check any UPI VPA anywhere in the message
   const vpaMatch = text.match(/([a-zA-Z0-9._-]+@[a-zA-Z0-9]+)/);
   if (vpaMatch) {
-    const vpaName = parseVpaToName(vpaMatch[1]);
-    if (vpaName) return vpaName;
+    const resolved = resolveVpaMerchant(stripped, vpaMatch[1]);
+    if (resolved) return resolved;
   }
 
   // 6. Clean fallback based on transaction type

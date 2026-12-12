@@ -3,6 +3,7 @@ import { db, todayISO } from '../src/lib/db';
 import { categorize, extractMerchantSignals, recordCategoryCorrection } from '../src/lib/categorizer';
 import { learnedCategorizer } from '../src/lib/learnedCategorizer';
 import { guestLogin, createTransaction, updateTransaction } from '../src/lib/api';
+import { parseSMS } from '../src/lib/smsParser';
 
 console.log('========================================================');
 console.log('🧪 RUNNING SMART AUTO-CATEGORIZER ENGINE AUDIT');
@@ -90,9 +91,63 @@ async function runHistoryAudit() {
   });
   assert.strictEqual(t2.category, 'Shopping', 'Subsequent transaction inherits user-corrected category cleanly');
 
-  console.log('✅ [PASS] Historical ledger lookup & active learning feedback verified');
+  // 7. Retroactive sibling cleanup + generic VPA bucket isolation
+  const s1 = await createTransaction({
+    date: todayISO(),
+    merchant: 'Ramesh Brothers',
+    amount: 120,
+    type: 'debit',
+  });
+  const s2 = await createTransaction({
+    date: todayISO(),
+    merchant: 'Ramesh Brothers',
+    amount: 240,
+    type: 'debit',
+  });
+  assert.strictEqual(s1.category, 'Miscellaneous', 'Initial sibling 1 starts Miscellaneous');
+  assert.strictEqual(s2.category, 'Miscellaneous', 'Initial sibling 2 starts Miscellaneous');
+
+  await updateTransaction(s1.id!, { category: 'Shopping' });
+  const s2After = await db.transactions.get(s2.id!);
+  assert.strictEqual(s2After?.category, 'Shopping', 'Older sibling Miscellaneous transaction is cleaned up retroactively');
+
+  // Generic multi-shop QR bucket ('Paytm Merchant') with distinct raw VPAs must NOT cross-pollute
+  const p1 = await createTransaction({
+    date: todayISO(),
+    merchant: 'paytmqr281005a@paytm',
+    amount: 180,
+    type: 'debit',
+  });
+  const p2 = await createTransaction({
+    date: todayISO(),
+    merchant: 'paytmqr999001b@paytm',
+    amount: 180,
+    type: 'debit',
+  });
+  await updateTransaction(p1.id!, { category: 'Shopping' });
+  const p2After = await db.transactions.get(p2.id!);
+  assert.strictEqual(p2After?.category, 'Miscellaneous', 'Distinct QR VPA sharing Paytm Merchant bucket stays isolated');
+
+  // 8. SMS parser shop-name preservation near generic/phone VPAs
+  const sms1 = parseSMS(
+    'Rs. 65.00 debited from HDFC Bank A/c XX1234 to paytmqr281005@paytm MOHAN TEA STALL on 26-10-26. Ref 1234',
+    'HDFCBK',
+    '2026-10-26'
+  );
+  assert.strictEqual(sms1?.merchant, 'Mohan Tea Stall', 'Extracts real shop name following generic Paytm QR VPA');
+  assert.strictEqual(categorize(sms1!.merchant, 'debit', undefined, { amount: sms1!.amount }), 'Chai & Snacks', 'Extracted tea stall classifies into Chai & Snacks');
+
+  const sms2 = parseSMS(
+    'Paid Rs 250.00 from Kotak A/c XX1234 to 9876543210@ybl (Balaji Kirana) Ref 8821',
+    'KOTAKB',
+    '2026-10-26'
+  );
+  assert.strictEqual(sms2?.merchant, 'Balaji Kirana', 'Extracts parenthesized shop name next to phone VPA');
+  assert.strictEqual(categorize(sms2!.merchant, 'debit', undefined, { amount: sms2!.amount }), 'Shopping', 'Extracted kirana shop classifies into Shopping');
+
+  console.log('✅ [PASS] Historical ledger lookup, sibling cleanup & VPA shop preservation verified');
   console.log('\n========================================================');
-  console.log('🏁 ALL AUTO-CATEGORIZER TESTS PASSED! (21 ASSERTIONS)');
+  console.log('🏁 ALL AUTO-CATEGORIZER TESTS PASSED! (33 ASSERTIONS)');
   console.log('========================================================\n');
 }
 
