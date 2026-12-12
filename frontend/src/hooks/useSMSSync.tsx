@@ -1,6 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { parseMultipleSMS, ParsedTransaction } from '@/lib/smsParser';
-import { categorize } from '@/lib/categorizer';
+import { categorize, extractMerchantSignals } from '@/lib/categorizer';
+import { normalizeOverrideKey } from '@/lib/learnedCategorizer';
 import { cleanMerchantName, normalizeAmount } from '@/lib/cleaner';
 import { db, DBTransaction, generateId, nowISO, toPaise, fromPaise, calcRoundUpPaise } from '@/lib/db';
 import { invalidateTransactionCache, isVaultRoundUpEnabled } from '@/lib/api';
@@ -115,8 +116,11 @@ async function syncTransactions(parsed: ParsedTransaction[]): Promise<{
   lastCreditMerchant: string;
   lastDebitMerchant: string;
 }> {
-  // 1. Fetch all current transactions from IndexedDB in ONE fast query
-  const allExistingTxns = await db.transactions.toArray();
+  // 1. Fetch all current transactions and tracked subscriptions from IndexedDB in ONE parallel read
+  const [allExistingTxns, subs] = await Promise.all([
+    db.transactions.toArray(),
+    db.subscriptions.toArray(),
+  ]);
   const existingHashes = new Set(allExistingTxns.map(t => t.sms_hash).filter(Boolean));
   const cachedHashes = getSyncedHashes();
 
@@ -133,6 +137,40 @@ async function syncTransactions(parsed: ParsedTransaction[]): Promise<{
       lastDebitMerchant: '',
     };
   }
+
+  // Build lookup of past confirmed merchant categories & tracked subscriptions
+  const merchantCatCounts = new Map<string, Map<string, number>>();
+  for (const existing of allExistingTxns) {
+    if (!existing.category || existing.category === 'Miscellaneous' || ['SecretVault', 'SecretVault_Processed'].includes(existing.category)) {
+      continue;
+    }
+    const sig = extractMerchantSignals(existing.merchant_clean || existing.merchant_raw || '');
+    for (const rawKey of [existing.merchant_clean, existing.merchant_raw, sig.cleaned, sig.vpaStem]) {
+      const key = normalizeOverrideKey(rawKey || '');
+      if (!key) continue;
+      let counts = merchantCatCounts.get(key);
+      if (!counts) {
+        counts = new Map();
+        merchantCatCounts.set(key, counts);
+      }
+      counts.set(existing.category, (counts.get(existing.category) || 0) + 1);
+    }
+  }
+  const knownMerchantCategories = new Map<string, string>();
+  merchantCatCounts.forEach((counts, key) => {
+    let bestCat = '';
+    let bestCount = 0;
+    counts.forEach((c, cat) => {
+      if (c > bestCount) {
+        bestCount = c;
+        bestCat = cat;
+      }
+    });
+    if (bestCat) knownMerchantCategories.set(key, bestCat);
+  });
+  const subscriptionMerchants = new Set<string>(
+    subs.map(s => normalizeOverrideKey(s.merchant)).filter(Boolean)
+  );
 
   // Pre-index pending transactions for O(1) matching
   const pendingTxns = allExistingTxns.filter(t => t.status === 'pending');
@@ -203,7 +241,11 @@ async function syncTransactions(parsed: ParsedTransaction[]): Promise<{
     }
     existingKeySet.add(dedupeKey);
 
-    const category = categorize(txn.merchant, txn.type, txn.rawBody);
+    const category = categorize(txn.merchant, txn.type, txn.rawBody, {
+      amount: txn.amount,
+      knownMerchantCategories,
+      subscriptionMerchants,
+    });
     const normAmount = normalizeAmount(txn.amount);
 
     txnsToInsert.push({

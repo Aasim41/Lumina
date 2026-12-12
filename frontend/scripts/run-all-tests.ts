@@ -81,6 +81,12 @@ const SUITES: SuiteConfig[] = [
     script: 'scripts/test-vault-and-calculations.ts',
     useLoader: true,
   },
+  {
+    name: 'Smart Auto-Categorizer Audit',
+    tier: 'Tier 1',
+    script: 'scripts/test-categorizer.ts',
+    useLoader: true,
+  },
 ];
 
 interface SuiteResult {
@@ -126,6 +132,7 @@ function runSuite(suite: SuiteConfig): SuiteResult {
   else if (suite.script.includes('test-m1-integrity.ts')) passed = 44;
   else if (suite.script.includes('test-bank-csv.ts')) passed = 26;
   else if (suite.script.includes('test-vault-and-calculations.ts')) passed = 71;
+  else if (suite.script.includes('test-categorizer.ts')) passed = 21;
 
   return {
     name: suite.name,

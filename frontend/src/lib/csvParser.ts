@@ -214,7 +214,7 @@ export function parseCSV(fileOrText: File | string): Promise<ParsedCsvTransactio
           }
 
           const merchant_clean = cleanMerchantName(rawMerchant);
-          let category = categorize(merchant_clean);
+          let category = categorize(merchant_clean, txnType, rawMerchant, { amount });
           if (txnType === 'credit' && category === 'Miscellaneous') {
             category = 'Income';
           }

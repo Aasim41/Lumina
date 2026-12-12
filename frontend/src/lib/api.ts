@@ -9,7 +9,7 @@
 import { db, generateId, nowISO, todayISO, toPaise, fromPaise, calcRoundUpPaise } from './db';
 import type { DBTransaction, DBUser } from './db';
 import { isAuthenticated, getUser } from './auth';
-import { categorize, recordCategoryCorrection } from './categorizer';
+import { categorizeWithHistory, recordCategoryCorrection } from './categorizer';
 import { cleanMerchantName, normalizeAmount } from './cleaner';
 import { forecastSpending } from './forecaster';
 import { parseCSV } from './csvParser';
@@ -188,9 +188,9 @@ export const setVaultAutoSaveEnabled = (enabled: boolean): void => {
 };
 
 export const createTransaction = async (data: { date: string; merchant: string; amount: number; category?: string; type?: 'debit' | 'credit'; currency?: string; original_amount?: number; source?: string; sms_hash?: string }) => {
-  const merchantClean = cleanMerchantName(data.merchant);
-  const category = data.category || categorize(merchantClean, data.type);
   const normAmount = normalizeAmount(data.amount);
+  const merchantClean = cleanMerchantName(data.merchant);
+  const category = data.category || await categorizeWithHistory(merchantClean, data.type, data.merchant, normAmount);
   let userId: string | undefined;
   try {
     const u = await getLocalUser();
@@ -277,7 +277,12 @@ export const updateTransaction = async (id: string, data: any) => {
   invalidateTransactionCache();
   const existing = await db.transactions.get(id);
   if (existing && data.category && data.category !== existing.category) {
-    recordCategoryCorrection(existing.merchant_clean || existing.merchant_raw, data.category, existing.category);
+    recordCategoryCorrection(
+      existing.merchant_clean || existing.merchant_raw,
+      data.category,
+      existing.category,
+      existing.merchant_raw ? [existing.merchant_raw] : []
+    );
   }
   await db.transactions.update(id, data);
   const updated = await db.transactions.get(id);
