@@ -71,21 +71,28 @@ export const logout = async () => {
     localStorage.removeItem('lumina_categories');
     localStorage.removeItem('lumina_trends');
     localStorage.removeItem('lumina_subs');
+    localStorage.removeItem('lumina_subscriptions');
     localStorage.removeItem('lumina_transactions');
     localStorage.removeItem('token');
+    try {
+      sessionStorage.removeItem('lumina_nav_transition');
+      sessionStorage.removeItem('lumina_nav_history_stack');
+    } catch {}
 
     // Clear all IndexedDB tables
     try {
-      await db.users.clear();
-      await db.transactions.clear();
-      await db.subscriptions.clear();
-      await db.categoryBudgets.clear();
-      await db.wishlistItems.clear();
-      await db.splitBills.clear();
-      await db.splitMembers.clear();
-      await db.debts.clear();
-      await db.investments.clear();
-      await db.goals.clear();
+      await Promise.all([
+        db.users.clear(),
+        db.transactions.clear(),
+        db.subscriptions.clear(),
+        db.categoryBudgets.clear(),
+        db.wishlistItems.clear(),
+        db.splitBills.clear(),
+        db.splitMembers.clear(),
+        db.debts.clear(),
+        db.investments.clear(),
+        db.goals.clear(),
+      ]);
     } catch (e) {
       console.error('Failed to clear IndexedDB:', e);
     }

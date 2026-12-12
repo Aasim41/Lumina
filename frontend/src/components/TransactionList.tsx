@@ -10,8 +10,11 @@ import {
 import { cn } from '@/lib/utils';
 import { Spinner } from './ui/Spinner';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useHorizontalSwipe } from '@/hooks/useHorizontalSwipe';
+import { soundFX } from '@/lib/soundFx';
 
 const PAGE_SIZE = 60;
+const TYPE_TAB_ORDER: Array<'all' | 'debit' | 'credit'> = ['all', 'debit', 'credit'];
 
 interface Transaction {
   id: string;
@@ -77,6 +80,36 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
+  const [typeDir, setTypeDir] = useState<1 | -1>(1);
+
+  const switchFilterType = (next: 'all' | 'debit' | 'credit') => {
+    if (next === filterType) return;
+    setTypeDir(TYPE_TAB_ORDER.indexOf(next) > TYPE_TAB_ORDER.indexOf(filterType) ? 1 : -1);
+    setFilterType(next);
+    soundFX.playTap();
+  };
+
+  const innerListSwipe = useHorizontalSwipe({
+    stopPropagationOnTrigger: false,
+    onSwipeLeft: () => {
+      const idx = TYPE_TAB_ORDER.indexOf(filterType);
+      if (idx < TYPE_TAB_ORDER.length - 1) {
+        if (typeof window !== 'undefined') {
+          (window as any).__luminaInnerSwipeHandledAt = Date.now();
+        }
+        switchFilterType(TYPE_TAB_ORDER[idx + 1]);
+      }
+    },
+    onSwipeRight: () => {
+      const idx = TYPE_TAB_ORDER.indexOf(filterType);
+      if (idx > 0) {
+        if (typeof window !== 'undefined') {
+          (window as any).__luminaInnerSwipeHandledAt = Date.now();
+        }
+        switchFilterType(TYPE_TAB_ORDER[idx - 1]);
+      }
+    },
+  });
 
   const isTxnCredit = (t: Transaction) => t.type === 'credit' || ['Income', 'Salary', 'Refund'].includes(t.category);
 
@@ -258,41 +291,34 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
 
       {/* Filter Tabs & Advanced Controls */}
       <div className="flex items-center justify-between gap-2 mb-2">
-        {/* Type Filter Pills: All / Expense / Income */}
-        <div className="flex p-0.5 bg-white/5 border border-white/10 rounded-xl">
-          <button
-            type="button"
-            onClick={() => setFilterType('all')}
-            className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-all cursor-pointer ${
-              filterType === 'all'
-                ? 'bg-white/15 text-white shadow-sm'
-                : 'text-white/50 hover:text-white'
-            }`}
-          >
-            All
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterType('debit')}
-            className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-all cursor-pointer ${
-              filterType === 'debit'
-                ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30 shadow-sm'
-                : 'text-white/50 hover:text-white'
-            }`}
-          >
-            Expense
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilterType('credit')}
-            className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-all cursor-pointer ${
-              filterType === 'credit'
-                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shadow-sm'
-                : 'text-white/50 hover:text-white'
-            }`}
-          >
-            Income
-          </button>
+        {/* Type Filter Pills with Flowing Glider: All / Expense / Income */}
+        <div className="relative flex p-0.5 bg-white/5 border border-white/10 rounded-xl">
+          {[
+            { id: 'all' as const, label: 'All', activeClass: 'text-white', pillClass: 'bg-white/15 border border-white/20' },
+            { id: 'debit' as const, label: 'Expense', activeClass: 'text-rose-300', pillClass: 'bg-rose-500/20 border border-rose-500/35' },
+            { id: 'credit' as const, label: 'Income', activeClass: 'text-emerald-300', pillClass: 'bg-emerald-500/20 border border-emerald-500/35' },
+          ].map(tab => {
+            const active = filterType === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => switchFilterType(tab.id)}
+                className={`relative z-10 px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer ${
+                  active ? tab.activeClass : 'text-white/50 hover:text-white'
+                }`}
+              >
+                {active && (
+                  <motion.div
+                    layoutId="tx-type-glider"
+                    transition={{ type: 'spring', stiffness: 430, damping: 32 }}
+                    className={`absolute inset-0 rounded-lg -z-10 ${tab.pillClass}`}
+                  />
+                )}
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
@@ -498,6 +524,23 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
         )}
       </div>
 
+      {/* Swipeable Transaction Groups (All <-> Expense <-> Income, passes edge swipes to Home/Budget) */}
+      <div
+        data-inner-swipe-left={filterType !== 'credit' ? 'true' : undefined}
+        data-inner-swipe-right={filterType !== 'all' ? 'true' : undefined}
+        onTouchStart={innerListSwipe.onTouchStart}
+        onTouchEnd={innerListSwipe.onTouchEnd}
+        className="space-y-3 min-h-[42vh]"
+      >
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={filterType}
+          initial={{ opacity: 0.4, x: typeDir * 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0.4, x: typeDir * -20 }}
+          transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+          className="space-y-3"
+        >
       {/* Empty State */}
       {filtered.length === 0 ? (
         <div className="text-center p-10 bg-[#111114] border border-white/[0.07] rounded-2xl mt-4">
@@ -663,6 +706,9 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
           </button>
         </div>
       )}
+        </motion.div>
+      </AnimatePresence>
+      </div>
     </div>
   );
 }

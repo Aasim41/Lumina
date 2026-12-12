@@ -264,7 +264,72 @@ html, body {
   border-radius: 1rem;
   z-index: 1;
   pointer-events: none;
-  transition: transform 0.28s cubic-bezier(0.25, 1, 0.5, 1), background-color 0.2s ease;
+  overflow: hidden;
+  will-change: transform;
+  transition:
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.25s ease,
+    box-shadow 0.28s ease;
+}
+
+.glass-glider::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.22) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.glass-glider-flowing::after {
+  animation: navGliderFlow 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes navGliderFlow {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+@keyframes navSlideFromRight {
+  0% {
+    opacity: 0.72;
+    transform: translate3d(26px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes navSlideFromLeft {
+  0% {
+    opacity: 0.72;
+    transform: translate3d(-26px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.nav-flow-enter-right {
+  animation: navSlideFromRight 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nav-flow-enter-left {
+  animation: navSlideFromLeft 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 

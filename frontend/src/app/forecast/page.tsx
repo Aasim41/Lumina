@@ -13,7 +13,12 @@ import { ArrowLeft } from 'lucide-react';
 
 export default function ForecastPage() {
   const pageRef = useRef<HTMLDivElement>(null);
-  const { forecast, loading } = useExpenseData();
+  const { forecast, loading } = useExpenseData({
+    includeForecast: true,
+    includeCategories: false,
+    includeTrends: false,
+    includeSubscriptions: false,
+  });
 
   usePageEntrance(pageRef, { enabled: !loading });
 

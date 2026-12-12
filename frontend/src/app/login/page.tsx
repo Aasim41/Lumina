@@ -110,8 +110,21 @@ export default function LoginPage() {
             </button>
             <p className="text-[11px] text-slate-500 text-center mt-1">
               By continuing, you agree to Lumina&apos;s{' '}
-              <a href="/terms/" className="underline hover:text-slate-300">Terms</a> &amp;{' '}
-              <a href="/privacy/" className="underline hover:text-slate-300">Privacy Policy</a>
+              <a
+                href="/terms/"
+                onClick={(e) => { e.preventDefault(); appNavigate('/terms'); }}
+                className="underline hover:text-slate-300"
+              >
+                Terms
+              </a>{' '}
+              &amp;{' '}
+              <a
+                href="/privacy/"
+                onClick={(e) => { e.preventDefault(); appNavigate('/privacy'); }}
+                className="underline hover:text-slate-300"
+              >
+                Privacy Policy
+              </a>
             </p>
           </form>
         )}

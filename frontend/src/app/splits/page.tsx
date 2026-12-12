@@ -12,6 +12,7 @@ import { splitPaiseEqually } from '@/lib/db';
 import { soundFX } from '@/lib/soundFx';
 import { useAuth } from '@/hooks/useAuth';
 import { usePageEntrance } from '@/hooks/usePageEntrance';
+import { useHorizontalSwipe } from '@/hooks/useHorizontalSwipe';
 import confetti from 'canvas-confetti';
 import toast from 'react-hot-toast';
 
@@ -19,9 +20,26 @@ export default function SplitsPage() {
   const pageRef = useRef<HTMLDivElement>(null);
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<'balances' | 'activity'>('balances');
+  const [tabDir, setTabDir] = useState<1 | -1>(1);
   const [splits, setSplits] = useState<any[]>([]);
   const [balances, setBalances] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const switchSplitsTab = (next: 'balances' | 'activity') => {
+    if (next === activeTab) return;
+    setTabDir(next === 'activity' ? 1 : -1);
+    setActiveTab(next);
+    soundFX.playTap();
+  };
+
+  const swipeHandlers = useHorizontalSwipe({
+    onSwipeLeft: () => {
+      if (activeTab === 'balances') switchSplitsTab('activity');
+    },
+    onSwipeRight: () => {
+      if (activeTab === 'activity') switchSplitsTab('balances');
+    },
+  });
 
   usePageEntrance(pageRef, { enabled: !loading, replayKey: activeTab });
   
@@ -179,37 +197,63 @@ export default function SplitsPage() {
               </button>
             </div>
 
-            {/* Segmented Tabs */}
-            <div className="flex p-1 bg-[#111114] border border-white/[0.07] rounded-xl mb-5">
+            {/* Segmented Tabs with Flowing Glider */}
+            <div className="relative flex p-1 bg-[#111114] border border-white/[0.07] rounded-xl mb-5">
               <button
-                onClick={() => setActiveTab('balances')}
-                className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors ${
-                  activeTab === 'balances'
-                    ? 'bg-emerald-500 text-slate-950'
-                    : 'text-slate-400 hover:text-white'
+                type="button"
+                onClick={() => switchSplitsTab('balances')}
+                className={`relative z-10 flex-1 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                  activeTab === 'balances' ? 'text-slate-950' : 'text-slate-400 hover:text-white'
                 }`}
               >
+                {activeTab === 'balances' && (
+                  <motion.div
+                    layoutId="splits-tab-glider"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 bg-emerald-500 rounded-lg -z-10"
+                  />
+                )}
                 Balances ({balances.length})
               </button>
               <button
-                onClick={() => setActiveTab('activity')}
-                className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-colors ${
-                  activeTab === 'activity'
-                    ? 'bg-emerald-500 text-slate-950'
-                    : 'text-slate-400 hover:text-white'
+                type="button"
+                onClick={() => switchSplitsTab('activity')}
+                className={`relative z-10 flex-1 py-2 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                  activeTab === 'activity' ? 'text-slate-950' : 'text-slate-400 hover:text-white'
                 }`}
               >
+                {activeTab === 'activity' && (
+                  <motion.div
+                    layoutId="splits-tab-glider"
+                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    className="absolute inset-0 bg-emerald-500 rounded-lg -z-10"
+                  />
+                )}
                 Recent Bills ({splits.length})
               </button>
             </div>
           </div>
 
-          {/* Content */}
-          <div className="px-5">
+          {/* Swipeable Content */}
+          <div
+            className="px-5 min-h-[52vh]"
+            data-no-swipe="true"
+            onTouchStart={swipeHandlers.onTouchStart}
+            onTouchEnd={swipeHandlers.onTouchEnd}
+          >
             {loading ? (
               <div className="text-center py-12 text-xs text-slate-400">Loading...</div>
-            ) : activeTab === 'balances' ? (
-              <div className="space-y-3">
+            ) : (
+              <AnimatePresence mode="wait" initial={false}>
+                {activeTab === 'balances' ? (
+                  <motion.div
+                    key="balances"
+                    initial={{ opacity: 0, x: tabDir * 24 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: tabDir * -24 }}
+                    transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                    className="space-y-3"
+                  >
                 {balances.length === 0 ? (
                   <div className="text-center py-12 bg-[#111114] border border-white/[0.07] rounded-2xl p-6">
                     <Users className="w-10 h-10 text-slate-500 mx-auto mb-3" />
@@ -261,9 +305,16 @@ export default function SplitsPage() {
                     );
                   })
                 )}
-              </div>
-            ) : (
-              <div className="space-y-4">
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="activity"
+                    initial={{ opacity: 0, x: tabDir * 24 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: tabDir * -24 }}
+                    transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                    className="space-y-4"
+                  >
                 {splits.length === 0 ? (
                   <div className="text-center py-16 text-white/40 text-xs">No split bill activity yet.</div>
                 ) : (
@@ -360,7 +411,9 @@ export default function SplitsPage() {
                     </div>
                   ))
                 )}
-              </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             )}
           </div>
         </div>

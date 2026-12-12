@@ -836,7 +836,7 @@ export const createGoal = async (data: { name: string; target_amount: number; ta
     target_amount: data.target_amount,
     saved_amount: 0,
     target_date: data.target_date,
-    icon: data.icon || '🎯',
+    icon: data.icon || 'target',
     created_at: nowISO(),
   };
   await db.goals.add(goal);

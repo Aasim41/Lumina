@@ -21,6 +21,7 @@ import { TodaySpendingCard } from '@/components/TodaySpendingCard';
 import { HeroSpotlightBanner } from '@/components/HeroSpotlightBanner';
 import { PendingPaymentBanner } from '@/components/PendingPaymentBanner';
 import { LuminaLogo } from '@/components/LuminaLogo';
+import { GoalIcon } from '@/components/GoalIcon';
 import { Calendar, Trash2, Award, Plus, Rocket, Trophy, TrendingUp, Activity, Target, PiggyBank, Flame, RefreshCw, X, Settings, AlertTriangle, Bell, ArrowRight, Lock, MoreVertical, LogOut, Wallet, ChevronDown } from 'lucide-react';
 import { deleteSubscription, createSubscription, getTransactions, getAlerts, getGoals, updateUserProfile, autoDeductStealth } from '@/lib/api';
 import { getBudgetCycle } from '@/lib/analytics';
@@ -975,7 +976,8 @@ export default function Dashboard() {
                           <div key={goal.id}>
                             <div className="flex justify-between items-end mb-1.5 text-sm">
                               <span className="font-medium flex items-center gap-2 text-slate-200">
-                                <span>{goal.icon}</span> {goal.name}
+                                <GoalIcon icon={goal.icon} className="w-4 h-4 text-yellow-400 shrink-0" />
+                                <span>{goal.name}</span>
                               </span>
                               <span className="text-yellow-400 text-xs font-semibold">{progress.toFixed(0)}%</span>
                             </div>

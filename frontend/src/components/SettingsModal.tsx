@@ -54,6 +54,10 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
         last_budget_update: todayISO()
       });
       await refreshUser();
+      localStorage.removeItem('lumina_summary');
+      localStorage.removeItem('lumina_categories');
+      localStorage.removeItem('lumina_trends');
+      localStorage.removeItem('lumina_subscriptions');
       window.dispatchEvent(new Event('lumina_refresh_data'));
       soundFX.playSuccess();
       toast.success('Budget updated! Recalculating...', { id: toastId });
@@ -74,6 +78,10 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
       await updateUserProfile({ preferred_currency: newCurrency });
       localStorage.setItem('preferred_currency', newCurrency);
       await refreshUser();
+      localStorage.removeItem('lumina_summary');
+      localStorage.removeItem('lumina_categories');
+      localStorage.removeItem('lumina_trends');
+      localStorage.removeItem('lumina_transactions');
       soundFX.playSuccess();
       toast.success(`Currency changed to ${newCurrency}`, { id: toastId });
       window.location.reload();
@@ -131,7 +139,7 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
       await db.delete();
       localStorage.clear();
       toast.success('All data wiped successfully.');
-      window.location.href = '/login';
+      appNavigate('/login', { replace: true });
     } catch {
       toast.error('Failed to wipe data');
     }

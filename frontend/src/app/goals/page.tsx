@@ -12,6 +12,7 @@ import { soundFX } from '@/lib/soundFx';
 import toast from 'react-hot-toast';
 import { Spinner } from '@/components/ui/Spinner';
 import { Button } from '@/components/ui/Button';
+import { GoalIcon, GOAL_ICON_OPTIONS } from '@/components/GoalIcon';
 
 export default function GoalsPage() {
   const pageRef = useRef<HTMLDivElement>(null);
@@ -106,8 +107,8 @@ export default function GoalsPage() {
                 >
                   <div className="flex justify-between items-start mb-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-11 h-11 rounded-xl bg-[#18181C] flex items-center justify-center text-xl">
-                        {goal.icon || '🎯'}
+                      <div className="w-11 h-11 rounded-xl bg-yellow-400/10 border border-yellow-400/20 flex items-center justify-center">
+                        <GoalIcon icon={goal.icon} className="w-5 h-5 text-yellow-400" />
                       </div>
                       <div>
                         <h3 className="text-base font-semibold text-white">{goal.name}</h3>
@@ -204,10 +205,8 @@ function AddGoalModal({ isOpen, onClose, onSuccess }: { isOpen: boolean; onClose
   const [name, setName] = useState('');
   const [targetAmount, setTargetAmount] = useState('');
   const [targetDate, setTargetDate] = useState('');
-  const [icon, setIcon] = useState('🎯');
+  const [icon, setIcon] = useState('target');
   const [loading, setLoading] = useState(false);
-
-  const icons = ['🎯', '🚗', '🏠', '📱', '✈️', '💻', '🎓', '💍', '🏋️', '📷', '🎮', '🏍️', '🎸', '🎨', '🏖️'];
 
   if (!isOpen) return null;
 
@@ -228,7 +227,7 @@ function AddGoalModal({ isOpen, onClose, onSuccess }: { isOpen: boolean; onClose
       setName('');
       setTargetAmount('');
       setTargetDate('');
-      setIcon('🎯');
+      setIcon('target');
     } catch (error) {
       toast.error('Failed to create goal');
     } finally {
@@ -247,18 +246,21 @@ function AddGoalModal({ isOpen, onClose, onSuccess }: { isOpen: boolean; onClose
         
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-text-secondary mb-1">Icon</label>
-            <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-              {icons.map(i => (
+            <label className="block text-sm font-medium text-text-secondary mb-1.5">Icon</label>
+            <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide" data-no-swipe="true">
+              {GOAL_ICON_OPTIONS.map(({ id, label, Icon }) => (
                 <button
-                  key={i}
+                  key={id}
                   type="button"
-                  onClick={() => setIcon(i)}
-                  className={`w-10 h-10 flex-shrink-0 rounded-xl text-xl flex items-center justify-center transition-colors ${
-                    icon === i ? 'bg-emerald-500/30 border-emerald-500 border' : 'bg-white/5 border border-transparent'
+                  title={label}
+                  onClick={() => setIcon(id)}
+                  className={`w-10 h-10 flex-shrink-0 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                    icon === id
+                      ? 'bg-yellow-400/20 border-yellow-400 text-yellow-300 border'
+                      : 'bg-white/5 border border-white/[0.06] text-slate-300 hover:text-white'
                   }`}
                 >
-                  {i}
+                  <Icon className="w-4 h-4" />
                 </button>
               ))}
             </div>
@@ -319,6 +321,9 @@ function ContributeModal({ isOpen, onClose, onSuccess, goal }: { isOpen: boolean
 
   if (!isOpen) return null;
 
+  const currentSaved = Number(goal.saved_amount ?? goal.current_amount ?? 0) || 0;
+  const remainingNeeded = Math.max(0, (Number(goal.target_amount) || 0) - currentSaved);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -344,7 +349,9 @@ function ContributeModal({ isOpen, onClose, onSuccess, goal }: { isOpen: boolean
       >
         <h2 className="text-xl font-display font-bold text-white mb-2 text-center">Add to {goal.name}</h2>
         <p className="text-sm text-center text-text-secondary mb-6">
-          You need {formatCurrency(goal.target_amount - goal.current_amount)} more to reach your target.
+          {remainingNeeded > 0
+            ? `You need ${formatCurrency(remainingNeeded)} more to reach your target.`
+            : 'Goal target reached! Any extra boosts your savings.'}
         </p>
         
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -356,11 +363,10 @@ function ContributeModal({ isOpen, onClose, onSuccess, goal }: { isOpen: boolean
                 type="number"
                 required
                 min="1"
-                max={goal.target_amount - goal.current_amount}
                 value={amount}
                 onChange={e => setAmount(e.target.value)}
                 placeholder="1000"
-                className="w-full bg-surface border border-white/10 rounded-xl pl-8 pr-4 py-3 text-text-primary focus:outline-none focus:ring-2 focus:ring-emerald-500 font-semibold text-lg"
+                className="w-full bg-surface border border-white/10 rounded-xl pl-8 pr-4 py-3 text-text-primary focus:outline-none focus:ring-2 focus:ring-yellow-400 font-semibold text-lg"
               />
             </div>
           </div>

@@ -19,6 +19,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useExpenseData } from '@/hooks/useExpenseData';
 import { getRoast, getCurrencyRates } from '@/lib/api';
 import { soundFX } from '@/lib/soundFx';
+import { useHorizontalSwipe } from '@/hooks/useHorizontalSwipe';
 import { RoastModal } from './RoastModal';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -102,6 +103,23 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
     enabled: isOpen,
   });
   const [roastMessage, setRoastMessage] = useState<string | null>(null);
+
+  const entrySwipe = useHorizontalSwipe({
+    onSwipeLeft: () => {
+      if (txnType === 'debit') {
+        setTxnType('credit');
+        setCategory('Income');
+        soundFX.playTap();
+      }
+    },
+    onSwipeRight: () => {
+      if (txnType === 'credit') {
+        setTxnType('debit');
+        setCategory('');
+        soundFX.playTap();
+      }
+    },
+  });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -208,6 +226,9 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 100 }}
                 transition={{ type: "spring", damping: 25, stiffness: 300 }}
+                data-no-swipe="true"
+                onTouchStart={entrySwipe.onTouchStart}
+                onTouchEnd={entrySwipe.onTouchEnd}
                 className="w-full max-w-md bg-[#111114] p-6 pt-5 rounded-t-3xl border border-white/[0.08] border-b-0 shadow-2xl pointer-events-auto max-h-[85vh] overflow-y-auto"
               >
                 <div className="flex justify-between items-center mb-4">
@@ -241,29 +262,39 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
                   </div>
                 </div>
 
-                {/* Expense vs Income Toggle */}
-                <div className="flex p-1 bg-black/40 border border-white/10 rounded-2xl mb-4">
+                {/* Expense vs Income Toggle with Flowing Glider */}
+                <div className="relative flex p-1 bg-black/40 border border-white/10 rounded-2xl mb-4">
                   <button
                     type="button"
-                    onClick={() => { setTxnType('debit'); setCategory(''); }}
-                    className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                      txnType === 'debit' 
-                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/30 shadow-sm' 
-                        : 'text-white/60 hover:text-white'
+                    onClick={() => { setTxnType('debit'); setCategory(''); soundFX.playTap(); }}
+                    className={`relative z-10 flex-1 py-2 text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
+                      txnType === 'debit' ? 'text-rose-300' : 'text-white/60 hover:text-white'
                     }`}
                   >
+                    {txnType === 'debit' && (
+                      <motion.div
+                        layoutId="entry-type-glider"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 bg-rose-500/20 border border-rose-500/35 rounded-xl -z-10"
+                      />
+                    )}
                     <ArrowUpRight className="w-3.5 h-3.5" />
                     <span>Expense (Debit)</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setTxnType('credit'); setCategory('Income'); }}
-                    className={`flex-1 py-2 text-xs font-semibold rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                      txnType === 'credit' 
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shadow-sm' 
-                        : 'text-white/60 hover:text-white'
+                    onClick={() => { setTxnType('credit'); setCategory('Income'); soundFX.playTap(); }}
+                    className={`relative z-10 flex-1 py-2 text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
+                      txnType === 'credit' ? 'text-emerald-300' : 'text-white/60 hover:text-white'
                     }`}
                   >
+                    {txnType === 'credit' && (
+                      <motion.div
+                        layoutId="entry-type-glider"
+                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 bg-emerald-500/20 border border-emerald-500/35 rounded-xl -z-10"
+                      />
+                    )}
                     <ArrowDownLeft className="w-3.5 h-3.5" />
                     <span>Income (Credit)</span>
                   </button>

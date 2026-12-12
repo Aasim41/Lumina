@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { getWrapUp } from '@/lib/api';
 import { formatCurrency, appNavigate, appBack } from '@/lib/utils';
+import { useHorizontalSwipe } from '@/hooks/useHorizontalSwipe';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 
@@ -273,8 +274,17 @@ export default function WrapUpPage() {
     if (currentSlide > 0) setCurrentSlide(c => c - 1);
   };
 
+  const slideSwipe = useHorizontalSwipe({
+    onSwipeLeft: nextSlide,
+    onSwipeRight: prevSlide,
+  });
+
   return (
-    <div className={`fixed inset-0 z-[200] overflow-hidden transition-colors duration-700 ${slides[currentSlide].bg} select-none safe-pb`}>
+    <div
+      onTouchStart={slideSwipe.onTouchStart}
+      onTouchEnd={slideSwipe.onTouchEnd}
+      className={`fixed inset-0 z-[200] overflow-hidden transition-colors duration-700 ${slides[currentSlide].bg} select-none safe-pb`}
+    >
       {/* Top Progress Bars */}
       <div 
         className="absolute left-4 right-4 flex gap-1.5 z-20"

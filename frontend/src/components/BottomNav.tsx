@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { 
@@ -46,6 +46,8 @@ export function BottomNav() {
   const pathname = usePathname() || '/';
   const [moreOpen, setMoreOpen] = useState(false);
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
+  const [gliderFlowing, setGliderFlowing] = useState(false);
+  const gliderRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleOpenAdd = () => setIsAddExpenseOpen(true);
@@ -104,20 +106,118 @@ export function BottomNav() {
 
   const activeStyle = GLIDER_STYLES[activeIndex] || GLIDER_STYLES[0];
 
+  const getIndexForPath = useCallback((path: string): number => {
+    if (path === '/') return 0;
+    if (path.startsWith('/transactions')) return 1;
+    if (path.startsWith('/budget')) return 3;
+    if (MORE_TABS.some(t => path.startsWith(t.path))) return 4;
+    return activeIndex;
+  }, [activeIndex]);
+
+  const navigateWithFlow = useCallback((href: string, targetPath: string, viaSwipe: boolean = false) => {
+    const toIndex = getIndexForPath(targetPath);
+    const dir: -1 | 1 = toIndex >= activeIndex ? 1 : -1;
+
+    if (typeof window !== 'undefined') {
+      try {
+        sessionStorage.setItem(
+          'lumina_nav_transition',
+          JSON.stringify({
+            fromIndex: activeIndex,
+            toIndex,
+            dir,
+            viaSwipe,
+            ts: Date.now(),
+          })
+        );
+      } catch {}
+    }
+
+    if (gliderRef.current) {
+      setGliderFlowing(true);
+      gliderRef.current.style.transition =
+        'transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s ease, box-shadow 0.22s ease';
+      gliderRef.current.style.transform = `translateX(${toIndex * 100}%) scaleX(1.06)`;
+    }
+
+    if (viaSwipe && typeof document !== 'undefined') {
+      const mainEl = document.querySelector('main');
+      if (mainEl) {
+        mainEl.style.transition = 'transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease';
+        mainEl.style.transform = `translate3d(${dir > 0 ? -18 : 18}px, 0, 0)`;
+        mainEl.style.opacity = '0.78';
+      }
+      window.setTimeout(() => appNavigate(href), 95);
+    } else {
+      appNavigate(href);
+    }
+  }, [activeIndex, getIndexForPath]);
+
+  // Animate navbar glider smoothly across route loads & slide incoming screen
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined' || !gliderRef.current) return;
+    let parsed: { fromIndex?: number; toIndex?: number; dir?: number; viaSwipe?: boolean; ts?: number } | null = null;
+    try {
+      const raw = sessionStorage.getItem('lumina_nav_transition');
+      if (raw) {
+        parsed = JSON.parse(raw);
+        sessionStorage.removeItem('lumina_nav_transition');
+      }
+    } catch {}
+
+    const gliderEl = gliderRef.current;
+    if (!parsed || !parsed.ts || Date.now() - parsed.ts > 2000 || parsed.fromIndex === undefined || parsed.fromIndex === activeIndex) {
+      gliderEl.style.transform = `translateX(${activeIndex * 100}%)`;
+      return;
+    }
+
+    const fromIdx = parsed.fromIndex;
+    const dir = parsed.dir ?? (activeIndex >= fromIdx ? 1 : -1);
+
+    // Position glider at previous tab on frame 0, then flow smoothly to active tab
+    gliderEl.style.transition = 'none';
+    gliderEl.style.transform = `translateX(${fromIdx * 100}%) scaleX(1.08)`;
+    setGliderFlowing(true);
+
+    if (parsed.viaSwipe) {
+      const mainEl = document.querySelector('main');
+      if (mainEl) {
+        const cls = dir > 0 ? 'nav-flow-enter-right' : 'nav-flow-enter-left';
+        mainEl.classList.add(cls);
+        window.setTimeout(() => mainEl.classList.remove(cls), 320);
+      }
+    }
+
+    const rafId = requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (!gliderRef.current) return;
+        gliderRef.current.style.transition =
+          'transform 0.44s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, box-shadow 0.25s ease';
+        gliderRef.current.style.transform = `translateX(${activeIndex * 100}%) scaleX(1)`;
+      });
+    });
+
+    const clearTimer = window.setTimeout(() => setGliderFlowing(false), 560);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.clearTimeout(clearTimer);
+    };
+  }, [activeIndex]);
+
   const handleTabClick = (e: React.MouseEvent, href: string, path: string) => {
     e.preventDefault();
     if ((normalizedPath === '/' && path === '/') || (path !== '/' && normalizedPath === path)) {
       return;
     }
-    appNavigate(href);
+    navigateWithFlow(href, path, false);
   };
 
   // Horizontal swipe navigation between Home <-> Expenses <-> Budget
   useEffect(() => {
-    const PRIMARY_TABS: Array<{ path: string; href: string }> = [
-      { path: '/', href: '/' },
-      { path: '/transactions', href: '/transactions/' },
-      { path: '/budget', href: '/budget/' },
+    const PRIMARY_TABS: Array<{ path: string; href: string; navIndex: number }> = [
+      { path: '/', href: '/', navIndex: 0 },
+      { path: '/transactions', href: '/transactions/', navIndex: 1 },
+      { path: '/budget', href: '/budget/', navIndex: 3 },
     ];
 
     const currentIdx = PRIMARY_TABS.findIndex(t =>
@@ -129,6 +229,7 @@ export function BottomNav() {
     let startY = 0;
     let startTime = 0;
     let tracking = false;
+    let draggingHorizontal = false;
 
     const hasHorizontalScrollAncestor = (el: HTMLElement | null): boolean => {
       let cur: HTMLElement | null = el;
@@ -145,33 +246,84 @@ export function BottomNav() {
       return false;
     };
 
+    const resetGlider = () => {
+      if (!gliderRef.current) return;
+      gliderRef.current.style.transition = 'transform 0.34s cubic-bezier(0.22, 1, 0.36, 1)';
+      gliderRef.current.style.transform = `translateX(${activeIndex * 100}%) scaleX(1)`;
+    };
+
     const onTouchStart = (e: TouchEvent) => {
       if (moreOpen || isAddExpenseOpen || e.touches.length !== 1) {
         tracking = false;
+        draggingHorizontal = false;
         return;
       }
       if (document.querySelector('[role="dialog"], .fixed.inset-0')) {
         tracking = false;
+        draggingHorizontal = false;
         return;
       }
       const target = e.target as HTMLElement | null;
       if (!target) return;
       if (target.closest('input, textarea, select, canvas, [data-no-swipe]')) {
         tracking = false;
+        draggingHorizontal = false;
         return;
       }
       if (hasHorizontalScrollAncestor(target)) {
         tracking = false;
+        draggingHorizontal = false;
         return;
       }
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
       startTime = Date.now();
       tracking = true;
+      draggingHorizontal = false;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!tracking || e.touches.length !== 1 || !gliderRef.current) return;
+      const dx = e.touches[0].clientX - startX;
+      const dy = e.touches[0].clientY - startY;
+
+      if (!draggingHorizontal) {
+        if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
+          tracking = false;
+          return;
+        }
+        if (Math.abs(dx) >= 14 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+          draggingHorizontal = true;
+        } else {
+          return;
+        }
+      }
+
+      // Preview glider motion live toward adjacent primary tab while dragging
+      const swipeEl = e.target as HTMLElement | null;
+      if (dx < 0 && swipeEl?.closest?.('[data-inner-swipe-left="true"]')) return;
+      if (dx > 0 && swipeEl?.closest?.('[data-inner-swipe-right="true"]')) return;
+
+      const goingNext = dx < 0 && currentIdx < PRIMARY_TABS.length - 1;
+      const goingPrev = dx > 0 && currentIdx > 0;
+      if (!goingNext && !goingPrev) return;
+
+      const targetTab = goingNext ? PRIMARY_TABS[currentIdx + 1] : PRIMARY_TABS[currentIdx - 1];
+      const progress = Math.min(Math.abs(dx) / 140, 0.9);
+      const previewIdx = activeIndex + (targetTab.navIndex - activeIndex) * progress;
+      const stretch = 1 + Math.sin(progress * Math.PI) * 0.14;
+
+      gliderRef.current.style.transition = 'none';
+      gliderRef.current.style.transform = `translateX(${previewIdx * 100}%) scaleX(${stretch.toFixed(3)})`;
     };
 
     const onTouchEnd = (e: TouchEvent) => {
-      if (!tracking || e.changedTouches.length !== 1) return;
+      const wasDragging = draggingHorizontal;
+      draggingHorizontal = false;
+      if (!tracking || e.changedTouches.length !== 1) {
+        if (wasDragging) resetGlider();
+        return;
+      }
       tracking = false;
 
       const endX = e.changedTouches[0].clientX;
@@ -181,25 +333,45 @@ export function BottomNav() {
       const dt = Date.now() - startTime;
 
       if (dt > 650 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) {
+        if (wasDragging) resetGlider();
+        return;
+      }
+
+      if (Date.now() - ((window as any).__luminaInnerSwipeHandledAt || 0) < 120) {
+        if (wasDragging) resetGlider();
         return;
       }
 
       if (dx < 0 && currentIdx < PRIMARY_TABS.length - 1) {
         soundFX.playTap();
-        appNavigate(PRIMARY_TABS[currentIdx + 1].href);
+        const nextTab = PRIMARY_TABS[currentIdx + 1];
+        navigateWithFlow(nextTab.href, nextTab.path, true);
       } else if (dx > 0 && currentIdx > 0) {
         soundFX.playTap();
-        appNavigate(PRIMARY_TABS[currentIdx - 1].href);
+        const prevTab = PRIMARY_TABS[currentIdx - 1];
+        navigateWithFlow(prevTab.href, prevTab.path, true);
+      } else if (wasDragging) {
+        resetGlider();
       }
     };
 
+    const onTouchCancel = () => {
+      if (draggingHorizontal) resetGlider();
+      tracking = false;
+      draggingHorizontal = false;
+    };
+
     window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
     window.addEventListener('touchend', onTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', onTouchCancel, { passive: true });
     return () => {
       window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('touchcancel', onTouchCancel);
     };
-  }, [normalizedPath, moreOpen, isAddExpenseOpen]);
+  }, [normalizedPath, activeIndex, moreOpen, isAddExpenseOpen, navigateWithFlow]);
 
 
 
@@ -348,7 +520,8 @@ export function BottomNav() {
 
           {/* Animated Glider Indicator */}
           <div 
-            className="glass-glider pointer-events-none"
+            ref={gliderRef}
+            className={`glass-glider pointer-events-none ${gliderFlowing ? 'glass-glider-flowing' : ''}`}
             style={{
               transform: `translateX(${activeIndex * 100}%)`,
               backgroundColor: activeStyle.bg,

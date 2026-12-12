@@ -6,6 +6,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { updateUserProfile } from '@/lib/api';
 import { AuthGuard } from '@/components/AuthGuard';
 import { useAuth } from '@/hooks/useAuth';
+import { useHorizontalSwipe } from '@/hooks/useHorizontalSwipe';
+import { soundFX } from '@/lib/soundFx';
 import { appNavigate, appBack } from '@/lib/utils';
 import { Camera, Check, Sparkles, ChevronRight, ChevronDown, ArrowLeft, User, Palette, SlidersHorizontal } from 'lucide-react';
 
@@ -152,6 +154,21 @@ export default function CreateAvatarPage() {
   const [saving, setSaving] = useState(false);
   const [gender, setGender] = useState<'male' | 'female'>('male');
   const [mode, setMode] = useState<Mode>('preset');
+
+  const modeSwipe = useHorizontalSwipe({
+    onSwipeLeft: () => {
+      if (mode === 'preset') {
+        setMode('custom');
+        soundFX.playTap();
+      }
+    },
+    onSwipeRight: () => {
+      if (mode === 'custom') {
+        setMode('preset');
+        soundFX.playTap();
+      }
+    },
+  });
 
   // Track which sections are expanded
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -321,36 +338,81 @@ export default function CreateAvatarPage() {
           </motion.div>
         </div>
 
-        {/* Gender Tabs */}
-        <div className="flex justify-center gap-3 px-6 mb-3">
-          <button onClick={() => setGender('male')}
-            className={`flex-1 py-2.5 rounded-full text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${gender === 'male' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/40' : 'bg-[#141418] text-slate-400 border border-white/[0.08]'}`}>
+        {/* Gender Tabs with Flowing Glider */}
+        <div className="relative flex p-1 mx-6 mb-3 bg-[#141418] border border-white/[0.08] rounded-full">
+          <button
+            type="button"
+            onClick={() => { setGender('male'); soundFX.playTap(); }}
+            className={`relative z-10 flex-1 py-2 rounded-full text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${gender === 'male' ? 'text-blue-400' : 'text-slate-400 hover:text-white'}`}
+          >
+            {gender === 'male' && (
+              <motion.div
+                layoutId="avatar-gender-glider"
+                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                className="absolute inset-0 bg-blue-500/20 border border-blue-500/40 rounded-full -z-10"
+              />
+            )}
             <User className="w-4 h-4" />
             <span>Male</span>
           </button>
-          <button onClick={() => setGender('female')}
-            className={`flex-1 py-2.5 rounded-full text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${gender === 'female' ? 'bg-pink-500/20 text-pink-400 border border-pink-500/40' : 'bg-[#141418] text-slate-400 border border-white/[0.08]'}`}>
+          <button
+            type="button"
+            onClick={() => { setGender('female'); soundFX.playTap(); }}
+            className={`relative z-10 flex-1 py-2 rounded-full text-sm font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${gender === 'female' ? 'text-pink-400' : 'text-slate-400 hover:text-white'}`}
+          >
+            {gender === 'female' && (
+              <motion.div
+                layoutId="avatar-gender-glider"
+                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                className="absolute inset-0 bg-pink-500/20 border border-pink-500/40 rounded-full -z-10"
+              />
+            )}
             <User className="w-4 h-4" />
             <span>Female</span>
           </button>
         </div>
 
-        {/* Mode Tabs */}
-        <div className="flex justify-center gap-2 px-6 mb-4">
-          <button onClick={() => setMode('preset')}
-            className={`px-5 py-2 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${mode === 'preset' ? 'bg-white/10 text-white border border-white/20' : 'text-slate-400 hover:text-white'}`}>
+        {/* Mode Tabs with Flowing Glider */}
+        <div className="relative flex p-1 mx-auto mb-4 bg-[#141418] border border-white/[0.08] rounded-full">
+          <button
+            type="button"
+            onClick={() => { setMode('preset'); soundFX.playTap(); }}
+            className={`relative z-10 px-5 py-2 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${mode === 'preset' ? 'text-white' : 'text-slate-400 hover:text-white'}`}
+          >
+            {mode === 'preset' && (
+              <motion.div
+                layoutId="avatar-mode-glider"
+                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                className="absolute inset-0 bg-white/15 border border-white/20 rounded-full -z-10"
+              />
+            )}
             <Palette className="w-3.5 h-3.5" />
             <span>Presets</span>
           </button>
-          <button onClick={() => setMode('custom')}
-            className={`px-5 py-2 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${mode === 'custom' ? 'bg-white/10 text-white border border-white/20' : 'text-slate-400 hover:text-white'}`}>
+          <button
+            type="button"
+            onClick={() => { setMode('custom'); soundFX.playTap(); }}
+            className={`relative z-10 px-5 py-2 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${mode === 'custom' ? 'text-white' : 'text-slate-400 hover:text-white'}`}
+          >
+            {mode === 'custom' && (
+              <motion.div
+                layoutId="avatar-mode-glider"
+                transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                className="absolute inset-0 bg-white/15 border border-white/20 rounded-full -z-10"
+              />
+            )}
             <SlidersHorizontal className="w-3.5 h-3.5" />
             <span>Customize</span>
           </button>
         </div>
 
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto px-5 pb-32">
+        {/* Swipeable Content */}
+        <div
+          className="flex-1 overflow-y-auto px-5 pb-32"
+          data-no-swipe="true"
+          onTouchStart={modeSwipe.onTouchStart}
+          onTouchEnd={modeSwipe.onTouchEnd}
+        >
           {mode === 'preset' ? (
             <div>
               <Section title="Choose Your Look">
