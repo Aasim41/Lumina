@@ -108,60 +108,118 @@ export async function scheduleSubscriptionReminders(subscriptions: any[], curren
   }
 }
 
+function nextScheduledSlot(hour: number, minute: number, now: Date): { at: Date; isToday: boolean } {
+  const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute, 0, 0);
+  const isToday = target.getTime() > now.getTime() + 60_000;
+  if (!isToday) {
+    target.setDate(target.getDate() + 1);
+  }
+  return { at: target, isToday };
+}
+
 export async function scheduleDailyEveningRecap(spentToday: number = 0, dailyAllowance: number = 1000, txCount: number = 0) {
   try {
     const { display } = await LocalNotifications.checkPermissions();
     if (display !== 'granted') return;
 
-    // Check if recap for this exact spend state was already scheduled today to avoid churn
-    const todayStr = toLocalDateStr(new Date());
-    const recapStateKey = `recap_${todayStr}_${Math.round(spentToday)}_${Math.round(dailyAllowance)}_${txCount}`;
+    const now = new Date();
+    const todayStr = toLocalDateStr(now);
+    const morningSlot = nextScheduledSlot(10, 0, now);   // 10:00 AM
+    const afternoonSlot = nextScheduledSlot(16, 0, now); // 4:00 PM
+    const eveningSlot = nextScheduledSlot(21, 0, now);   // 9:00 PM
+
+    // Include scheduled slot dates so rollover across 10am / 4pm / 9pm refreshes messages cleanly
+    const recapStateKey = [
+      'checkins',
+      todayStr,
+      Math.round(spentToday),
+      Math.round(dailyAllowance),
+      txCount,
+      morningSlot.isToday ? 'm1' : 'm0',
+      afternoonSlot.isToday ? 'a1' : 'a0',
+      eveningSlot.isToday ? 'e1' : 'e0',
+    ].join('_');
+
     if (typeof window !== 'undefined' && localStorage.getItem('lumina_recap_key') === recapStateKey) {
       return;
     }
 
-    // Target 21:00 (9:00 PM) strictly in the future
-    const now = new Date();
-    const eveningDate = new Date();
-    eveningDate.setHours(21, 0, 0, 0);
-    // If it's already past 8:59 PM today, schedule for tomorrow's 9 PM
-    if (now.getTime() >= eveningDate.getTime() - 60000) {
-      eveningDate.setDate(eveningDate.getDate() + 1);
+    const roundedAllow = Math.max(0, Math.round(dailyAllowance));
+    const roundedSpent = Math.max(0, Math.round(spentToday));
+
+    const morningBody =
+      roundedAllow > 0
+        ? `Today's spend limit is ₹${roundedAllow}. Log expenses as you go to stay on track.`
+        : `Start fresh today and log your expenses as you spend.`;
+
+    let afternoonBody = `Quick afternoon check-in: log any spends so far to keep your budget up to date.`;
+    if (afternoonSlot.isToday) {
+      if (spentToday === 0) {
+        afternoonBody =
+          roundedAllow > 0
+            ? `No expenses logged yet today. You have ₹${roundedAllow} left for today.`
+            : `No expenses logged yet today.`;
+      } else if (roundedAllow > 0 && spentToday <= dailyAllowance) {
+        afternoonBody = `Spent ₹${roundedSpent} so far (${txCount} ${txCount === 1 ? 'expense' : 'expenses'}). ₹${Math.max(0, Math.round(dailyAllowance - spentToday))} left for today.`;
+      } else {
+        afternoonBody = `Spent ₹${roundedSpent} so far today (${txCount} ${txCount === 1 ? 'expense' : 'expenses'}). Tap to review.`;
+      }
     }
 
-    let recapBody = `Did you make any purchases today? Check your daily summary.`;
-    if (spentToday === 0) {
-      recapBody = `Zero spend day! 🏆 You saved your full ₹${dailyAllowance} daily allowance today!`;
-    } else if (spentToday <= dailyAllowance) {
-      const saved = Math.round(dailyAllowance - spentToday);
-      recapBody = `🌙 You spent ₹${Math.round(spentToday)} today (${txCount} txns). You saved ₹${saved} under your daily cap!`;
-    } else {
-      const over = Math.round(spentToday - dailyAllowance);
-      recapBody = `⚠️ Spent ₹${Math.round(spentToday)} today (₹${over} over your daily cap). Rest well & reset tomorrow!`;
+    let eveningBody = `Did you make any purchases today? Check your daily summary.`;
+    if (eveningSlot.isToday) {
+      if (spentToday === 0) {
+        eveningBody =
+          roundedAllow > 0
+            ? `Zero spend day! You stayed ₹${roundedAllow} under today's limit.`
+            : `Zero spend day! Open Lumina to review your budget.`;
+      } else if (roundedAllow > 0 && spentToday <= dailyAllowance) {
+        const saved = Math.max(0, Math.round(dailyAllowance - spentToday));
+        eveningBody = `You spent ₹${roundedSpent} today (${txCount} ${txCount === 1 ? 'expense' : 'expenses'}). ₹${saved} saved under today's limit.`;
+      } else if (roundedAllow > 0) {
+        const over = Math.round(spentToday - dailyAllowance);
+        eveningBody = `Spent ₹${roundedSpent} today (₹${over} over today's limit). Reset fresh tomorrow.`;
+      } else {
+        eveningBody = `You spent ₹${roundedSpent} today (${txCount} ${txCount === 1 ? 'expense' : 'expenses'}).`;
+      }
     }
 
-    // Cancel existing 9 PM recap
+    // Cancel existing daily check-in slots before rescheduling
     try {
-      await LocalNotifications.cancel({ notifications: [{ id: 1004 }] });
+      await LocalNotifications.cancel({ notifications: [{ id: 1004 }, { id: 1005 }, { id: 1006 }] });
     } catch {}
 
     await LocalNotifications.schedule({
       notifications: [
         {
-          title: '🌙 9 PM Daily Spending Recap',
-          body: recapBody,
-          id: 1004,
-          schedule: { at: eveningDate },
+          title: 'Morning Budget Check',
+          body: morningBody,
+          id: 1005,
+          schedule: { at: morningSlot.at },
           smallIcon: 'ic_stat_icon_config_sample',
-        }
-      ]
+        },
+        {
+          title: 'Afternoon Spend Check-in',
+          body: afternoonBody,
+          id: 1006,
+          schedule: { at: afternoonSlot.at },
+          smallIcon: 'ic_stat_icon_config_sample',
+        },
+        {
+          title: '9 PM Daily Spending Recap',
+          body: eveningBody,
+          id: 1004,
+          schedule: { at: eveningSlot.at },
+          smallIcon: 'ic_stat_icon_config_sample',
+        },
+      ],
     });
 
     if (typeof window !== 'undefined') {
       localStorage.setItem('lumina_recap_key', recapStateKey);
     }
   } catch (e) {
-    console.log('Evening recap notification not supported or disabled', e);
+    console.log('Daily check-in notifications not supported or disabled', e);
   }
 }
 
