@@ -2,16 +2,28 @@ import { db, generateId, nowISO, todayISO, toLocalDateStr, toPaise, fromPaise, t
 
 export const EXCLUDED_EXPENSE_CATEGORIES = ['Savings', 'SecretVault', 'SecretVault_Processed'];
 
+const EXCLUDED_CATEGORY_SET = new Set(['Savings', 'SecretVault', 'SecretVault_Processed']);
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
 function parseLocalDate(dateStr?: string): Date {
   if (!dateStr) return new Date(NaN);
   const trimmed = dateStr.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+  if (ISO_DATE_RE.test(trimmed)) {
     const [y, m, d] = trimmed.split('-').map(Number);
     return new Date(y, m - 1, d);
   }
   const d = new Date(trimmed);
   if (isNaN(d.getTime())) return d;
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+/** Fast O(1) YYYY-MM-DD normalization without allocating Date objects for ISO strings. */
+function normalizeDateKey(dateStr?: string): string {
+  if (!dateStr) return '';
+  const trimmed = dateStr.trim();
+  if (ISO_DATE_RE.test(trimmed)) return trimmed;
+  const parsed = parseLocalDate(trimmed);
+  return !isNaN(parsed.getTime()) ? toLocalDateStr(parsed) : '';
 }
 
 function sumAmounts(items: Array<{ amount: number }>): number {
@@ -79,41 +91,108 @@ export function getBudgetCycle(user?: DBUser, referenceNow?: Date) {
 
 export const isCreditTransaction = (t: DBTransaction) => t.type === 'credit' || ['Income', 'Salary', 'Refund'].includes(t.category);
 
-// 1. computeSummary
+// 1. computeSummary (Single-pass O(N) aggregation)
 export async function computeSummary(user: DBUser, transactions?: DBTransaction[]) {
-  const allTransactions = transactions || (await db.transactions.toArray());
+  const [allTransactions, subs, fallbackUser] = await Promise.all([
+    transactions ? Promise.resolve(transactions) : db.transactions.toArray(),
+    db.subscriptions.toArray(),
+    user?.vault_balance !== undefined ? Promise.resolve(user) : db.users.toCollection().first(),
+  ]);
+
   const cycle = getBudgetCycle(user);
+  const nowLocal = new Date();
+  const todayLocalStr = toLocalDateStr(nowLocal);
+  const todayDate = new Date(nowLocal.getFullYear(), nowLocal.getMonth(), nowLocal.getDate());
 
-  const thisMonthTxs = allTransactions.filter(t => t.date >= cycle.startStr && t.date <= cycle.endStr);
-  const lastMonthTxs = allTransactions.filter(t => t.date >= cycle.prevStartStr && t.date <= cycle.prevEndStr);
+  let rawExpensesPaise = 0;
+  let vaultCycleSavedPaise = 0;
+  let thisMonthCreditsPaise = 0;
+  let totalSavedThisMonthPaise = 0;
+  let lastMonthPaise = 0;
+  let thisMonthExpenseCount = 0;
 
-  const excludeCats = EXCLUDED_EXPENSE_CATEGORIES;
-  const isCredit = isCreditTransaction;
-  
-  const thisMonthExpenses = thisMonthTxs.filter(t => !excludeCats.includes(t.category) && !isCredit(t));
-  const thisCycleVaultTxns = thisMonthTxs.filter(t => t.category === 'SecretVault');
-  const thisMonthCredits = thisMonthTxs.filter(t => isCredit(t));
-  const lastMonthExpenses = lastMonthTxs.filter(t => !excludeCats.includes(t.category) && !isCredit(t));
-  
-  const raw_expenses_this_month = sumAmounts(thisMonthExpenses);
-  const vault_cycle_saved = sumAmounts(thisCycleVaultTxns);
+  let spentTodayExpensePaise = 0;
+  let todayVaultPaise = 0;
+  let today_tx_count = 0;
+  let incomeTodayPaise = 0;
+  let currentUnprocessedVaultPaise = 0;
+  let hasNonVaultTx = false;
+
+  let microTotalPaise = 0;
+  const microExpenses: DBTransaction[] = [];
+  const categoryTotals: Record<string, number> = {};
+  const dailyTotalsPaise: Record<string, number> = {};
+
+  for (let i = 0; i < allTransactions.length; i++) {
+    const t = allTransactions[i];
+    const cat = t.category;
+    const isExcluded = EXCLUDED_CATEGORY_SET.has(cat);
+    const isSecretVault = cat === 'SecretVault';
+    const credit = isCreditTransaction(t);
+    const amtPaise = toPaise(t.amount);
+    const dateRaw = t.date || '';
+
+    if (!isSecretVault) hasNonVaultTx = true;
+    else currentUnprocessedVaultPaise += amtPaise;
+
+    // Daily totals across all expenses + SecretVault
+    if ((!isExcluded || isSecretVault) && !credit) {
+      const dateKey = normalizeDateKey(dateRaw);
+      if (dateKey) {
+        dailyTotalsPaise[dateKey] = (dailyTotalsPaise[dateKey] || 0) + amtPaise;
+      }
+      if (dateKey === todayLocalStr || (!dateKey && dateRaw.startsWith(todayLocalStr))) {
+        if (isSecretVault) {
+          todayVaultPaise += amtPaise;
+        } else {
+          spentTodayExpensePaise += amtPaise;
+          today_tx_count += 1;
+        }
+      }
+    } else if (credit) {
+      const dateKey = normalizeDateKey(dateRaw);
+      if (dateKey === todayLocalStr || (!dateKey && dateRaw.startsWith(todayLocalStr))) {
+        incomeTodayPaise += amtPaise;
+      }
+    }
+
+    // Current cycle
+    if (dateRaw >= cycle.startStr && dateRaw <= cycle.endStr) {
+      if (isExcluded) {
+        totalSavedThisMonthPaise += amtPaise;
+        if (isSecretVault) vaultCycleSavedPaise += amtPaise;
+      } else if (credit) {
+        thisMonthCreditsPaise += amtPaise;
+      } else {
+        rawExpensesPaise += amtPaise;
+        thisMonthExpenseCount += 1;
+        categoryTotals[cat] = (categoryTotals[cat] || 0) + amtPaise;
+        if (t.amount <= 150) {
+          microTotalPaise += amtPaise;
+          microExpenses.push(t);
+        }
+      }
+    } else if (dateRaw >= cycle.prevStartStr && dateRaw <= cycle.prevEndStr) {
+      if (!isExcluded && !credit) {
+        lastMonthPaise += amtPaise;
+      }
+    }
+  }
+
+  const raw_expenses_this_month = fromPaise(rawExpensesPaise);
+  const vault_cycle_saved = fromPaise(vaultCycleSavedPaise);
   // Adjust spent amount for active-cycle Secret Vault round-ups & stealth micro-savings
-  const total_this_month = fromPaise(toPaise(raw_expenses_this_month) + toPaise(vault_cycle_saved));
-  const total_income_this_month = sumAmounts(thisMonthCredits);
-  const net_cash_flow = fromPaise(toPaise(total_income_this_month) - toPaise(total_this_month));
-  const total_saved_this_month = sumAmounts(thisMonthTxs.filter(t => excludeCats.includes(t.category)));
-  const total_last_month = sumAmounts(lastMonthExpenses);
-  
+  const total_this_month = fromPaise(rawExpensesPaise + vaultCycleSavedPaise);
+  const total_income_this_month = fromPaise(thisMonthCreditsPaise);
+  const net_cash_flow = fromPaise(thisMonthCreditsPaise - (rawExpensesPaise + vaultCycleSavedPaise));
+  const total_saved_this_month = fromPaise(totalSavedThisMonthPaise);
+  const total_last_month = fromPaise(lastMonthPaise);
+
   let month_over_month_change = 0;
   if (total_last_month > 0) {
     month_over_month_change = Math.round((((total_this_month - total_last_month) / total_last_month) * 100) * 10) / 10;
   }
-  
-  const categoryTotals: Record<string, number> = {};
-  thisMonthExpenses.forEach(t => {
-    categoryTotals[t.category] = (categoryTotals[t.category] || 0) + toPaise(t.amount);
-  });
-  
+
   let top_category = '';
   let top_category_paise = 0;
   for (const [cat, amtPaise] of Object.entries(categoryTotals)) {
@@ -123,73 +202,52 @@ export async function computeSummary(user: DBUser, transactions?: DBTransaction[
     }
   }
   const top_category_amount = fromPaise(top_category_paise);
-  
+
   const daily_average = Math.round((total_this_month / cycle.elapsedDays) * 100) / 100;
-  
-  const subs = await db.subscriptions.toArray();
   const total_subscriptions_this_month = sumAmounts(subs);
-  
-  const vault = await db.users.toCollection().first();
-  const db_vault_balance = vault?.vault_balance || 0;
-  
-  // Badges logic (simplified example)
+  const db_vault_balance = fallbackUser?.vault_balance || 0;
+
   const badges: string[] = [];
-  if (allTransactions.filter(t => t.category !== 'SecretVault').length > 0) badges.push('First Steps');
-  
+  if (hasNonVaultTx) badges.push('First Steps');
+
   const monthly_budget = user.monthly_budget || 0;
-  if (monthly_budget > 0 && total_saved_this_month > (monthly_budget * 0.2)) badges.push('Super Saver');
-  
+  if (monthly_budget > 0 && total_saved_this_month > monthly_budget * 0.2) badges.push('Super Saver');
+
   const projected = daily_average * cycle.days;
   if (monthly_budget > 0 && projected < monthly_budget) badges.push('On Track');
-  
-  const todayDate = parseLocalDate(todayISO());
+
   const daily_budget = monthly_budget > 0 ? monthly_budget / cycle.days : 0;
-  
-  const dailyTotalsPaise: Record<string, number> = {};
-  allTransactions.forEach(t => {
-    if ((!excludeCats.includes(t.category) || t.category === 'SecretVault') && !isCreditTransaction(t)) {
-      const txDate = parseLocalDate(t.date);
-      if (!isNaN(txDate.getTime())) {
-        const key = toLocalDateStr(txDate);
-        dailyTotalsPaise[key] = (dailyTotalsPaise[key] || 0) + toPaise(t.amount);
-      }
-    }
-  });
-  const dailyTotals: Record<string, number> = {};
-  for (const [k, p] of Object.entries(dailyTotalsPaise)) {
-    dailyTotals[k] = fromPaise(p);
-  }
+  const dailyBudgetPaise = daily_budget * 100;
 
   const createdDate = user?.created_at ? parseLocalDate(user.created_at) : new Date(todayDate);
   const minDate = isNaN(createdDate.getTime()) ? new Date(todayDate) : createdDate;
   minDate.setHours(0, 0, 0, 0);
 
   let current_streak = 0;
-  let d = new Date(todayDate);
-  d.setHours(0, 0, 0, 0);
+  const d = new Date(todayDate);
   let streakSafety = 0;
   while (d >= minDate && streakSafety < 60) {
     streakSafety++;
     const dStr = toLocalDateStr(d);
-    if ((dailyTotals[dStr] || 0) <= daily_budget) {
+    if ((dailyTotalsPaise[dStr] || 0) <= dailyBudgetPaise + 1e-6) {
       current_streak++;
       d.setDate(d.getDate() - 1);
     } else {
       break;
     }
   }
-  
-  let best_streak = current_streak; 
+
+  let best_streak = current_streak;
   let current_run = 0;
-  const sortedDates = Object.keys(dailyTotals).sort();
+  const sortedDates = Object.keys(dailyTotalsPaise).sort();
   if (sortedDates.length > 0) {
     const earliest = parseLocalDate(sortedDates[0]);
-    let tmpD = new Date(earliest);
+    const tmpD = new Date(earliest);
     let runSafety = 0;
     while (tmpD <= todayDate && runSafety < 365) {
       runSafety++;
       const dStr = toLocalDateStr(tmpD);
-      if ((dailyTotals[dStr] || 0) <= daily_budget) {
+      if ((dailyTotalsPaise[dStr] || 0) <= dailyBudgetPaise + 1e-6) {
         current_run++;
         if (current_run > best_streak) best_streak = current_run;
       } else {
@@ -200,20 +258,9 @@ export async function computeSummary(user: DBUser, transactions?: DBTransaction[
   }
 
   const streak_status = current_streak > 0 ? 'Active' : 'Broken';
-  // Today's Spending & Daily Balance Metrics (strictly synced to local date)
-  const nowLocal = new Date();
-  const todayLocalStr = toLocalDateStr(nowLocal);
-
-  const todayTxs = allTransactions.filter(t => {
-    if (!t.date) return false;
-    const parsed = parseLocalDate(t.date);
-    return !isNaN(parsed.getTime()) ? toLocalDateStr(parsed) === todayLocalStr : t.date.startsWith(todayLocalStr);
-  });
-  const todayExpenses = todayTxs.filter(t => !excludeCats.includes(t.category) && !isCredit(t));
-  const todayVaultTxns = todayTxs.filter(t => t.category === 'SecretVault');
-  const spent_today = fromPaise(toPaise(sumAmounts(todayExpenses)) + toPaise(sumAmounts(todayVaultTxns)));
-  const today_tx_count = todayExpenses.length;
-  const income_today = sumAmounts(todayTxs.filter(t => isCredit(t)));
+  const spent_today_paise = spentTodayExpensePaise + todayVaultPaise;
+  const spent_today = fromPaise(spent_today_paise);
+  const income_today = fromPaise(incomeTodayPaise);
 
   const rawRemainingMonthlyPaise =
     toPaise(monthly_budget) - toPaise(total_this_month) - toPaise(total_subscriptions_this_month);
@@ -222,32 +269,23 @@ export async function computeSummary(user: DBUser, transactions?: DBTransaction[
   const remainingMonthly = fromPaise(remainingMonthlyPaise);
   const remainingDays = cycle.remainingDays;
 
-  // Dynamic daily spendable amount: recalculates on every expense/subscription and at midnight
   const daily_allowance = monthly_budget > 0
     ? Math.round((remainingMonthly / remainingDays) * 100) / 100
     : 0;
 
-  // Start-of-day cap (used for evening recap comparison against today's actual spending)
   const daily_start_cap = monthly_budget > 0
-    ? Math.round((fromPaise(remainingMonthlyPaise + toPaise(spent_today)) / remainingDays) * 100) / 100
+    ? Math.round((fromPaise(remainingMonthlyPaise + spent_today_paise) / remainingDays) * 100) / 100
     : 0;
 
-  const balance_left_today = fromPaise(toPaise(daily_start_cap) - toPaise(spent_today));
-  
-  // Vault balance: user's accumulated vault savings + active monthly SecretVault deposits
-  const currentUnprocessedVault = sumAmounts(
-    allTransactions.filter(t => t.category === 'SecretVault')
-  );
-  const vault_balance = fromPaise(toPaise(user?.vault_balance || 0) + toPaise(currentUnprocessedVault));
-  
-  // ── UPI Micro-Spend Tracker ("Chai and Snack Index") ────────────────
-  const microExpenses = thisMonthExpenses.filter(t => t.amount <= 150);
-  const micro_total = sumAmounts(microExpenses);
+  const balance_left_today = fromPaise(toPaise(daily_start_cap) - spent_today_paise);
+  const vault_balance = fromPaise(toPaise(db_vault_balance) + currentUnprocessedVaultPaise);
+
+  const micro_total = fromPaise(microTotalPaise);
   const micro_count = microExpenses.length;
   const micro_percentage = total_this_month > 0 ? Number(((micro_total / total_this_month) * 100).toFixed(1)) : 0;
   const micro_avg = micro_count > 0 ? Math.round(micro_total / micro_count) : 0;
   const chai_cups = Math.round(micro_total / 15);
-  const micro_recent = [...microExpenses].reverse().slice(0, 5);
+  const micro_recent = microExpenses.slice(-5).reverse();
 
   return {
     total_this_month,
@@ -262,7 +300,7 @@ export async function computeSummary(user: DBUser, transactions?: DBTransaction[
     month_over_month_change,
     top_category,
     top_category_amount,
-    transaction_count: thisMonthExpenses.length,
+    transaction_count: thisMonthExpenseCount,
     daily_average,
     vault_balance,
     badges,
@@ -297,72 +335,68 @@ export async function computeCategories(transactions?: DBTransaction[]) {
   const todayDate = new Date();
   const firstOfThisMonthStr = toLocalDateStr(new Date(todayDate.getFullYear(), todayDate.getMonth(), 1));
   const endOfThisMonthStr = toLocalDateStr(new Date(todayDate.getFullYear(), todayDate.getMonth() + 1, 0));
-  const excludeCats = EXCLUDED_EXPENSE_CATEGORIES;
-  const isCredit = (t: DBTransaction) => t.type === 'credit' || ['Income', 'Salary', 'Refund'].includes(t.category);
-  
-  const thisMonthExpenses = allTransactions.filter(t => 
-    t.date >= firstOfThisMonthStr && 
-    t.date <= endOfThisMonthStr &&
-    !excludeCats.includes(t.category) &&
-    !isCredit(t)
-  );
 
-  const total = sumAmounts(thisMonthExpenses);
-  
-  const categoryMap: Record<string, { paise: number, count: number }> = {};
-  thisMonthExpenses.forEach(t => {
-    if (!categoryMap[t.category]) categoryMap[t.category] = { paise: 0, count: 0 };
-    categoryMap[t.category].paise += toPaise(t.amount);
-    categoryMap[t.category].count += 1;
-  });
+  let totalPaise = 0;
+  const categoryMap: Record<string, { paise: number; count: number }> = {};
 
-  const categories = Object.keys(categoryMap).map(cat => {
-    const amt = fromPaise(categoryMap[cat].paise);
-    return {
-      category: cat,
-      amount: amt,
-      percentage: total > 0 ? (amt / total) * 100 : 0,
-      count: categoryMap[cat].count
-    };
-  }).sort((a, b) => b.amount - a.amount);
+  for (let i = 0; i < allTransactions.length; i++) {
+    const t = allTransactions[i];
+    if (
+      t.date >= firstOfThisMonthStr &&
+      t.date <= endOfThisMonthStr &&
+      !EXCLUDED_CATEGORY_SET.has(t.category) &&
+      !isCreditTransaction(t)
+    ) {
+      const p = toPaise(t.amount);
+      totalPaise += p;
+      const entry = categoryMap[t.category] || (categoryMap[t.category] = { paise: 0, count: 0 });
+      entry.paise += p;
+      entry.count += 1;
+    }
+  }
 
-  return categories;
+  const total = fromPaise(totalPaise);
+  return Object.keys(categoryMap)
+    .map(cat => {
+      const amt = fromPaise(categoryMap[cat].paise);
+      return {
+        category: cat,
+        amount: amt,
+        percentage: total > 0 ? (amt / total) * 100 : 0,
+        count: categoryMap[cat].count,
+      };
+    })
+    .sort((a, b) => b.amount - a.amount);
 }
 
 // 3. computeTrends
 export async function computeTrends(transactions?: DBTransaction[]) {
   const allTransactions = transactions || (await db.transactions.toArray());
-  const todayDate = parseLocalDate(todayISO());
-  const excludeCats = EXCLUDED_EXPENSE_CATEGORIES;
-  
-  const result: { month: string, amount: number }[] = [];
+  const now = new Date();
   const map: Record<string, number> = {};
+  const orderedMonths: string[] = [];
 
   for (let i = 11; i >= 0; i--) {
-    const d = new Date(todayDate.getFullYear(), todayDate.getMonth() - i, 1);
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const monthStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
     map[monthStr] = 0;
+    orderedMonths.push(monthStr);
   }
 
-  const twelveMonthsAgo = new Date(todayDate.getFullYear(), todayDate.getMonth() - 11, 1);
+  const minMonthStr = orderedMonths[0];
 
-  allTransactions.forEach(t => {
-    if (!excludeCats.includes(t.category) && !isCreditTransaction(t)) {
-      const d = parseLocalDate(t.date);
-      if (d >= twelveMonthsAgo) {
-        const monthStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-        if (map[monthStr] !== undefined) {
-          map[monthStr] += toPaise(t.amount);
-        }
-      }
+  for (let i = 0; i < allTransactions.length; i++) {
+    const t = allTransactions[i];
+    if (EXCLUDED_CATEGORY_SET.has(t.category) || isCreditTransaction(t)) continue;
+    const dateKey = normalizeDateKey(t.date);
+    if (!dateKey) continue;
+    const monthStr = dateKey.slice(0, 7);
+    if (monthStr >= minMonthStr && map[monthStr] !== undefined) {
+      map[monthStr] += toPaise(t.amount);
     }
-  });
-
-  for (const [month, paise] of Object.entries(map)) {
-    result.push({ month, amount: fromPaise(paise) });
   }
 
-  return result.sort((a, b) => a.month.localeCompare(b.month));
+  return orderedMonths.map(month => ({ month, amount: fromPaise(map[month]) }));
 }
 
 // 4. computeHeatmap
@@ -371,33 +405,29 @@ export async function computeHeatmap(transactions?: DBTransaction[]) {
   const todayDate = new Date();
   const firstOfThisMonthStr = toLocalDateStr(new Date(todayDate.getFullYear(), todayDate.getMonth(), 1));
   const endOfThisMonthStr = toLocalDateStr(new Date(todayDate.getFullYear(), todayDate.getMonth() + 1, 0));
-  const excludeCats = EXCLUDED_EXPENSE_CATEGORIES;
 
-  const thisMonthExpenses = allTransactions.filter(t => 
-    t.date >= firstOfThisMonthStr && 
-    t.date <= endOfThisMonthStr &&
-    !excludeCats.includes(t.category) &&
-    !isCreditTransaction(t)
-  );
-
-  const heatmapMap: Record<string, number> = {
-    'Mon': 0, 'Tue': 0, 'Wed': 0, 'Thu': 0, 'Fri': 0, 'Sat': 0, 'Sun': 0
-  };
-  
+  const heatmapPaise = [0, 0, 0, 0, 0, 0, 0]; // Sun..Sat
   const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-  thisMonthExpenses.forEach(t => {
-    const d = parseLocalDate(t.date);
-    if (!isNaN(d.getTime())) {
-      const dayName = days[d.getDay()];
-      heatmapMap[dayName] += toPaise(t.amount);
+  for (let i = 0; i < allTransactions.length; i++) {
+    const t = allTransactions[i];
+    if (
+      t.date >= firstOfThisMonthStr &&
+      t.date <= endOfThisMonthStr &&
+      !EXCLUDED_CATEGORY_SET.has(t.category) &&
+      !isCreditTransaction(t)
+    ) {
+      const d = parseLocalDate(t.date);
+      if (!isNaN(d.getTime())) {
+        heatmapPaise[d.getDay()] += toPaise(t.amount);
+      }
     }
-  });
+  }
 
-  const orderedDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  return orderedDays.map(day => ({
-    day,
-    amount: fromPaise(heatmapMap[day])
+  const orderedIdx = [1, 2, 3, 4, 5, 6, 0]; // Mon..Sun
+  return orderedIdx.map(idx => ({
+    day: days[idx],
+    amount: fromPaise(heatmapPaise[idx]),
   }));
 }
 
@@ -499,7 +529,7 @@ export async function computeInsights(user: DBUser, transactions?: DBTransaction
     }
   }
 
-  const topMerchants = await computeTopMerchants();
+  const topMerchants = await computeTopMerchants(allTransactions);
   if (topMerchants.length > 0) {
     const thisMonthTop = topMerchants[0];
     if (thisMonthTop.amount > 500) {

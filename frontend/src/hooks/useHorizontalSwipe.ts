@@ -33,16 +33,17 @@ export function useHorizontalSwipe({
       startRef.current = null;
       return;
     }
-    // Check if inside a horizontally scrolling sub-container (e.g. category pills)
+    // Check if inside a horizontally scrolling sub-container without forcing getComputedStyle on non-scrollers
     let cur: HTMLElement | null = target;
     const bound = e.currentTarget;
     while (cur && cur !== bound && cur !== document.body) {
-      if (cur.scrollWidth > cur.clientWidth + 6) {
-        const overflowX = window.getComputedStyle(cur).overflowX;
-        if (overflowX === 'auto' || overflowX === 'scroll') {
-          startRef.current = null;
-          return;
-        }
+      if (
+        cur.hasAttribute('data-no-swipe') ||
+        cur.classList.contains('overflow-x-auto') ||
+        cur.classList.contains('overflow-x-scroll')
+      ) {
+        startRef.current = null;
+        return;
       }
       cur = cur.parentElement;
     }

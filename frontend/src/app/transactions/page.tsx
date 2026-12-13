@@ -66,21 +66,18 @@ export default function TransactionsPage() {
   const handleUpdate = async (id: string, category: string) => {
     await updateTransaction(id, { category });
     toast.success('Category updated');
-    fetchTransactions();
   };
 
   const handleDelete = async (id: string) => {
     await deleteTransaction(id);
     soundFX.playSoftThud();
     toast.success('Transaction deleted');
-    fetchTransactions();
   };
 
   const handleCreate = async (data: any) => {
     await createTransaction(data);
     soundFX.playChaChing();
     toast.success(data.type === 'credit' ? 'Income added' : 'Expense added');
-    fetchTransactions();
   };
   
   const handleExport = async () => {

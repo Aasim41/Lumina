@@ -3,6 +3,7 @@
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
+  private lastTapAt = 0;
 
   private getContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -36,6 +37,10 @@ class SoundEngine {
 
   // 0. Crisp UI Tap (for buttons & navigation feedback)
   public playTap() {
+    const ts = Date.now();
+    if (ts - this.lastTapAt < 40) return;
+    this.lastTapAt = ts;
+
     this.triggerHaptic(10);
     const ctx = this.getContext();
     if (!ctx) return;
@@ -54,6 +59,10 @@ class SoundEngine {
 
       osc.connect(gain);
       gain.connect(ctx.destination);
+      osc.onended = () => {
+        osc.disconnect();
+        gain.disconnect();
+      };
 
       osc.start(now);
       osc.stop(now + 0.035);

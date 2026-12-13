@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { memo, useState, useMemo, useEffect, useCallback } from 'react';
 import { formatCurrency, formatDate, getCategoryColor, isUnclearCategory } from '@/lib/utils';
 import {
   Trash2, X, Utensils, Film, ShoppingBag, Car, Zap, Home,
@@ -62,6 +62,126 @@ const CategoryIcon = ({ category, className, isCredit }: { category: string; cla
     default: return <CircleEllipsis className={className} />;
   }
 };
+
+interface TransactionRowProps {
+  txn: Transaction;
+  isCredit: boolean;
+  isEditing: boolean;
+  isUpdating: boolean;
+  onToggleEdit: (id: string) => void;
+  onCloseEdit: () => void;
+  onCategoryChange: (id: string, category: string) => void;
+  onDelete: (id: string) => void;
+}
+
+const TransactionRow = memo(function TransactionRow({
+  txn,
+  isCredit,
+  isEditing,
+  isUpdating,
+  onToggleEdit,
+  onCloseEdit,
+  onCategoryChange,
+  onDelete,
+}: TransactionRowProps) {
+  const catColor = getCategoryColor(txn.category);
+  const quickOptions = isCredit ? QUICK_CREDIT_CATEGORIES : QUICK_DEBIT_CATEGORIES;
+  const hideCategoryLabel = isUnclearCategory(txn.category);
+
+  return (
+    <li className="px-3.5 py-3 relative group">
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => onToggleEdit(txn.id)}
+          className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+        >
+          <div
+            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
+              isCredit
+                ? 'bg-emerald-500/12 border-emerald-500/25 text-emerald-400'
+                : 'bg-white/[0.04] border-white/[0.07] text-slate-300'
+            }`}
+          >
+            <CategoryIcon category={txn.category || 'Miscellaneous'} className="w-4 h-4" isCredit={isCredit} />
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <p className="font-medium text-[13px] text-white truncate leading-tight">
+              {txn.merchant_clean}
+            </p>
+            {!hideCategoryLabel && (
+              <span
+                className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium transition-opacity group-hover:opacity-90"
+                style={
+                  isCredit
+                    ? { backgroundColor: 'rgba(16, 185, 129, 0.14)', color: '#6ee7b7' }
+                    : { backgroundColor: `${catColor}1a`, color: catColor }
+                }
+              >
+                {txn.category}
+              </span>
+            )}
+          </div>
+        </button>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <span
+            className={`font-display font-semibold text-sm tabular-nums ${
+              isCredit ? 'text-emerald-400' : 'text-white'
+            }`}
+          >
+            {isCredit ? `+${formatCurrency(txn.amount)}` : `-${formatCurrency(txn.amount)}`}
+          </span>
+          <button
+            type="button"
+            onClick={() => onDelete(txn.id)}
+            className="p-1.5 text-slate-600 hover:text-rose-400 active:text-rose-400 rounded-lg transition-colors cursor-pointer"
+            disabled={isUpdating}
+            title="Delete"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* 1-Tap Inline Quick Category Bar */}
+      {isEditing && (
+        <div className="mt-2.5 pt-2 border-t border-white/[0.06] flex flex-wrap items-center gap-1.5">
+          {quickOptions.map(opt => (
+            <button
+              key={opt.id}
+              type="button"
+              disabled={isUpdating}
+              onClick={() => onCategoryChange(txn.id, opt.id)}
+              className={`px-2.5 py-1 rounded-full text-[10px] font-semibold transition-colors cursor-pointer ${
+                txn.category === opt.id
+                  ? 'bg-white text-black'
+                  : 'bg-white/[0.06] text-slate-300 hover:bg-white/15 hover:text-white'
+              }`}
+            >
+              {opt.short}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={onCloseEdit}
+            className="ml-auto p-1 text-slate-400 hover:text-white rounded-md cursor-pointer"
+            title="Close"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {isUpdating && (
+        <div className="absolute inset-0 bg-black/50 flex items-center justify-center z-10">
+          <Spinner className="w-4 h-4 text-primary" />
+        </div>
+      )}
+    </li>
+  );
+});
 
 interface TransactionListProps {
   transactions: Transaction[];
@@ -199,15 +319,15 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
     return acc;
   }, [visibleTransactions]);
 
-  if (loading) {
-    return (
-      <div className="flex justify-center p-8">
-        <Spinner className="w-8 h-8 text-primary" />
-      </div>
-    );
-  }
+  const handleToggleEdit = useCallback((id: string) => {
+    setEditingId(prev => (prev === id ? null : id));
+  }, []);
 
-  const handleCategoryChange = async (id: string, newCategory: string) => {
+  const handleCloseEdit = useCallback(() => {
+    setEditingId(null);
+  }, []);
+
+  const handleCategoryChange = useCallback(async (id: string, newCategory: string) => {
     setUpdatingId(id);
     try {
       await onUpdate(id, newCategory);
@@ -216,9 +336,9 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
       setUpdatingId(null);
       setEditingId(null);
     }
-  };
+  }, [onUpdate]);
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = useCallback(async (id: string) => {
     if (confirm('Delete this transaction?')) {
       setUpdatingId(id);
       try {
@@ -227,7 +347,15 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
         setUpdatingId(null);
       }
     }
-  };
+  }, [onDelete]);
+
+  if (loading) {
+    return (
+      <div className="flex justify-center p-8">
+        <Spinner className="w-8 h-8 text-primary" />
+      </div>
+    );
+  }
 
   const clearFilters = () => {
     setSearchQuery('');
@@ -461,107 +589,19 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
                     {date}
                   </h4>
                   <ul className="bg-[#111114] border border-white/[0.07] rounded-2xl overflow-hidden divide-y divide-white/[0.05]">
-                    {txns.map((txn: Transaction) => {
-                      const isCredit = isTxnCredit(txn);
-                      const isEditing = editingId === txn.id;
-                      const catColor = getCategoryColor(txn.category);
-                      const quickOptions = isCredit ? QUICK_CREDIT_CATEGORIES : QUICK_DEBIT_CATEGORIES;
-                      const hideCategoryLabel = isUnclearCategory(txn.category);
-
-                      return (
-                        <li key={txn.id} className="px-3.5 py-3 relative group">
-                          <div className="flex items-center justify-between gap-3">
-                            <button
-                              type="button"
-                              onClick={() => setEditingId(isEditing ? null : txn.id)}
-                              className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
-                            >
-                              <div
-                                className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
-                                  isCredit
-                                    ? 'bg-emerald-500/12 border-emerald-500/25 text-emerald-400'
-                                    : 'bg-white/[0.04] border-white/[0.07] text-slate-300'
-                                }`}
-                              >
-                                <CategoryIcon category={txn.category || 'Miscellaneous'} className="w-4 h-4" isCredit={isCredit} />
-                              </div>
-
-                              <div className="min-w-0 flex-1">
-                                <p className="font-medium text-[13px] text-white truncate leading-tight">
-                                  {txn.merchant_clean}
-                                </p>
-                                {!hideCategoryLabel && (
-                                  <span
-                                    className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium transition-opacity group-hover:opacity-90"
-                                    style={
-                                      isCredit
-                                        ? { backgroundColor: 'rgba(16, 185, 129, 0.14)', color: '#6ee7b7' }
-                                        : { backgroundColor: `${catColor}1a`, color: catColor }
-                                    }
-                                  >
-                                    {txn.category}
-                                  </span>
-                                )}
-                              </div>
-                            </button>
-
-                            <div className="flex items-center gap-2 shrink-0">
-                              <span
-                                className={`font-display font-semibold text-sm tabular-nums ${
-                                  isCredit ? 'text-emerald-400' : 'text-white'
-                                }`}
-                              >
-                                {isCredit ? `+${formatCurrency(txn.amount)}` : `-${formatCurrency(txn.amount)}`}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => handleDelete(txn.id)}
-                                className="p-1.5 text-slate-600 hover:text-rose-400 active:text-rose-400 rounded-lg transition-colors cursor-pointer"
-                                disabled={updatingId === txn.id}
-                                title="Delete"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </div>
-
-                          {/* 1-Tap Inline Quick Category Bar */}
-                          {isEditing && (
-                            <div className="mt-2.5 pt-2 border-t border-white/[0.06] flex flex-wrap items-center gap-1.5">
-                              {quickOptions.map(opt => (
-                                <button
-                                  key={opt.id}
-                                  type="button"
-                                  disabled={updatingId === txn.id}
-                                  onClick={() => handleCategoryChange(txn.id, opt.id)}
-                                  className={`px-2.5 py-1 rounded-full text-[10px] font-semibold transition-colors cursor-pointer ${
-                                    txn.category === opt.id
-                                      ? 'bg-white text-black'
-                                      : 'bg-white/[0.06] text-slate-300 hover:bg-white/15 hover:text-white'
-                                  }`}
-                                >
-                                  {opt.short}
-                                </button>
-                              ))}
-                              <button
-                                type="button"
-                                onClick={() => setEditingId(null)}
-                                className="ml-auto p-1 text-slate-400 hover:text-white rounded-md cursor-pointer"
-                                title="Close"
-                              >
-                                <X className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          )}
-
-                          {updatingId === txn.id && (
-                            <div className="absolute inset-0 bg-black/50 flex items-center justify-center z-10">
-                              <Spinner className="w-4 h-4 text-primary" />
-                            </div>
-                          )}
-                        </li>
-                      );
-                    })}
+                    {txns.map((txn: Transaction) => (
+                      <TransactionRow
+                        key={txn.id}
+                        txn={txn}
+                        isCredit={isTxnCredit(txn)}
+                        isEditing={editingId === txn.id}
+                        isUpdating={updatingId === txn.id}
+                        onToggleEdit={handleToggleEdit}
+                        onCloseEdit={handleCloseEdit}
+                        onCategoryChange={handleCategoryChange}
+                        onDelete={handleDelete}
+                      />
+                    ))}
                   </ul>
                 </div>
               ))

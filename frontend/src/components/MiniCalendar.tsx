@@ -4,6 +4,9 @@ import { memo, useState, useEffect, useRef, useMemo } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { cn, formatCurrency, getCategoryColor } from '@/lib/utils';
+
+const CAL_MONTH_YEAR_FMT = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' });
+const CAL_SHORT_MONTH_FMT = new Intl.DateTimeFormat('en-US', { month: 'short' });
 import { SubscriptionLogo } from '@/components/SubscriptionLogo';
 import { soundFX } from '@/lib/soundFx';
 import {
@@ -114,19 +117,25 @@ export const MiniCalendar = memo(function MiniCalendar({
     return calendarDays;
   }, [year, month, daysInCurrentMonth, todayDate]);
 
+  const hasMountedCalRef = useRef(false);
+
   useGSAP(
     () => {
+      if (!hasMountedCalRef.current) {
+        hasMountedCalRef.current = true;
+        return;
+      }
       if (days.length === 0 || !calendarRef.current) return;
       const mm = gsap.matchMedia();
       mm.add('(prefers-reduced-motion: no-preference)', () => {
         gsap.fromTo(
           '.gsap-cal-day',
-          { opacity: 0, scale: 0.88 },
+          { opacity: 0.35, scale: 0.92 },
           {
             opacity: 1,
             scale: 1,
-            duration: 0.24,
-            stagger: { amount: 0.2, from: 'start' },
+            duration: 0.2,
+            stagger: { amount: 0.14, from: 'start' },
             ease: 'power2.out',
             clearProps: 'transform,opacity',
           }
@@ -174,7 +183,7 @@ export const MiniCalendar = memo(function MiniCalendar({
       <div className="flex justify-between items-center mb-3 gap-2">
         <div className="min-w-0">
           <h3 className="text-sm font-display font-semibold text-white">
-            {displayDate.toLocaleDateString('default', { month: 'long', year: 'numeric' })}
+            {CAL_MONTH_YEAR_FMT.format(displayDate)}
           </h3>
           <span className="text-[11px] text-slate-400">
             {isViewingCurrentMonth ? `${daysLeft}d left in month` : `${daysInCurrentMonth} days`}
@@ -329,7 +338,7 @@ export const MiniCalendar = memo(function MiniCalendar({
         <div className="mt-3 pt-3 border-t border-white/[0.07] space-y-2">
           <div className="flex items-center justify-between text-[11px]">
             <span className="text-slate-300 font-medium">
-              {displayDate.toLocaleDateString('default', { month: 'short' })} {selectedDay}
+              {CAL_SHORT_MONTH_FMT.format(displayDate)} {selectedDay}
               {selectedDaySpend ? (
                 <span className="text-indigo-300 ml-2">
                   • Spent {formatCurrency(selectedDaySpend.total)} ({selectedDaySpend.count})

@@ -61,13 +61,6 @@ export function BottomNav() {
       soundFX.playChaChing();
       toast.success('Transaction logged successfully');
       setIsAddExpenseOpen(false);
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('lumina_transactions');
-        localStorage.removeItem('lumina_summary');
-        localStorage.removeItem('lumina_categories');
-        localStorage.removeItem('lumina_trends');
-        window.dispatchEvent(new Event('lumina_refresh_data'));
-      }
     } catch (err: any) {
       toast.error(err?.message || 'Failed to log transaction');
     }
@@ -234,12 +227,12 @@ export function BottomNav() {
     const hasHorizontalScrollAncestor = (el: HTMLElement | null): boolean => {
       let cur: HTMLElement | null = el;
       while (cur && cur !== document.body) {
-        if (cur.hasAttribute('data-no-swipe')) return true;
-        if (cur.scrollWidth > cur.clientWidth + 4) {
-          const overflowX = window.getComputedStyle(cur).overflowX;
-          if (overflowX === 'auto' || overflowX === 'scroll') {
-            return true;
-          }
+        if (
+          cur.hasAttribute('data-no-swipe') ||
+          cur.classList.contains('overflow-x-auto') ||
+          cur.classList.contains('overflow-x-scroll')
+        ) {
+          return true;
         }
         cur = cur.parentElement;
       }

@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { toLocalDateStr } from './db';
 
@@ -40,18 +41,15 @@ export async function scheduleImmediateNotification(title: string, body: string,
 
 export async function scheduleSubscriptionReminders(subscriptions: any[], currencyFormat: (amt: number) => string) {
   try {
-    const { display } = await LocalNotifications.checkPermissions();
-    if (display !== 'granted') return;
-
+    if (!Capacitor.isNativePlatform()) return;
     if (!subscriptions || subscriptions.length === 0) return;
 
-    const notificationsToSchedule = [];
-    const notificationsToCancel: { id: number }[] = [];
+    const now = new Date();
+    const pendingItems: Array<{ sub: any; notifId: number; reminderDate: Date; cycleKey: string }> = [];
 
     for (const sub of subscriptions) {
       if (!sub.billing_day || !sub.merchant) continue;
 
-      // Stable deterministic numeric ID based on sub.id or merchant
       const idStr = String(sub.id || sub.merchant);
       let hash = 0;
       for (let i = 0; i < idStr.length; i++) {
@@ -59,35 +57,38 @@ export async function scheduleSubscriptionReminders(subscriptions: any[], curren
       }
       const notifId = 100000 + (hash % 800000);
 
-      const now = new Date();
-      // Calculate target billing date
       let targetBillingYear = now.getFullYear();
       let targetBillingMonth = now.getMonth();
-
-      // If billing date minus 3 days is in the past for this month, target next month's cycle
       let reminderDate = new Date(targetBillingYear, targetBillingMonth, sub.billing_day - 3, 9, 0, 0);
       if (reminderDate.getTime() <= now.getTime()) {
         targetBillingMonth += 1;
         reminderDate = new Date(targetBillingYear, targetBillingMonth, sub.billing_day - 3, 9, 0, 0);
       }
 
-      // Check if we already scheduled this cycle to prevent infinite rescheduling churn
       const cycleKey = `sub_notif_${notifId}_${reminderDate.toISOString().slice(0, 10)}`;
       if (typeof window !== 'undefined' && localStorage.getItem(cycleKey)) {
         continue;
       }
+      pendingItems.push({ sub, notifId, reminderDate, cycleKey });
+    }
 
-      notificationsToCancel.push({ id: notifId });
-      notificationsToSchedule.push({
-        title: 'Upcoming Subscription 🔔',
-        body: `Your ${sub.merchant} subscription (${currencyFormat(sub.amount)}) bills in 3 days.`,
-        id: notifId,
-        schedule: { at: reminderDate },
-        smallIcon: 'ic_stat_icon_config_sample',
-      });
+    if (pendingItems.length === 0) return;
 
-      if (typeof window !== 'undefined') {
-        localStorage.setItem(cycleKey, 'scheduled');
+    const { display } = await LocalNotifications.checkPermissions();
+    if (display !== 'granted') return;
+
+    const notificationsToCancel = pendingItems.map(p => ({ id: p.notifId }));
+    const notificationsToSchedule = pendingItems.map(p => ({
+      title: 'Upcoming Subscription 🔔',
+      body: `Your ${p.sub.merchant} subscription (${currencyFormat(p.sub.amount)}) bills in 3 days.`,
+      id: p.notifId,
+      schedule: { at: p.reminderDate },
+      smallIcon: 'ic_stat_icon_config_sample',
+    }));
+
+    if (typeof window !== 'undefined') {
+      for (const p of pendingItems) {
+        localStorage.setItem(p.cycleKey, 'scheduled');
       }
     }
 
@@ -119,8 +120,7 @@ function nextScheduledSlot(hour: number, minute: number, now: Date): { at: Date;
 
 export async function scheduleDailyEveningRecap(spentToday: number = 0, dailyAllowance: number = 1000, txCount: number = 0) {
   try {
-    const { display } = await LocalNotifications.checkPermissions();
-    if (display !== 'granted') return;
+    if (!Capacitor.isNativePlatform()) return;
 
     const now = new Date();
     const todayStr = toLocalDateStr(now);
@@ -128,7 +128,7 @@ export async function scheduleDailyEveningRecap(spentToday: number = 0, dailyAll
     const afternoonSlot = nextScheduledSlot(16, 0, now); // 4:00 PM
     const eveningSlot = nextScheduledSlot(21, 0, now);   // 9:00 PM
 
-    // Include scheduled slot dates so rollover across 10am / 4pm / 9pm refreshes messages cleanly
+    // Check cache BEFORE hitting Capacitor LocalNotifications bridge
     const recapStateKey = [
       'checkins',
       todayStr,
@@ -143,6 +143,9 @@ export async function scheduleDailyEveningRecap(spentToday: number = 0, dailyAll
     if (typeof window !== 'undefined' && localStorage.getItem('lumina_recap_key') === recapStateKey) {
       return;
     }
+
+    const { display } = await LocalNotifications.checkPermissions();
+    if (display !== 'granted') return;
 
     const roundedAllow = Math.max(0, Math.round(dailyAllowance));
     const roundedSpent = Math.max(0, Math.round(spentToday));

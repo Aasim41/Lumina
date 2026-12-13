@@ -34,15 +34,46 @@ import {
 
 // ── Helpers ────────────────────────────────────────────────────────
 
+let cachedUserPromise: Promise<DBUser> | null = null;
+let cachedUserData: DBUser | null = null;
+let cachedUserTimestamp = 0;
+
+function invalidateUserCache() {
+  cachedUserData = null;
+  cachedUserTimestamp = 0;
+  cachedUserPromise = null;
+}
+
 async function getLocalUser(): Promise<DBUser> {
-  const cached = getUser();
-  if (cached?.id) {
-    const user = await db.users.get(cached.id);
-    if (user) return user;
+  const now = Date.now();
+  if (!IS_NODE_ENV && cachedUserData && (now - cachedUserTimestamp) < 1200) {
+    return cachedUserData;
   }
-  const user = await db.users.toCollection().first();
-  if (!user) throw new Error('No user profile found');
-  return user;
+  if (!cachedUserPromise) {
+    cachedUserPromise = (async () => {
+      const cached = getUser();
+      if (cached?.id) {
+        const user = await db.users.get(cached.id);
+        if (user) return user;
+      }
+      const user = await db.users.toCollection().first();
+      if (!user) throw new Error('No user profile found');
+      return user;
+    })()
+      .then(user => {
+        if (!IS_NODE_ENV) {
+          cachedUserData = user;
+          cachedUserTimestamp = Date.now();
+        }
+        cachedUserPromise = null;
+        return user;
+      })
+      .catch(err => {
+        cachedUserPromise = null;
+        throw err;
+      });
+  }
+  return cachedUserPromise;
 }
 
 // ── Auth ───────────────────────────────────────────────────────────
@@ -68,6 +99,7 @@ export const guestLogin = async (data: { name: string; age: number; dob: string;
   };
 
   await db.users.add(newUser);
+  invalidateUserCache();
 
   return {
     access_token: 'local',
@@ -94,6 +126,10 @@ export const updateUserProfile = async (data: any) => {
   }
   await db.users.update(user.id!, updates);
   const updatedUser = { ...user, ...updates };
+  if (!IS_NODE_ENV) {
+    cachedUserData = updatedUser;
+    cachedUserTimestamp = Date.now();
+  }
   if (typeof window !== 'undefined') {
     try {
       const existing = localStorage.getItem('lumina_user');
@@ -107,6 +143,11 @@ export const updateUserProfile = async (data: any) => {
 // ── Transactions ──────────────────────────────────────────────────
 
 export const getTransactions = async (params?: URLSearchParams) => {
+  const hasParams = Boolean(params && Array.from(params.keys()).length > 0);
+  if (!hasParams && !IS_NODE_ENV && cachedVisibleTxns && (Date.now() - cachedTxnsTimestamp) < 1200) {
+    return cachedVisibleTxns;
+  }
+
   const rawTxns = await getCachedTransactions();
   let txns: DBTransaction[] = [...rawTxns].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
@@ -139,10 +180,15 @@ export const getTransactions = async (params?: URLSearchParams) => {
     if (type) txns = txns.filter(t => (t.type || (['Income', 'Salary', 'Refund'].includes(t.category) ? 'credit' : 'debit')) === type);
   }
 
-  return txns.map(t => ({
+  const normalized = txns.map(t => ({
     ...t,
     type: (t.type || (['Income', 'Salary', 'Refund'].includes(t.category) ? 'credit' : 'debit')) as 'debit' | 'credit'
   }));
+
+  if (!hasParams && !IS_NODE_ENV) {
+    cachedVisibleTxns = normalized;
+  }
+  return normalized;
 };
 
 export const isVaultRoundUpEnabled = (): boolean => {
@@ -261,15 +307,6 @@ export const createTransaction = async (data: { date: string; merchant: string; 
 
   invalidateTransactionCache();
 
-  // Invalidate cached data and notify all components
-  if (typeof window !== 'undefined') {
-    localStorage.removeItem('lumina_transactions');
-    localStorage.removeItem('lumina_summary');
-    localStorage.removeItem('lumina_categories');
-    localStorage.removeItem('lumina_trends');
-    window.dispatchEvent(new Event('lumina_refresh_data'));
-  }
-
   return txn;
 };
 
@@ -286,7 +323,6 @@ const GENERIC_MERCHANT_BUCKETS = new Set([
 ]);
 
 export const updateTransaction = async (id: string, data: any) => {
-  invalidateTransactionCache();
   const existing = await db.transactions.get(id);
   if (existing && data.category && data.category !== existing.category) {
     const cleanLower = (existing.merchant_clean || '').toLowerCase().trim();
@@ -354,29 +390,16 @@ export const updateTransaction = async (id: string, data: any) => {
     } catch {}
   }
 
-  if (typeof window !== 'undefined') {
-    localStorage.removeItem('lumina_transactions');
-    localStorage.removeItem('lumina_summary');
-    localStorage.removeItem('lumina_categories');
-    localStorage.removeItem('lumina_trends');
-    window.dispatchEvent(new Event('lumina_refresh_data'));
-  }
+  invalidateTransactionCache();
   return updated;
 };
 
 export const deleteTransaction = async (id: string) => {
-  invalidateTransactionCache();
   await db.transactions.delete(id);
   try {
     await db.transactions.where('sms_hash').equals(`roundup_${id}`).delete();
   } catch {}
-  if (typeof window !== 'undefined') {
-    localStorage.removeItem('lumina_transactions');
-    localStorage.removeItem('lumina_summary');
-    localStorage.removeItem('lumina_categories');
-    localStorage.removeItem('lumina_trends');
-    window.dispatchEvent(new Event('lumina_refresh_data'));
-  }
+  invalidateTransactionCache();
   return null;
 };
 
@@ -437,6 +460,7 @@ export const confirmReceipt = async (data: { merchant: string; date: string; ite
 // ── In-Flight & Short-Lived Transaction Cache (Sub-Millisecond Dashboard Aggregation) ──
 let cachedTxnsPromise: Promise<DBTransaction[]> | null = null;
 let cachedTxnsData: DBTransaction[] | null = null;
+let cachedVisibleTxns: Array<DBTransaction & { type: 'debit' | 'credit' }> | null = null;
 let cachedTxnsTimestamp = 0;
 
 const IS_NODE_ENV = typeof process !== 'undefined' && Boolean(process?.versions?.node);
@@ -464,8 +488,10 @@ export async function getCachedTransactions(): Promise<DBTransaction[]> {
 
 export function invalidateTransactionCache() {
   cachedTxnsData = null;
+  cachedVisibleTxns = null;
   cachedTxnsTimestamp = 0;
   cachedTxnsPromise = null;
+  invalidateUserCache();
   triggerAutoSnapshot();
   if (typeof window !== 'undefined') {
     localStorage.removeItem('lumina_transactions');
@@ -774,12 +800,14 @@ export const deleteCategoryBudget = async (id: string) => {
 export const updateSettings = async (data: any) => {
   const user = await getLocalUser();
   await db.users.update(user.id!, data);
+  invalidateUserCache();
   return { ...user, ...data };
 };
 
 export const updateBudget = async (monthly_budget: number) => {
   const user = await getLocalUser();
   await db.users.update(user.id!, { monthly_budget, last_budget_update: todayISO() });
+  invalidateUserCache();
   return { ...user, monthly_budget };
 };
 
@@ -981,7 +1009,7 @@ export const autoDeductStealth = async () => {
 // ── Secret Vault Controls ──────────────────────────────────────────
 
 export const getVaultDetails = async () => {
-  const [user, allTxns] = await Promise.all([getLocalUser(), db.transactions.toArray()]);
+  const [user, allTxns] = await Promise.all([getLocalUser(), getCachedTransactions()]);
   const vaultTxns = allTxns.filter(t => ['SecretVault', 'SecretVault_Processed'].includes(t.category));
   const activeStashTxns = vaultTxns.filter(t => t.category === 'SecretVault');
   const activeStashPaise = activeStashTxns.reduce((sum, t) => sum + toPaise(t.amount), 0);
@@ -1092,10 +1120,6 @@ export const withdrawFromVault = async (amount: number) => {
   }
 
   invalidateTransactionCache();
-  if (typeof window !== 'undefined') {
-    localStorage.removeItem('lumina_summary');
-    window.dispatchEvent(new Event('lumina_refresh_data'));
-  }
 
   return { success: true, withdrawn: normAmount, new_budget: newBudget };
 };
@@ -1106,7 +1130,7 @@ export const getRolloverStatus = async () => {
   const today = new Date();
   const startThisMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`;
 
-  const allTxns = await db.transactions.toArray();
+  const allTxns = await getCachedTransactions();
   const txns = allTxns.filter(t => t.category === 'SecretVault' && t.date < startThisMonth);
   const totalSaved = fromPaise(txns.reduce((sum, t) => sum + toPaise(t.amount), 0));
 
@@ -1117,7 +1141,7 @@ export const processRollover = async (action: string) => {
   const today = new Date();
   const startThisMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`;
 
-  const allTxns = await db.transactions.toArray();
+  const allTxns = await getCachedTransactions();
   const txns = allTxns.filter(t => t.category === 'SecretVault' && t.date < startThisMonth);
 
   const totalSaved = fromPaise(txns.reduce((sum, t) => sum + toPaise(t.amount), 0));
@@ -1135,10 +1159,8 @@ export const processRollover = async (action: string) => {
     return { error: 'Invalid action' };
   }
 
-  // Mark as processed
-  for (const txn of txns) {
-    await db.transactions.update(txn.id!, { category: 'SecretVault_Processed' });
-  }
+  // Mark as processed concurrently
+  await Promise.all(txns.map(txn => db.transactions.update(txn.id!, { category: 'SecretVault_Processed' })));
   invalidateTransactionCache();
 
   return { status: 'success', rolled_over: totalSaved };

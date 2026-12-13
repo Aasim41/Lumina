@@ -44,6 +44,7 @@ export function useExpenseData(options: UseExpenseDataOptions = {}) {
   const hasLoadedRef = useRef(false);
   const inFlightRef = useRef(false);
   const lastFetchAtRef = useRef(0);
+  const lastRecapSigRef = useRef('');
   const isMountedRef = useRef(true);
 
   useEffect(() => {
@@ -60,7 +61,7 @@ export function useExpenseData(options: UseExpenseDataOptions = {}) {
     }
 
     const now = Date.now();
-    if (!force && (inFlightRef.current || (silent && now - lastFetchAtRef.current < 350))) {
+    if (!force && (inFlightRef.current || (silent && now - lastFetchAtRef.current < 800))) {
       return;
     }
 
@@ -119,11 +120,12 @@ export function useExpenseData(options: UseExpenseDataOptions = {}) {
       }
 
       if (scheduleRecap && sumData) {
-        scheduleDailyEveningRecap(
-          sumData.spent_today,
-          sumData.daily_start_cap || sumData.daily_allowance,
-          sumData.today_tx_count
-        );
+        const cap = sumData.daily_start_cap || sumData.daily_allowance;
+        const recapSig = `${Math.round(sumData.spent_today || 0)}:${Math.round(cap || 0)}:${sumData.today_tx_count || 0}`;
+        if (lastRecapSigRef.current !== recapSig) {
+          lastRecapSigRef.current = recapSig;
+          scheduleDailyEveningRecap(sumData.spent_today, cap, sumData.today_tx_count);
+        }
       }
     } catch (err: any) {
       console.error('Dashboard data fetch error:', err);

@@ -5,7 +5,7 @@ import { getCategoryBudgets, createCategoryBudget, deleteCategoryBudget, getCate
 import { Target, Plus, Trash2, AlertCircle, RefreshCw, ArrowLeft } from 'lucide-react';
 import { BottomNav } from '@/components/BottomNav';
 import { SubscriptionLogo } from '@/components/SubscriptionLogo';
-import { appBack } from '@/lib/utils';
+import { appBack, formatCurrency } from '@/lib/utils';
 import { usePageEntrance } from '@/hooks/usePageEntrance';
 import { soundFX } from '@/lib/soundFx';
 import toast from 'react-hot-toast';
@@ -82,9 +82,7 @@ export default function BudgetDashboard() {
     }
   };
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amount);
-  };
+  // Reuses shared cached INR formatter from @/lib/utils
 
   return (
     <div ref={pageRef} className="min-h-screen bg-[#0B080E] text-white pb-24">

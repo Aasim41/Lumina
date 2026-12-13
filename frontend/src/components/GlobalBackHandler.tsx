@@ -12,6 +12,17 @@ export function GlobalBackHandler() {
   const pathname = usePathname() || '/';
   const lastBackPressTime = useRef<number>(0);
 
+  // Load Google Fonts asynchronously after first paint so offline cold starts never block FCP
+  useEffect(() => {
+    const href =
+      'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400..800&family=Space+Grotesk:wght@400..700&display=swap';
+    if (document.querySelector(`link[rel="stylesheet"][href="${href}"]`)) return;
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = href;
+    document.head.appendChild(link);
+  }, []);
+
   // Subtle tactile tap sound & vibration across interactive controls
   useEffect(() => {
     const handlePointerDown = (e: PointerEvent) => {

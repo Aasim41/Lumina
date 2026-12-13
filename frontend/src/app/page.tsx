@@ -15,7 +15,6 @@ import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 
 import { MiniCalendar } from '@/components/MiniCalendar';
-import { RolloverModal } from '@/components/RolloverModal';
 import { UpcomingBillsCard } from '@/components/UpcomingBillsCard';
 import { TodaySpendingCard } from '@/components/TodaySpendingCard';
 import { HeroSpotlightBanner } from '@/components/HeroSpotlightBanner';
@@ -42,6 +41,7 @@ import { scheduleSubscriptionReminders } from '@/lib/notifications';
 
 const CategoryDonutChart = dynamic(() => import('@/components/CategoryDonutChart').then(m => m.CategoryDonutChart), { ssr: false });
 const SpendingLineChart = dynamic(() => import('@/components/SpendingLineChart').then(m => m.SpendingLineChart), { ssr: false });
+const RolloverModal = dynamic(() => import('@/components/RolloverModal').then(m => m.RolloverModal), { ssr: false });
 const SaveMoneyModal = dynamic(() => import('@/components/SaveMoneyModal').then(m => m.SaveMoneyModal), { ssr: false });
 const SubscriptionModal = dynamic(() => import('@/components/SubscriptionModal').then(m => m.SubscriptionModal), { ssr: false });
 const AchievementModal = dynamic(() => import('@/components/AchievementModal').then(m => m.AchievementModal), { ssr: false });
@@ -52,12 +52,9 @@ export default function Dashboard() {
   const { user, logout, refreshUser } = useAuth();
   usePushNotifications();
   const { summary, categories, trends, subscriptions, loading, refresh } = useExpenseData();
-  const [mounted, setMounted] = useState(false);
   const dashboardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setMounted(true);
-
     // Handle Android Long-Press App Shortcuts (Add Expense, Log)
     const handleShortcutAction = (urlStr: string) => {
       try {
@@ -116,7 +113,7 @@ export default function Dashboard() {
   const hasAnimatedDashboardRef = useRef(false);
 
   useGSAP(() => {
-    if (!mounted || loading || hasAnimatedDashboardRef.current || !dashboardRef.current) return;
+    if (loading || hasAnimatedDashboardRef.current || !dashboardRef.current) return;
     hasAnimatedDashboardRef.current = true;
 
     const mm = gsap.matchMedia();
@@ -200,7 +197,7 @@ export default function Dashboard() {
     });
 
     return () => mm.revert();
-  }, { scope: dashboardRef, dependencies: [mounted, loading] });
+  }, { scope: dashboardRef, dependencies: [loading] });
 
   // SMS auto-sync: syncs on open, every 15 min, and on foreground resume
   const handleSMSSyncComplete = useCallback((_count: number) => {
@@ -215,31 +212,42 @@ export default function Dashboard() {
   const remaining = summary?.remaining_monthly ?? Math.round((budget - totalSpent - totalSubscriptions) * 100) / 100;
   const progressPercent = budget > 0 ? Math.min(((totalSpent + totalSubscriptions) / budget) * 100, 100) : 0;
   
+  const lastPrefRemainingRef = useRef<string | null>(null);
+  const lastPrefStreakRef = useRef<string | null>(null);
+  const lastSubNotifSigRef = useRef<string>('');
+  const lastCalSigRef = useRef<string>('');
+
   useEffect(() => {
     if (remaining !== undefined) {
-      Preferences.set({
-        key: 'remaining_budget',
-        value: remaining.toString()
-      }).catch(console.error);
+      const val = remaining.toString();
+      if (lastPrefRemainingRef.current !== val) {
+        lastPrefRemainingRef.current = val;
+        Preferences.set({ key: 'remaining_budget', value: val }).catch(console.error);
+      }
     }
   }, [remaining]);
 
   useEffect(() => {
     if (summary?.current_streak !== undefined) {
-      Preferences.set({
-        key: 'current_streak',
-        value: String(summary.current_streak)
-      }).catch(console.error);
+      const val = String(summary.current_streak);
+      if (lastPrefStreakRef.current !== val) {
+        lastPrefStreakRef.current = val;
+        Preferences.set({ key: 'current_streak', value: val }).catch(console.error);
+      }
     }
   }, [summary?.current_streak]);
 
   useEffect(() => {
     if (subscriptions && subscriptions.length > 0) {
-      scheduleSubscriptionReminders(subscriptions, formatCurrency);
+      const subSig = subscriptions.map((s: any) => `${s.id || s.merchant}:${s.amount}:${s.billing_day}`).join('|');
+      if (lastSubNotifSigRef.current !== subSig) {
+        lastSubNotifSigRef.current = subSig;
+        scheduleSubscriptionReminders(subscriptions, formatCurrency);
+      }
     }
   }, [subscriptions]);
   
-  const fallbackCycle = getBudgetCycle(user || undefined);
+  const fallbackCycle = useMemo(() => getBudgetCycle(user || undefined), [user]);
   const cycleDays = summary?.cycle_days ?? fallbackCycle.days;
   const remainingDays = summary?.remaining_days ?? fallbackCycle.remainingDays;
   const dailyAllowed = budget > 0
@@ -255,6 +263,10 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (loading) return;
+    const calSig = `${summary?.transaction_count ?? 0}:${summary?.total_this_month ?? 0}:${(subscriptions || []).map((s: any) => s.id || s.merchant).join(',')}`;
+    if (lastCalSigRef.current === calSig) return;
+    lastCalSigRef.current = calSig;
+
     let cancelled = false;
     getTransactions().then(txns => {
       if (cancelled) return;
@@ -266,7 +278,7 @@ export default function Dashboard() {
     return () => {
       cancelled = true;
     };
-  }, [loading, subscriptions, summary]);
+  }, [loading, subscriptions, summary?.transaction_count, summary?.total_this_month]);
 
   const handleAcceptDetectedSubscription = async (sub: DetectedSubscription) => {
     try {
@@ -396,16 +408,16 @@ export default function Dashboard() {
     }
   }, [user?.unlocked_badges]);
 
-  // Defer non-critical API calls so dashboard renders first
+  // Defer non-critical API calls briefly so hero section renders first
   useEffect(() => {
-    if (user) {
-      const timer = setTimeout(() => {
-        getAlerts().then(setAlerts).catch(console.error);
-        getGoals().then(setGoals).catch(console.error);
-      }, 1200);
-      return () => clearTimeout(timer);
-    }
-  }, [user]);
+    const userId = user?.id;
+    if (!userId) return;
+    const timer = setTimeout(() => {
+      getAlerts().then(setAlerts).catch(console.error);
+      getGoals().then(setGoals).catch(console.error);
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [user?.id]);
   const handleViewExpenses = useCallback(() => appNavigate('/transactions'), []);
   const handleOpenSubModal = useCallback(() => setIsSubModalOpen(true), []);
 
@@ -464,14 +476,6 @@ export default function Dashboard() {
       </div>
     ), { duration: 4000, id: 'info-toast' });
   };
-
-  if (!mounted) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Spinner className="w-8 h-8 text-primary" />
-      </div>
-    );
-  }
 
   return (
     <ErrorBoundary>
