@@ -359,7 +359,13 @@ export const updateTransaction = async (id: string, data: any) => {
       } catch {}
     }
   }
-  await db.transactions.update(id, data);
+  const payload = { ...data };
+  if (payload.amount !== undefined) {
+    const normAmt = normalizeAmount(Number(payload.amount));
+    payload.amount = normAmt;
+    payload.amount_paise = toPaise(normAmt);
+  }
+  await db.transactions.update(id, payload);
   const updated = await db.transactions.get(id);
 
   // Sync linked round-up entry when an expense is edited
@@ -677,15 +683,58 @@ export const settleSplitMember = async (memberName: string) => {
   return true;
 };
 
-export const createSplit = async (data: { title: string; total_amount: number; date: string; category?: string; payer_name?: string; members: Array<{ name: string; share_amount: number }> }) => {
+export const createSplit = async (data: {
+  title: string;
+  total_amount: number;
+  date: string;
+  category?: string;
+  payer_name?: string;
+  source_tx_id?: string;
+  user_share?: number;
+  members: Array<{ name: string; share_amount: number }>;
+}) => {
   const billId = generateId();
+  const payerName = (data.payer_name || 'You').trim() || 'You';
+  const payerLower = payerName.toLowerCase();
+
+  let friendsOwedPaise = 0;
+  let explicitPayerSharePaise: number | null = null;
+  for (const m of data.members) {
+    const mPaise = toPaise(Number(m.share_amount) || 0);
+    if ((m.name || '').trim().toLowerCase() === payerLower) {
+      explicitPayerSharePaise = mPaise;
+    } else {
+      friendsOwedPaise += mPaise;
+    }
+  }
+
+  const totalPaise = toPaise(Number(data.total_amount) || 0);
+  const userSharePaise = data.user_share !== undefined && Number.isFinite(data.user_share)
+    ? toPaise(Math.max(0, data.user_share))
+    : explicitPayerSharePaise !== null
+      ? explicitPayerSharePaise
+      : Math.max(0, totalPaise - friendsOwedPaise);
+  const userShare = fromPaise(userSharePaise);
+
+  let originalAmount = fromPaise(totalPaise);
+  if (data.source_tx_id) {
+    const existingTx = await db.transactions.get(data.source_tx_id);
+    if (existingTx) {
+      originalAmount = existingTx.amount;
+      await updateTransaction(data.source_tx_id, { amount: userShare });
+    }
+  }
+
   const bill = {
     id: billId,
     title: data.title,
-    total_amount: data.total_amount,
+    total_amount: fromPaise(totalPaise),
     date: data.date,
     category: data.category || 'Miscellaneous',
-    payer_name: data.payer_name || 'You',
+    payer_name: payerName,
+    source_tx_id: data.source_tx_id,
+    original_amount: originalAmount,
+    user_share: userShare,
     created_at: nowISO(),
   };
 
@@ -695,7 +744,7 @@ export const createSplit = async (data: { title: string; total_amount: number; d
     id: generateId(),
     bill_id: billId,
     name: m.name,
-    share_amount: m.share_amount,
+    share_amount: fromPaise(toPaise(Number(m.share_amount) || 0)),
     is_paid: 'false',
     created_at: nowISO(),
   }));
@@ -714,6 +763,14 @@ export const toggleSplitMemberPaid = async (billId: string, memberId: string) =>
 };
 
 export const deleteSplit = async (id: string) => {
+  const bill = await db.splitBills.get(id);
+  if (bill?.source_tx_id) {
+    const linkedTx = await db.transactions.get(bill.source_tx_id);
+    const restoreAmt = bill.original_amount ?? bill.total_amount;
+    if (linkedTx && restoreAmt > 0 && linkedTx.amount !== restoreAmt) {
+      await updateTransaction(bill.source_tx_id, { amount: restoreAmt });
+    }
+  }
   await db.splitMembers.where('bill_id').equals(id).delete();
   await db.splitBills.delete(id);
   return null;

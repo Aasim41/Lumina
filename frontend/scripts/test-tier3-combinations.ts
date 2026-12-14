@@ -20,6 +20,7 @@ import {
   getTransactions,
   createCategoryBudget,
   createSplit,
+  deleteSplit,
   getBalances,
   toggleSplitMemberPaid,
   createGoal,
@@ -28,6 +29,7 @@ import {
 } from '../src/lib/api.ts';
 import { computeAlerts, computeSummary, computeSpentThisMonth } from '../src/lib/analytics.ts';
 import { exportDatabasePayload, restoreDatabaseFromPayload } from '../src/lib/dataBackup.ts';
+import { normalizeRoute } from '../src/lib/utils.ts';
 
 let passed = 0;
 let failed = 0;
@@ -329,6 +331,52 @@ async function runTier3Tests() {
   const categoryFilter = new URLSearchParams({ category: 'Chai & Snacks' });
   const chaiTxns = await getTransactions(categoryFilter);
   assert(chaiTxns.every(t => t.category === 'Chai & Snacks'), 'Flow 9: Filtered by category Chai & Snacks');
+
+  // ── Flow 10: Splitting an Expense Counts Only 1 Person's Share ─────────
+  console.log('\n--- Flow 10: Split from Expenses Adjusts Transaction to Single-Person Share ---');
+
+  assert(
+    normalizeRoute('/splits?txId=abc&merchant=Domino&amount=1200') === '/splits',
+    'Flow 10: normalizeRoute preserves route path cleanly without corrupting query string'
+  );
+
+  const summaryBeforeSplit = await computeSummary(testUser);
+  const pizzaTx = await createTransaction({
+    date: currentMonthDateStr,
+    merchant: 'Domino Pizza Group Dinner',
+    amount: 1200,
+    category: 'Food & Dining',
+    type: 'debit',
+  });
+  const linkedSplit = await createSplit({
+    title: 'Domino Pizza Group Dinner',
+    total_amount: 1200,
+    date: currentMonthDateStr,
+    category: 'Food & Dining',
+    payer_name: 'You',
+    source_tx_id: pizzaTx.id!,
+    members: [
+      { name: 'Friend A', share_amount: 400 },
+      { name: 'Friend B', share_amount: 400 },
+    ],
+  });
+  const updatedPizzaTx = await db.transactions.get(pizzaTx.id!);
+  assert(updatedPizzaTx?.amount === 400 && updatedPizzaTx?.amount_paise === 40000, 'Flow 10: Linked expense reduced from ₹1,200 to 1-person share ₹400');
+
+  const summaryAfterSplit = await computeSummary(testUser);
+  const deltaSpent = Math.round((summaryAfterSplit.total_this_month - summaryBeforeSplit.total_this_month) * 100) / 100;
+  assert(deltaSpent === 400, 'Flow 10: Monthly expense total increased by only 1 person share (₹400)', `Got delta: ${deltaSpent}`);
+
+  const splitBalances = await getBalances();
+  assert(
+    splitBalances.find(b => b.name === 'Friend A')?.net_balance === 400 &&
+    splitBalances.find(b => b.name === 'Friend B')?.net_balance === 400,
+    'Flow 10: Friends owe ₹400 each while your share counts as ₹400 expense'
+  );
+
+  await deleteSplit(linkedSplit.id);
+  const revertedPizzaTx = await db.transactions.get(pizzaTx.id!);
+  assert(revertedPizzaTx?.amount === 1200, 'Flow 10: Deleting linked split restores original ₹1,200 expense');
 
   console.log('\n========================================================');
   console.log(`🏁 TIER 3 RESULTS: ${passed} PASSED, ${failed} FAILED (TOTAL: ${passed + failed})`);

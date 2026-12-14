@@ -21,18 +21,30 @@ function setNavHistory(stack: string[]) {
   } catch {}
 }
 
+function splitPathSuffix(rawPath: string): { pathOnly: string; query: string; hash: string } {
+  const hashIdx = rawPath.indexOf('#');
+  const hash = hashIdx >= 0 ? rawPath.slice(hashIdx) : '';
+  const beforeHash = hashIdx >= 0 ? rawPath.slice(0, hashIdx) : rawPath;
+  const queryIdx = beforeHash.indexOf('?');
+  const query = queryIdx >= 0 ? beforeHash.slice(queryIdx) : '';
+  const pathOnly = queryIdx >= 0 ? beforeHash.slice(0, queryIdx) : beforeHash;
+  return { pathOnly, query, hash };
+}
+
 export function normalizeRoute(path: string): string {
   if (!path) return '/';
-  const clean = path.replace(/^\/+/, '').replace(/\/+$/, '').replace(/(^|\/)index\.html$/, '');
+  const { pathOnly } = splitPathSuffix(path);
+  const clean = pathOnly.replace(/^\/+/, '').replace(/\/+$/, '').replace(/(^|\/)index\.html$/, '');
   return clean ? `/${clean}` : '/';
 }
 
 export function appNavigate(path: string, options: { replace?: boolean } = {}) {
   if (typeof window === 'undefined') return;
+  const { query, hash } = splitPathSuffix(path);
   const targetRoute = normalizeRoute(path);
   const currentRoute = normalizeRoute(window.location.pathname);
 
-  if (targetRoute === currentRoute) return;
+  if (targetRoute === currentRoute && !query && !hash) return;
 
   if (!options.replace) {
     const stack = getNavHistory();
@@ -43,9 +55,10 @@ export function appNavigate(path: string, options: { replace?: boolean } = {}) {
   }
 
   const clean = targetRoute.replace(/^\/+/, '');
-  const url = Capacitor.isNativePlatform()
+  const baseUrl = Capacitor.isNativePlatform()
     ? (!clean ? '/index.html' : `/${clean}/index.html`)
     : (clean ? `/${clean}/` : '/');
+  const url = `${baseUrl}${query}${hash}`;
 
   if (options.replace) {
     window.location.replace(url);

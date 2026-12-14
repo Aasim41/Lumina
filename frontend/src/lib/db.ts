@@ -80,6 +80,9 @@ export interface DBSplitBill {
   date: string;
   category: string;
   payer_name: string;
+  source_tx_id?: string;
+  original_amount?: number;
+  user_share?: number;
   created_at: string;
 }
 

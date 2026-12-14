@@ -1,11 +1,11 @@
 'use client';
 
 import { memo, useState, useMemo, useEffect, useCallback } from 'react';
-import { formatCurrency, formatDate, getCategoryColor, isUnclearCategory } from '@/lib/utils';
+import { formatCurrency, formatDate, getCategoryColor, isUnclearCategory, appNavigate } from '@/lib/utils';
 import {
   Trash2, X, Utensils, Film, ShoppingBag, Car, Zap, Home,
   HeartPulse, PiggyBank, CircleEllipsis, ArrowDownLeft,
-  Search, SlidersHorizontal, ArrowUpDown, Coffee
+  Search, SlidersHorizontal, ArrowUpDown, Coffee, Users
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Spinner } from './ui/Spinner';
@@ -72,6 +72,7 @@ interface TransactionRowProps {
   onCloseEdit: () => void;
   onCategoryChange: (id: string, category: string) => void;
   onDelete: (id: string) => void;
+  onSplit: (txn: Transaction) => void;
 }
 
 const TransactionRow = memo(function TransactionRow({
@@ -83,6 +84,7 @@ const TransactionRow = memo(function TransactionRow({
   onCloseEdit,
   onCategoryChange,
   onDelete,
+  onSplit,
 }: TransactionRowProps) {
   const catColor = getCategoryColor(txn.category);
   const quickOptions = isCredit ? QUICK_CREDIT_CATEGORIES : QUICK_DEBIT_CATEGORIES;
@@ -133,6 +135,17 @@ const TransactionRow = memo(function TransactionRow({
           >
             {isCredit ? `+${formatCurrency(txn.amount)}` : `-${formatCurrency(txn.amount)}`}
           </span>
+          {!isCredit && (
+            <button
+              type="button"
+              onClick={() => onSplit(txn)}
+              className="p-1.5 text-slate-600 hover:text-emerald-400 active:text-emerald-400 rounded-lg transition-colors cursor-pointer"
+              disabled={isUpdating}
+              title="Split bill"
+            >
+              <Users className="w-3.5 h-3.5" />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => onDelete(txn.id)}
@@ -163,6 +176,17 @@ const TransactionRow = memo(function TransactionRow({
               {opt.short}
             </button>
           ))}
+          {!isCredit && (
+            <button
+              type="button"
+              disabled={isUpdating}
+              onClick={() => onSplit(txn)}
+              className="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Users className="w-2.5 h-2.5" />
+              <span>Split</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onCloseEdit}
@@ -348,6 +372,18 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
       }
     }
   }, [onDelete]);
+
+  const handleSplit = useCallback((txn: Transaction) => {
+    soundFX.playTap();
+    const params = new URLSearchParams({
+      txId: txn.id,
+      merchant: txn.merchant_clean || 'Expense',
+      amount: String(txn.amount),
+      date: txn.date || '',
+      category: txn.category || 'Miscellaneous',
+    });
+    appNavigate(`/splits?${params.toString()}`);
+  }, []);
 
   if (loading) {
     return (
@@ -600,6 +636,7 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
                         onCloseEdit={handleCloseEdit}
                         onCategoryChange={handleCategoryChange}
                         onDelete={handleDelete}
+                        onSplit={handleSplit}
                       />
                     ))}
                   </ul>

@@ -8,7 +8,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { BottomNav } from '@/components/BottomNav';
 import { getSplits, getBalances, createSplit, toggleSplitMemberPaid, settleSplitMember, deleteSplit } from '@/lib/api';
 import { formatCurrency, formatLocalDate, appBack } from '@/lib/utils';
-import { splitPaiseEqually } from '@/lib/db';
+import { splitPaiseEqually, toPaise, fromPaise } from '@/lib/db';
 import { soundFX } from '@/lib/soundFx';
 import { useAuth } from '@/hooks/useAuth';
 import { usePageEntrance } from '@/hooks/usePageEntrance';
@@ -53,6 +53,8 @@ export default function SplitsPage() {
   const [payerName, setPayerName] = useState('You');
   const [members, setMembers] = useState([{ name: '', share_amount: '', percentage: '' }]);
   const [splitMode, setSplitMode] = useState<'amount' | 'percentage'>('amount');
+  const [sourceTxId, setSourceTxId] = useState<string | null>(null);
+  const [splitCategory, setSplitCategory] = useState<string>('Miscellaneous');
   
   const [settleModalOpen, setSettleModalOpen] = useState<any>(null);
 
@@ -73,6 +75,31 @@ export default function SplitsPage() {
 
   useEffect(() => {
     fetchData();
+
+    // Prefill modal when navigating from an expense on /transactions
+    if (typeof window !== 'undefined' && window.location.search) {
+      const params = new URLSearchParams(window.location.search);
+      const qAmount = params.get('amount');
+      const qMerchant = params.get('merchant') || params.get('title');
+      const qDate = params.get('date');
+      const qTxId = params.get('txId');
+      const qCategory = params.get('category');
+
+      if (qAmount || qMerchant || qTxId) {
+        const parsedAmt = parseFloat(qAmount || '');
+        if (qMerchant) setTitle(qMerchant);
+        if (qAmount && Number.isFinite(parsedAmt)) setTotalAmount(String(parsedAmt));
+        if (qDate && /^\d{4}-\d{2}-\d{2}/.test(qDate)) setDate(qDate.slice(0, 10));
+        if (qCategory) setSplitCategory(qCategory);
+        if (qTxId) setSourceTxId(qTxId);
+
+        const defaultFriendShare = Number.isFinite(parsedAmt) && parsedAmt > 0
+          ? (splitPaiseEqually(parsedAmt, 2)[1] ?? 0).toFixed(2)
+          : '';
+        setMembers([{ name: '', share_amount: defaultFriendShare, percentage: '' }]);
+        setIsModalOpen(true);
+      }
+    }
   }, []);
 
   const handleAddMember = () => setMembers([...members, { name: '', share_amount: '', percentage: '' }]);
@@ -95,34 +122,94 @@ export default function SplitsPage() {
 
   const splitEqually = () => {
     const amt = parseFloat(totalAmount);
-    if (isNaN(amt) || members.length === 0) return;
-    const exactShares = splitPaiseEqually(amt, members.length);
+    if (isNaN(amt) || amt <= 0 || members.length === 0) return;
+    const payerLower = (payerName || 'You').trim().toLowerCase();
+    const hasSelfRow = members.some(m => m.name.trim().toLowerCase() === payerLower);
+    const peopleCount = hasSelfRow ? members.length : members.length + 1;
+    const exactShares = splitPaiseEqually(amt, peopleCount);
+
     if (splitMode === 'amount') {
-      setMembers(members.map((m, idx) => ({ ...m, share_amount: (exactShares[idx] ?? 0).toFixed(2) })));
+      setMembers(members.map((m, idx) => ({
+        ...m,
+        share_amount: (exactShares[hasSelfRow ? idx : idx + 1] ?? 0).toFixed(2),
+      })));
     } else {
-      const splitPct = (100 / members.length).toFixed(2);
-      setMembers(members.map((m, idx) => ({ ...m, percentage: splitPct, share_amount: (exactShares[idx] ?? 0).toFixed(2) })));
+      const splitPct = (100 / peopleCount).toFixed(2);
+      setMembers(members.map((m, idx) => ({
+        ...m,
+        percentage: splitPct,
+        share_amount: (exactShares[hasSelfRow ? idx : idx + 1] ?? 0).toFixed(2),
+      })));
     }
   };
+
+  // Live computation of the user's own 1-person share
+  const totalBillPaise = toPaise(parseFloat(totalAmount) || 0);
+  const payerLowerLive = (payerName || 'You').trim().toLowerCase();
+  const explicitSelf = members.find(m => m.name.trim().toLowerCase() === payerLowerLive);
+  const friendsSharePaise = members.reduce((sum, m) => {
+    if (m.name.trim().toLowerCase() === payerLowerLive) return sum;
+    return sum + toPaise(parseFloat(m.share_amount) || 0);
+  }, 0);
+  const yourShareAmount = explicitSelf
+    ? fromPaise(toPaise(parseFloat(explicitSelf.share_amount) || 0))
+    : fromPaise(Math.max(0, totalBillPaise - friendsSharePaise));
+
+  const closeSplitModal = () => {
+    setIsModalOpen(false);
+    setSourceTxId(null);
+    setSplitCategory('Miscellaneous');
+    if (typeof window !== 'undefined' && window.location.search) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  };
+
+  useEffect(() => {
+    if (!isModalOpen && !settleModalOpen) return;
+    const handleBack = (e: Event) => {
+      e.preventDefault();
+      if (settleModalOpen) { setSettleModalOpen(null); return; }
+      if (isModalOpen) { closeSplitModal(); }
+    };
+    window.addEventListener('lumina_modal_back_pressed', handleBack);
+    return () => window.removeEventListener('lumina_modal_back_pressed', handleBack);
+  }, [isModalOpen, settleModalOpen]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title || !totalAmount || members.length === 0) return;
+    if (friendsSharePaise > totalBillPaise) {
+      toast.error("Friends' shares cannot exceed the total bill amount");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       await createSplit({
         title,
         total_amount: parseFloat(totalAmount),
         date,
+        category: splitCategory,
         payer_name: payerName || 'You',
-        members: members.map(m => ({ name: m.name, share_amount: parseFloat(m.share_amount) }))
+        source_tx_id: sourceTxId || undefined,
+        user_share: yourShareAmount,
+        members: members.map(m => ({ name: m.name.trim(), share_amount: parseFloat(m.share_amount) || 0 })),
       });
       soundFX.playSuccess();
-      toast.success('Bill split created!');
+      toast.success(
+        sourceTxId
+          ? `Split saved! Only ${formatCurrency(yourShareAmount)} counts as your expense.`
+          : 'Bill split created!'
+      );
       setIsModalOpen(false);
       setTitle('');
       setTotalAmount('');
+      setSourceTxId(null);
+      setSplitCategory('Miscellaneous');
       setMembers([{ name: '', share_amount: '', percentage: '' }]);
+      if (typeof window !== 'undefined' && window.location.search) {
+        window.history.replaceState({}, '', window.location.pathname);
+      }
       fetchData();
     } catch (e) {
       toast.error('Failed to create split');
@@ -332,6 +419,9 @@ export default function SplitsPage() {
                             <h3 className="font-bold text-base text-white">{split.title}</h3>
                             <p className="text-[11px] text-white/50">
                               {split.payer_name || 'You'} paid <span className="font-bold text-white">{formatCurrency(split.total_amount)}</span>
+                              {split.user_share !== undefined && (
+                                <span className="text-emerald-400"> • Your expense: {formatCurrency(split.user_share)}</span>
+                              )}
                             </p>
                           </div>
                         </div>
@@ -426,7 +516,7 @@ export default function SplitsPage() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                onClick={() => setIsModalOpen(false)}
+                onClick={closeSplitModal}
                 className="absolute inset-0 bg-black/80"
               />
               <motion.div
@@ -440,7 +530,7 @@ export default function SplitsPage() {
                     <Users className="w-5 h-5 text-emerald-400" />
                     <span>Create Bill Split</span>
                   </h2>
-                  <button onClick={() => setIsModalOpen(false)} className="p-1.5 rounded-full bg-white/10">
+                  <button type="button" onClick={closeSplitModal} className="p-1.5 rounded-full bg-white/10 cursor-pointer">
                     <X className="w-4 h-4" />
                   </button>
                 </div>
@@ -536,6 +626,17 @@ export default function SplitsPage() {
                     >
                       + Add Friend
                     </button>
+
+                    {totalBillPaise > 0 && (
+                      <div className="pt-2 border-t border-white/10 flex items-center justify-between text-xs">
+                        <span className="text-white/60">
+                          {sourceTxId ? 'Your share (replaces expense)' : 'Your share (1 person)'}
+                        </span>
+                        <span className={`font-bold tabular-nums ${friendsSharePaise > totalBillPaise ? 'text-rose-400' : 'text-emerald-400'}`}>
+                          {formatCurrency(yourShareAmount)}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   <button
