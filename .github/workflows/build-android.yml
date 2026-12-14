@@ -24,6 +24,10 @@ jobs:
       working-directory: ./frontend
       run: npm install --legacy-peer-deps
 
+    - name: Run Automated Test Suite
+      working-directory: ./frontend
+      run: npm test
+
     - name: Build Next.js
       working-directory: ./frontend
       env:
@@ -42,24 +46,44 @@ jobs:
       working-directory: ./frontend
       run: npx cap sync android
 
-    - name: Generate Release Signing Key
+    - name: Prepare Release Signing Key
       working-directory: ./frontend/android/app
+      env:
+        ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       run: |
-        keytool -genkeypair -v \
-          -keystore release.keystore \
-          -alias lumina \
-          -keyalg RSA \
-          -keysize 2048 \
-          -validity 10000 \
-          -storepass lumina123 \
-          -keypass lumina123 \
-          -dname "CN=Lumina, OU=Finance, O=Lumina Smart Expense, L=Bangalore, S=KA, C=IN"
+        if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > release.keystore
+          echo "Using persistent Play Store upload keystore from GitHub Secrets."
+        else
+          echo "::warning::ANDROID_KEYSTORE_BASE64 secret not set. Generating fallback keystore; configure persistent secrets before publishing Play Store updates."
+          keytool -genkeypair -v \
+            -keystore release.keystore \
+            -alias lumina \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass lumina123 \
+            -keypass lumina123 \
+            -dname "CN=Lumina, OU=Finance, O=Lumina Smart Expense, L=Bangalore, S=KA, C=IN"
+        fi
 
     - name: Build Android APK & Play Store AAB Bundle
       working-directory: ./frontend/android
+      env:
+        ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       run: |
         chmod +x ./gradlew
-        ./gradlew assembleRelease bundleRelease
+        if [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ]; then
+          ./gradlew assembleRelease bundleRelease \
+            -PRELEASE_STORE_FILE=release.keystore \
+            -PRELEASE_STORE_PASSWORD="$ANDROID_KEYSTORE_PASSWORD" \
+            -PRELEASE_KEY_ALIAS="$ANDROID_KEY_ALIAS" \
+            -PRELEASE_KEY_PASSWORD="${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}"
+        else
+          ./gradlew assembleRelease bundleRelease
+        fi
 
     - name: Upload Release Artifacts
       uses: actions/upload-artifact@v4

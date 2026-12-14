@@ -92,32 +92,32 @@ export default function PrivacyPolicyPage() {
           </ul>
         </div>
 
-        {/* Section 3: Biometric & Security Hardware */}
+        {/* Section 3: Screen Privacy & Device Protection */}
         <div className="p-5 rounded-3xl bg-white/5 border border-white/10 space-y-3">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-purple-500/20 border border-purple-500/30 flex items-center justify-center text-purple-400">
               <Lock className="w-4 h-4" />
             </div>
-            <h2 className="font-semibold text-sm text-white">3. Biometric Security & Android Keystore</h2>
+            <h2 className="font-semibold text-sm text-white">3. Screen Privacy & Local Storage Protection</h2>
           </div>
           <p className="text-xs text-white/70 leading-relaxed">
-            When you activate App Lock with Fingerprint or Face Recognition, authentication is delegated directly to Android's secure hardware enclave using the official Android <code className="text-purple-300">BiometricPrompt</code> API.
+            Lumina enables Android&apos;s <code className="text-purple-300">FLAG_SECURE</code> protection to block screenshots and prevent sensitive balances from appearing in recent-apps switcher previews, and disables unencrypted cloud auto-backup (<code className="text-purple-300">allowBackup=&quot;false&quot;</code>).
           </p>
           <p className="text-xs text-white/60 leading-relaxed">
-            Lumina never accesses, stores, or handles your biometric templates or raw biometric data. Authentication takes place entirely inside the operating system's Trusted Execution Environment (TEE).
+            Your ledger lives exclusively in private app storage on your physical device unless you explicitly export an encrypted backup file.
           </p>
         </div>
 
-        {/* Section 4: Camera & Receipt Scanning */}
+        {/* Section 4: Camera & QR / Receipt Scanning */}
         <div className="p-5 rounded-3xl bg-white/5 border border-white/10 space-y-3">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400">
               <QrCode className="w-4 h-4" />
             </div>
-            <h2 className="font-semibold text-sm text-white">4. Camera Permission for Receipt Scanning</h2>
+            <h2 className="font-semibold text-sm text-white">4. Camera Permission for QR & Receipt Scanning</h2>
           </div>
           <p className="text-xs text-white/70 leading-relaxed">
-            Lumina requests camera permission strictly for optional scanning of physical receipts with AI Vision. The image is processed on-device to extract merchant names and totals directly into your manual expense entry form.
+            Lumina requests optional camera permission strictly to scan UPI QR codes offline via on-device Google ML Kit and attach/parse physical receipts when requested by you. No camera frames are recorded or uploaded without your explicit action.
           </p>
         </div>
 
