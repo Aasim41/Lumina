@@ -1,14 +1,17 @@
 package com.lumina.smartexpense;
 
+import android.Manifest;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 import androidx.work.Worker;
 import androidx.work.WorkerParameters;
 import java.util.Random;
@@ -55,7 +58,12 @@ public class EngagementWorker extends Worker {
     }
 
     private void sendEngagementNotification(Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
         NotificationManager notificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (notificationManager == null) return;
         
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
@@ -87,6 +95,10 @@ public class EngagementWorker extends Worker {
                 .setAutoCancel(true);
 
         // Deterministic ID so notifications update rather than stacking infinitely
-        notificationManager.notify(ENGAGEMENT_NOTIFICATION_ID, builder.build());
+        try {
+            notificationManager.notify(ENGAGEMENT_NOTIFICATION_ID, builder.build());
+        } catch (SecurityException ignored) {
+            // Permission may have been revoked between check and notify
+        }
     }
 }

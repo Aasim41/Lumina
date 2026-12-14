@@ -1,16 +1,19 @@
 package com.lumina.smartexpense;
 
+import android.Manifest;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Telephony;
 import android.telephony.SmsMessage;
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -98,7 +101,12 @@ public class SmsReceiver extends BroadcastReceiver {
     }
 
     private void sendNotification(Context context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
         NotificationManager notificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (notificationManager == null) return;
         
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
@@ -128,6 +136,10 @@ public class SmsReceiver extends BroadcastReceiver {
                 .setAutoCancel(true);
 
         // Deterministic ID so multiple transactions update smoothly rather than stacking duplicate banners
-        notificationManager.notify(TRANSACTION_NOTIFICATION_ID, builder.build());
+        try {
+            notificationManager.notify(TRANSACTION_NOTIFICATION_ID, builder.build());
+        } catch (SecurityException ignored) {
+            // Ignore if POST_NOTIFICATIONS is revoked at runtime
+        }
     }
 }
