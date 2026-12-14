@@ -6,7 +6,7 @@
  * calling the FastAPI backend.
  */
 
-import { db, generateId, nowISO, todayISO, toPaise, fromPaise, calcEligibleRoundUpPaise } from './db';
+import { db, generateId, nowISO, todayISO, toPaise, fromPaise, calcEligibleRoundUpPaise, calcStealthRange } from './db';
 import type { DBTransaction, DBUser } from './db';
 import { isAuthenticated, getUser } from './auth';
 import { categorizeWithHistory, recordCategoryCorrection } from './categorizer';
@@ -1035,9 +1035,13 @@ export const autoDeductStealth = async () => {
       return { status: 'no_transactions' };
     }
 
-    // Require at least ₹30 in total real debit expenses so tiny test transactions (e.g. ₹1) are never inflated
-    const totalRealDebitsPaise = realDebitTxns.reduce((acc, t) => acc + toPaise(t.amount), 0);
-    if (totalRealDebitsPaise < 3000) return { status: 'no_transactions' };
+    // Require at least ₹25 spent today so micro/test payments (e.g. ₹1) are never inflated,
+    // and scale the daily stealth stash proportionally with today's real spend.
+    const todayDebitsPaise = realDebitTxns
+      .filter(t => t.date === today)
+      .reduce((acc, t) => acc + toPaise(t.amount), 0);
+    const { min, max } = calcStealthRange(fromPaise(todayDebitsPaise));
+    if (max <= 0) return { status: 'no_transactions' };
 
     if (!isVaultAutoSaveEnabled()) return { status: 'disabled' };
     if (!user?.monthly_budget || user.monthly_budget <= 0) return { status: 'no_transactions' };
@@ -1050,8 +1054,8 @@ export const autoDeductStealth = async () => {
 
     if (existing) return { status: 'already_deducted' };
 
-    // Small, unpredictable micro-deduction between ₹10 and ₹35
-    const amount = Math.floor(Math.random() * 26) + 10;
+    // Subtle micro-deduction (~1%–2.5% of today's spend, ₹1–₹30)
+    const amount = Math.floor(Math.random() * (max - min + 1)) + min;
 
     const txn: DBTransaction = {
       id: generateId(),

@@ -263,7 +263,7 @@ export function SecretVaultModal({ isOpen, onClose, onSuccess }: SecretVaultModa
                     </div>
                     <div>
                       <p className="text-xs font-semibold text-white">Daily Secret Stash</p>
-                      <p className="text-[10px] text-text-secondary">Saves ₹10–₹35 once a day secretly</p>
+                      <p className="text-[10px] text-text-secondary">Saves ₹1–₹30 once a day based on spend</p>
                     </div>
                   </div>
                   <button

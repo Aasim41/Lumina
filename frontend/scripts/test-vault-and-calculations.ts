@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
-import { db, toPaise, fromPaise, splitPaiseEqually, todayISO, generateId, nowISO } from '../src/lib/db';
+import { db, toPaise, fromPaise, splitPaiseEqually, todayISO, generateId, nowISO, calcStealthRange } from '../src/lib/db';
 import { cleanMerchantName, normalizeAmount } from '../src/lib/cleaner';
 import { EXCLUDED_EXPENSE_CATEGORIES, getBudgetCycle, computeSummary, computeWrapUp } from '../src/lib/analytics';
 import { guestLogin, createTransaction, getTransactions, autoDeductStealth, updateUserProfile, deleteTransaction, withdrawFromVault, getVaultDetails } from '../src/lib/api';
@@ -140,10 +140,15 @@ async function runLiveVaultAudit() {
   // Credit transaction should not count as an expense in summary or wrap-up
   await createTransaction({ date: todayISO(), merchant: 'TechCorp', amount: 50000, type: 'credit', category: 'Salary' });
 
-  // Run daily stealth auto-deduct
+  // Run daily stealth auto-deduct (proportional ~1%-2.5% of today's spend)
+  assert.deepStrictEqual(calcStealthRange(1), { min: 0, max: 0 }, '₹1 micro spend must deduct ₹0 stealth');
+  assert.deepStrictEqual(calcStealthRange(30.3), { min: 1, max: 1 }, '₹30.30 spend must scale stealth down to ₹1');
+  assert.deepStrictEqual(calcStealthRange(1000), { min: 10, max: 25 }, '₹1,000 spend must scale stealth to ₹10–₹25');
+  assert.deepStrictEqual(calcStealthRange(5000), { min: 15, max: 30 }, '₹5,000 spend must cap stealth at ₹15–₹30');
+
   const stealthRes = await autoDeductStealth();
   assert.strictEqual(stealthRes.status, 'deducted', 'Daily stealth stash must deduct once');
-  assert.ok((stealthRes.amount || 0) >= 10 && (stealthRes.amount || 0) <= 35, 'Stealth amount must be between ₹10 and ₹35');
+  assert.ok((stealthRes.amount || 0) >= 1 && (stealthRes.amount || 0) <= 2, 'Stealth amount for ₹30.30 spend must stay very small (₹1–₹2)');
 
   // Calling again same day must not double deduct
   const stealthAgain = await autoDeductStealth();

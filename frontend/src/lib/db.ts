@@ -222,6 +222,17 @@ export function calcEligibleRoundUpPaise(amount: number): number {
   return calcRoundUpPaise(amount);
 }
 
+/**
+ * Computes a subtle, spend-proportional daily stealth savings range (in ₹).
+ * Stays ₹0 below ₹25 spent today, scales gently (~1%–2.5% of spend), and caps at ₹30.
+ */
+export function calcStealthRange(spentRupees: number): { min: number; max: number } {
+  if (!Number.isFinite(spentRupees) || spentRupees < 25) return { min: 0, max: 0 };
+  const min = Math.min(15, Math.max(1, Math.floor(spentRupees * 0.01)));
+  const max = Math.min(30, Math.max(min, Math.round(spentRupees * 0.025)));
+  return { min, max };
+}
+
 export function splitPaiseEqually(totalRupees: number, count: number): number[] {
   if (count <= 0) return [];
   const totalPaise = toPaise(totalRupees);
