@@ -42,6 +42,29 @@ jobs:
         distribution: 'temurin'
         java-version: '21'
 
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v4
+
+    - name: Configure Fast Maven Central Mirror
+      run: |
+        mkdir -p ~/.gradle/init.d
+        cat << 'EOF' > ~/.gradle/init.d/maven-mirror.gradle
+        allprojects {
+            buildscript {
+                repositories.all { repo ->
+                    if (repo instanceof MavenArtifactRepository && repo.url.toString().contains("repo.maven.apache.org")) {
+                        repo.setUrl("https://maven-central.storage-download.googleapis.com/maven2/")
+                    }
+                }
+            }
+            repositories.all { repo ->
+                if (repo instanceof MavenArtifactRepository && repo.url.toString().contains("repo.maven.apache.org")) {
+                    repo.setUrl("https://maven-central.storage-download.googleapis.com/maven2/")
+                }
+            }
+        }
+        EOF
+
     - name: Sync Capacitor
       working-directory: ./frontend
       run: npx cap sync android
