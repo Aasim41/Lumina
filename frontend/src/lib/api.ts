@@ -6,7 +6,7 @@
  * calling the FastAPI backend.
  */
 
-import { db, generateId, nowISO, todayISO, toPaise, fromPaise, calcRoundUpPaise } from './db';
+import { db, generateId, nowISO, todayISO, toPaise, fromPaise, calcEligibleRoundUpPaise } from './db';
 import type { DBTransaction, DBUser } from './db';
 import { isAuthenticated, getUser } from './auth';
 import { categorizeWithHistory, recordCategoryCorrection } from './categorizer';
@@ -279,9 +279,9 @@ export const createTransaction = async (data: { date: string; merchant: string; 
 
   await db.transactions.add(txn);
 
-  // Auto round-up to nearest ₹10 for expenses (secret spare change stash)
+  // Auto round-up to nearest ₹10 for eligible expenses >= ₹10 (secret spare change stash)
   if (txnType === 'debit' && !['Savings', 'SecretVault', 'SecretVault_Processed'].includes(category) && data.source !== 'csv_upload') {
-    const roundUpPaise = calcRoundUpPaise(normAmount);
+    const roundUpPaise = calcEligibleRoundUpPaise(normAmount);
     const roundUp = fromPaise(roundUpPaise);
     if (roundUpPaise > 0 && roundUpPaise < 1000 && isVaultRoundUpEnabled()) {
       try {
@@ -374,7 +374,7 @@ export const updateTransaction = async (id: string, data: any) => {
       await db.transactions.where('sms_hash').equals(`roundup_${id}`).delete();
       const updType: 'debit' | 'credit' = updated.type || (['Income', 'Salary', 'Refund'].includes(updated.category) ? 'credit' : 'debit');
       if (updType === 'debit' && !['Savings', 'SecretVault', 'SecretVault_Processed'].includes(updated.category) && updated.source !== 'csv_upload' && isVaultRoundUpEnabled()) {
-        const roundUpPaise = calcRoundUpPaise(updated.amount);
+        const roundUpPaise = calcEligibleRoundUpPaise(updated.amount);
         if (roundUpPaise > 0 && roundUpPaise < 1000) {
           await db.transactions.add({
             id: generateId(),
@@ -1001,66 +1001,82 @@ export const openMysteryEnvelope = async () => {
   return { message: 'No envelope available' };
 };
 
+let stealthDeductPromise: Promise<{ status: string; amount?: number; cleaned?: number }> | null = null;
+
 // Auto-deduct stealth savings (called from dashboard)
 export const autoDeductStealth = async () => {
-  const today = todayISO();
+  if (stealthDeductPromise) return stealthDeductPromise;
 
-  const [realDebitTxn, user] = await Promise.all([
-    db.transactions
-      .filter(
-        t =>
-          !EXCLUDED_EXPENSE_CATEGORIES.includes(t.category) &&
-          !isCreditTransaction(t) &&
-          Number(t.amount) > 0
-      )
-      .first(),
-    getLocalUser().catch(() => null),
-  ]);
+  stealthDeductPromise = (async () => {
+    const today = todayISO();
 
-  // Never stash stealth savings when the user has zero recorded expenses (e.g. fresh install)
-  if (!realDebitTxn) {
-    const orphanStealth = await db.transactions
-      .filter(t => t.category === 'SecretVault' && t.source === 'auto_stealth')
-      .toArray();
-    if (orphanStealth.length > 0) {
-      await db.transactions.bulkDelete(orphanStealth.map(t => t.id!));
-      invalidateTransactionCache();
-      return { status: 'no_transactions', cleaned: orphanStealth.length };
+    const [realDebitTxns, user] = await Promise.all([
+      db.transactions
+        .filter(
+          t =>
+            !EXCLUDED_EXPENSE_CATEGORIES.includes(t.category) &&
+            !isCreditTransaction(t) &&
+            Number(t.amount) > 0
+        )
+        .toArray(),
+      getLocalUser().catch(() => null),
+    ]);
+
+    // Never stash stealth savings when the user has zero recorded expenses (e.g. fresh install)
+    if (realDebitTxns.length === 0) {
+      const orphanStealth = await db.transactions
+        .filter(t => t.category === 'SecretVault' && t.source === 'auto_stealth')
+        .toArray();
+      if (orphanStealth.length > 0) {
+        await db.transactions.bulkDelete(orphanStealth.map(t => t.id!));
+        invalidateTransactionCache();
+        return { status: 'no_transactions', cleaned: orphanStealth.length };
+      }
+      return { status: 'no_transactions' };
     }
-    return { status: 'no_transactions' };
+
+    // Require at least ₹30 in total real debit expenses so tiny test transactions (e.g. ₹1) are never inflated
+    const totalRealDebitsPaise = realDebitTxns.reduce((acc, t) => acc + toPaise(t.amount), 0);
+    if (totalRealDebitsPaise < 3000) return { status: 'no_transactions' };
+
+    if (!isVaultAutoSaveEnabled()) return { status: 'disabled' };
+    if (!user?.monthly_budget || user.monthly_budget <= 0) return { status: 'no_transactions' };
+
+    // Check if daily automated micro-savings already occurred today
+    const existing = await db.transactions
+      .where('date').equals(today)
+      .filter(t => t.category === 'SecretVault' && t.source === 'auto_stealth')
+      .first();
+
+    if (existing) return { status: 'already_deducted' };
+
+    // Small, unpredictable micro-deduction between ₹10 and ₹35
+    const amount = Math.floor(Math.random() * 26) + 10;
+
+    const txn: DBTransaction = {
+      id: generateId(),
+      user_id: user?.id,
+      date: today,
+      merchant_raw: 'Daily Secret Stash',
+      merchant_clean: 'Daily Secret Stash',
+      amount,
+      currency: 'INR',
+      category: 'SecretVault',
+      type: 'debit',
+      source: 'auto_stealth',
+      created_at: nowISO(),
+    };
+
+    await db.transactions.add(txn);
+    invalidateTransactionCache();
+    return { status: 'deducted', amount };
+  })();
+
+  try {
+    return await stealthDeductPromise;
+  } finally {
+    stealthDeductPromise = null;
   }
-
-  if (!isVaultAutoSaveEnabled()) return { status: 'disabled' };
-  if (!user?.monthly_budget || user.monthly_budget <= 0) return { status: 'no_transactions' };
-
-  // Check if daily automated micro-savings already occurred today
-  const existing = await db.transactions
-    .where('date').equals(today)
-    .filter(t => t.category === 'SecretVault' && t.source === 'auto_stealth')
-    .first();
-
-  if (existing) return { status: 'already_deducted' };
-
-  // Small, unpredictable micro-deduction between ₹10 and ₹35
-  const amount = Math.floor(Math.random() * 26) + 10;
-
-  const txn: DBTransaction = {
-    id: generateId(),
-    user_id: user?.id,
-    date: today,
-    merchant_raw: 'Daily Secret Stash',
-    merchant_clean: 'Daily Secret Stash',
-    amount,
-    currency: 'INR',
-    category: 'SecretVault',
-    type: 'debit',
-    source: 'auto_stealth',
-    created_at: nowISO(),
-  };
-
-  await db.transactions.add(txn);
-  invalidateTransactionCache();
-  return { status: 'deducted', amount };
 };
 
 // ── Secret Vault Controls ──────────────────────────────────────────

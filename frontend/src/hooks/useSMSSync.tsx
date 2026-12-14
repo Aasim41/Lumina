@@ -3,7 +3,7 @@ import { parseMultipleSMS, ParsedTransaction } from '@/lib/smsParser';
 import { categorize, extractMerchantSignals } from '@/lib/categorizer';
 import { normalizeOverrideKey } from '@/lib/learnedCategorizer';
 import { cleanMerchantName, normalizeAmount } from '@/lib/cleaner';
-import { db, DBTransaction, generateId, nowISO, toPaise, fromPaise, calcRoundUpPaise } from '@/lib/db';
+import { db, DBTransaction, generateId, nowISO, toLocalDateStr, toPaise, fromPaise, calcEligibleRoundUpPaise } from '@/lib/db';
 import { invalidateTransactionCache, isVaultRoundUpEnabled } from '@/lib/api';
 import { isAuthenticated, getUser } from '@/lib/auth';
 import { parseBillFromSMS, saveTrackedBill } from '@/lib/billTracker';
@@ -99,7 +99,7 @@ async function readSMSMessages(): Promise<Array<{ body: string; sender: string; 
         return {
           body: sms.body || '',
           sender: sms.address || '',
-          date: new Date(smsTime).toISOString().split('T')[0],
+          date: toLocalDateStr(new Date(smsTime)),
         };
       });
   } catch (e) {
@@ -285,7 +285,7 @@ async function syncTransactions(parsed: ParsedTransaction[]): Promise<{
     if (isVaultRoundUpEnabled()) {
       for (const realTxn of txnsToInsert) {
         if (realTxn.type === 'debit' && !['Savings', 'SecretVault', 'SecretVault_Processed'].includes(realTxn.category)) {
-          const roundUpPaise = calcRoundUpPaise(realTxn.amount);
+          const roundUpPaise = calcEligibleRoundUpPaise(realTxn.amount);
           const roundUp = fromPaise(roundUpPaise);
           if (roundUpPaise > 0 && roundUpPaise < 1000) {
             vaultRoundUpTxns.push({

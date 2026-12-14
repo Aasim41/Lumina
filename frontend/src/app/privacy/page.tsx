@@ -173,7 +173,7 @@ export default function PrivacyPolicyPage() {
           </p>
           <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/5 text-xs text-white/80 space-y-1">
             <p><strong>App:</strong> Lumina Smart Expense (Android)</p>
-            <p><strong>Support Email:</strong> <span className="text-emerald-400">support@luminaexpense.app</span></p>
+            <p><strong>Support Email:</strong> <span className="text-emerald-400">aasimbhs41@gmail.com</span></p>
             <p><strong>Developer:</strong> Lumina Financial Technologies</p>
           </div>
         </div>

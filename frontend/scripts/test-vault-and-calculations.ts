@@ -122,6 +122,16 @@ async function runLiveVaultAudit() {
   assert.strictEqual(sumFreshEmpty.total_this_month, 0, 'Fresh install with zero expenses must show ₹0 spent');
   assert.strictEqual(sumFreshEmpty.spent_today, 0, 'Fresh install with zero expenses must show ₹0 spent today');
 
+  // Micro ₹1 payment guard: must log exact ₹1 without ₹9 round-up or ₹10-₹35 stealth inflation
+  await db.transactions.clear();
+  await createTransaction({ date: todayISO(), merchant: 'MicroTest', amount: 1, type: 'debit', category: 'Food & Dining' });
+  const microStealth = await autoDeductStealth();
+  assert.strictEqual(microStealth.status, 'no_transactions', 'Micro ₹1 test payment must not trigger ₹10-₹35 stealth stash');
+  const sumMicro = await computeSummary(testUser);
+  assert.strictEqual(sumMicro.total_this_month, 1, '₹1 payment must show exact ₹1 spent this month');
+  assert.strictEqual(sumMicro.spent_today, 1, '₹1 payment must show exact ₹1 spent today');
+  assert.strictEqual(sumMicro.vault_balance, 0, '₹1 payment must keep vault_balance at ₹0');
+
   await db.transactions.clear();
 
   // Floating point trap: 10.10 + 20.20 = 30.30 (NOT 30.300000000000004)

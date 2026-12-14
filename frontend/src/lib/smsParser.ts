@@ -26,14 +26,14 @@ function hashSMS(body: string, date: string): string {
   return Math.abs(hash).toString(36);
 }
 
-// Amount patterns: Rs.500, Rs 500.00, INR 1,500.00, Rs.1,23,456.78, ₹ 500, debited by 120.0
+// Amount patterns: Rs.500, Re.1, Rs 500.00, INR 1,500.00, Rs.1,23,456.78, ₹ 500, debited by 120.0
 const AMOUNT_PATTERNS = [
-  /(?:debited|credited|spent|paid|received|sent|withdrawn|deducted|charged|trf|transferred|payment)\s*(?:with|by|for|of|:)?\s*(?:rs\.?|inr\.?|rupees?|₹)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i,
-  /(?:rs\.?|inr\.?|rupees?|₹)\s*([0-9,]+(?:\.[0-9]{1,2})?)\s*(?:has\s+been|is|was)?\s*(?:debited|credited|spent|paid|received|sent|withdrawn|deducted)/i,
-  /(?:debited|credited)\s+(?:by|with|for)\s*(?:rs\.?|inr\.?|₹)?\s*([0-9,]+(?:\.[0-9]{1,2})?)/i,
-  /(?:amount|amt|txn|transaction|payment)\s*(?:of|for|:)?\s*(?:rs\.?|inr\.?|₹)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i,
-  /([0-9,]+(?:\.[0-9]{1,2})?)\s*(?:has\s+been|is|was)\s*(?:debited|credited)/i,
-  /(?:rs\.?|inr\.?|rupees?|₹)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i,
+  /(?:debited|credited|spent|paid|received|sent|withdrawn|deducted|charged|trf|transferred|payment)\s*(?:with|by|for|of|:)?\s*(?:rs\.?|re\.?|inr\.?|rupees?|₹)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i,
+  /(?:rs\.?|re\.?|inr\.?|rupees?|₹)\s*([0-9,]+(?:\.[0-9]{1,2})?)\s*(?:has\s+been|is|was)?\s*(?:debited|credited|spent|paid|received|sent|withdrawn|deducted)/i,
+  /(?:debited|credited)\s+(?:by|with|for)\s*(?:rs\.?|re\.?|inr\.?|₹)?\s*([0-9,]+(?:\.[0-9]{1,2})?)(?![-/]\d)/i,
+  /(?:amount|amt|txn|transaction|payment)\s*(?:of|for|:)?\s*(?:rs\.?|re\.?|inr\.?|₹)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i,
+  /([0-9,]+(?:\.[0-9]{1,2})?)(?![-/]\d)\s*(?:has\s+been|is|was)\s*(?:debited|credited)/i,
+  /(?:rs\.?|re\.?|inr\.?|rupees?|₹)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i,
 ];
 
 // Debit indicators
@@ -147,8 +147,8 @@ function isTransactionalSMS(body: string): boolean {
 
 function stripBalanceClauses(text: string): string {
   return text
-    .replace(/(?:avl\.?|avail\.?|available|clear|closing|total|eff\.?|net|updated)\s*(?:a\/c\s*)?(?:bal(?:ance)?|limit)\s*(?:is)?\s*[:=-]?\s*(?:rs\.?|inr\.?|₹)?\s*[0-9,]+(?:\.[0-9]{1,2})?/gi, ' ')
-    .replace(/\b(?:bal(?:ance)?)\s*(?:is|:|-)?\s*(?:rs\.?|inr\.?|₹)\s*[0-9,]+(?:\.[0-9]{1,2})?/gi, ' ');
+    .replace(/(?:avl\.?|avbl\.?|avail\.?|available|clear|closing|total|eff\.?|net|updated|curr(?:ent)?|rem(?:aining)?)\s*(?:a\/c\s*)?(?:bal(?:ance)?|limit|lmt)\s*(?:is)?\s*[:=-]?\s*(?:rs\.?|re\.?|inr\.?|₹)?\s*[0-9,]+(?:\.[0-9]{1,2})?/gi, ' ')
+    .replace(/\b(?:bal(?:ance)?)\s*(?:is|:|-)?\s*(?:rs\.?|re\.?|inr\.?|₹)\s*[0-9,]+(?:\.[0-9]{1,2})?/gi, ' ');
 }
 
 function parseAmount(text: string): number | null {

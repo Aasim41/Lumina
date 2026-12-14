@@ -339,6 +339,18 @@ const testCases: TestCase[] = [
     sender: 'ICICIB',
     body: 'Upgrade your ICICI Bank Credit Card limit to Rs 3,50,000 at zero cost. SMS CRUP to 5676766.',
     expected: { shouldParse: false }
+  },
+  {
+    name: 'Re. 1 micro UPI payment with Avbl Bal Rs 20.00 does not leak balance',
+    sender: 'HDFCBK',
+    body: 'A/C XX1234 debited by Re.1.00 on 15-12-26 to TEA STALL. Avbl Bal: Rs 20.00',
+    expected: { shouldParse: true, amount: 1, type: 'debit', merchantSubstring: 'TEA STALL' }
+  },
+  {
+    name: 'Rs. 1.00 SBI UPI payment with date and Total Bal Rs 30.00',
+    sender: 'SBIUPI',
+    body: 'Dear UPI user A/C X1234 debited by 1.0 on date 15Dec26 trf to CHAI POINT Refno 999888. Total Bal: Rs 30.00',
+    expected: { shouldParse: true, amount: 1, type: 'debit', merchantSubstring: 'CHAI POINT' }
   }
 ];
 

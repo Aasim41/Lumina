@@ -215,6 +215,13 @@ export function calcRoundUpPaise(amount: number): number {
   return remainder === 0 ? 0 : 1000 - remainder;
 }
 
+export function calcEligibleRoundUpPaise(amount: number): number {
+  const paise = toPaise(Math.abs(Number(amount) || 0));
+  // Skip micro/test transactions below ₹10 so a ₹1 payment doesn't trigger a ₹9 (900%) round-up
+  if (paise < 1000) return 0;
+  return calcRoundUpPaise(amount);
+}
+
 export function splitPaiseEqually(totalRupees: number, count: number): number[] {
   if (count <= 0) return [];
   const totalPaise = toPaise(totalRupees);

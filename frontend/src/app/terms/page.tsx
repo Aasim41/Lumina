@@ -136,7 +136,7 @@ export default function TermsPage() {
             These Terms shall be governed by and construed in accordance with the laws of India. For questions or notices concerning these Terms of Use, please reach out to us:
           </p>
           <div className="p-3 rounded-2xl bg-white/[0.03] border border-white/5 text-xs text-white/80 space-y-1">
-            <p><strong>Support:</strong> <span className="text-cyan-400">support@luminaexpense.app</span></p>
+            <p><strong>Support:</strong> <span className="text-cyan-400">aasimbhs41@gmail.com</span></p>
             <p><strong>App:</strong> Lumina Smart Expense (Android)</p>
           </div>
         </div>
