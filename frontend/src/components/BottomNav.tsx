@@ -336,11 +336,9 @@ export function BottomNav() {
       }
 
       if (dx < 0 && currentIdx < PRIMARY_TABS.length - 1) {
-        soundFX.playTap();
         const nextTab = PRIMARY_TABS[currentIdx + 1];
         navigateWithFlow(nextTab.href, nextTab.path, true);
       } else if (dx > 0 && currentIdx > 0) {
-        soundFX.playTap();
         const prevTab = PRIMARY_TABS[currentIdx - 1];
         navigateWithFlow(prevTab.href, prevTab.path, true);
       } else if (wasDragging) {

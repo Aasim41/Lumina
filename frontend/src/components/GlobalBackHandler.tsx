@@ -23,19 +23,19 @@ export function GlobalBackHandler() {
     document.head.appendChild(link);
   }, []);
 
-  // Subtle tactile tap sound & vibration across interactive controls
+  // Subtle tactile tap sound & vibration strictly when clicking buttons (never on background touches or swipes)
   useEffect(() => {
-    const handlePointerDown = (e: PointerEvent) => {
+    const handleClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
       if (!target) return;
-      const interactive = target.closest('button:not(:disabled), a[href], [role="button"]');
-      if (interactive && !interactive.hasAttribute('data-silent')) {
+      const btn = target.closest('button:not(:disabled), nav a[href]');
+      if (btn && !btn.hasAttribute('data-silent')) {
         soundFX.playTap();
       }
     };
 
-    document.addEventListener('pointerdown', handlePointerDown, { passive: true });
-    return () => document.removeEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('click', handleClick, { passive: true });
+    return () => document.removeEventListener('click', handleClick);
   }, []);
 
   useEffect(() => {

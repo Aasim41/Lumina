@@ -4,6 +4,7 @@
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private lastTapAt = 0;
+  private lastCustomSoundAt = 0;
 
   private getContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -38,7 +39,7 @@ class SoundEngine {
   // 0. Crisp UI Tap (for buttons & navigation feedback)
   public playTap() {
     const ts = Date.now();
-    if (ts - this.lastTapAt < 40) return;
+    if (ts - this.lastTapAt < 40 || ts - this.lastCustomSoundAt < 120) return;
     this.lastTapAt = ts;
 
     this.triggerHaptic(10);
@@ -71,6 +72,7 @@ class SoundEngine {
 
   // 1. Subtle Coin Clink (for cards, vault & micro-interactions)
   public playCoin() {
+    this.lastCustomSoundAt = Date.now();
     this.triggerHaptic(15);
     const ctx = this.getContext();
     if (!ctx) return;
@@ -97,6 +99,7 @@ class SoundEngine {
 
   // 2. Uplifting Success Chime (for saved entries, goals & confirmations)
   public playSuccess() {
+    this.lastCustomSoundAt = Date.now();
     this.triggerHaptic([22, 30, 28]);
     const ctx = this.getContext();
     if (!ctx) return;
@@ -126,6 +129,7 @@ class SoundEngine {
 
   // 3. Soft Thud (for delete, cancel & dismiss actions)
   public playSoftThud() {
+    this.lastCustomSoundAt = Date.now();
     this.triggerHaptic([18, 25]);
     const ctx = this.getContext();
     if (!ctx) return;
@@ -152,6 +156,7 @@ class SoundEngine {
 
   // 4. Fintech "Cha-Ching / Cash Register" Bell (for payments logged & settled)
   public playChaChing() {
+    this.lastCustomSoundAt = Date.now();
     this.triggerHaptic([35, 45, 55]);
     const ctx = this.getContext();
     if (!ctx) return;

@@ -240,7 +240,6 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
     setTypeDir(TYPE_TAB_ORDER.indexOf(next) > TYPE_TAB_ORDER.indexOf(filterType) ? 1 : -1);
     setFilterType(next);
     if (next === 'credit') setOnlyUncategorized(false);
-    soundFX.playTap();
   };
 
   const innerListSwipe = useHorizontalSwipe({

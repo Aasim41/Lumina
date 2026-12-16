@@ -291,6 +291,7 @@ export async function computeSummary(user: DBUser, transactions?: DBTransaction[
     total_this_month,
     raw_expenses_this_month,
     vault_cycle_saved,
+    today_vault_saved: fromPaise(todayVaultPaise),
     remaining_monthly,
     total_income_this_month,
     net_cash_flow,

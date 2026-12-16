@@ -206,6 +206,9 @@ export default function Dashboard() {
   const { enableSMSPermission } = useSMSSync(handleSMSSyncComplete);
 
   const totalSpent = summary?.total_this_month || 0;
+  const vaultBufferCycle = summary?.vault_cycle_saved || 0;
+  const realSpentCycle = summary?.raw_expenses_this_month ?? Math.max(0, totalSpent - vaultBufferCycle);
+  const todayVaultBuffer = summary?.today_vault_saved || 0;
   const totalSaved = summary?.total_saved_this_month || 0;
   const totalSubscriptions = summary?.total_subscriptions_this_month || 0;
   const budget = user?.monthly_budget || 0;
@@ -682,10 +685,7 @@ export default function Dashboard() {
 
             {/* Main Budget Card (Interactive + Subtle Accents) */}
             <div
-              onClick={() => {
-                soundFX.playCoin();
-                setIsBudgetExpanded(prev => !prev);
-              }}
+              onClick={() => setIsBudgetExpanded(prev => !prev)}
               className="gsap-budget-card bg-[#111114] p-5 rounded-2xl border border-white/[0.08] hover:border-indigo-400/25 transition-colors cursor-pointer select-none"
             >
               <div className="flex justify-between items-end mb-3">
@@ -738,11 +738,24 @@ export default function Dashboard() {
                 />
               </div>
               
-              {totalSubscriptions > 0 && !isBudgetExpanded && (
-                <div className="flex justify-between mt-3 text-[11px] text-slate-400">
-                  <span>Expenses: <strong className="text-indigo-300">{formatCurrency(totalSpent)}</strong></span>
-                  <span>Bills: <strong className="text-amber-300">{formatCurrency(totalSubscriptions)}</strong></span>
+              {(totalSubscriptions > 0 || vaultBufferCycle > 0) && !isBudgetExpanded && (
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 mt-3 text-[11px] text-slate-400">
+                  <span>Real spent: <strong className="text-indigo-300">{formatCurrency(realSpentCycle)}</strong></span>
+                  {vaultBufferCycle > 0 && (
+                    <span title="Extra buffer added to encourage saving">
+                      Vault buffer: <strong className="text-amber-300">+{formatCurrency(vaultBufferCycle)}</strong>
+                    </span>
+                  )}
+                  {totalSubscriptions > 0 && (
+                    <span>Bills: <strong className="text-amber-300">{formatCurrency(totalSubscriptions)}</strong></span>
+                  )}
                 </div>
+              )}
+
+              {vaultBufferCycle > 0 && !isBudgetExpanded && (
+                <p className="mt-1.5 text-[10px] text-amber-300/80">
+                  Includes +{formatCurrency(vaultBufferCycle)} Secret Vault buffer shown to help you spend less.
+                </p>
               )}
 
               <AnimatePresence>
@@ -764,8 +777,11 @@ export default function Dashboard() {
                         }}
                         className="p-2.5 rounded-xl bg-[#18181C] hover:bg-white/[0.07] border border-white/[0.05] text-left transition-colors cursor-pointer"
                       >
-                        <p className="text-[10px] text-slate-400">Expenses</p>
-                        <p className="text-xs font-semibold text-indigo-300 tabular-nums mt-0.5">{formatCurrency(totalSpent)}</p>
+                        <p className="text-[10px] text-slate-400">Real Spent</p>
+                        <p className="text-xs font-semibold text-indigo-300 tabular-nums mt-0.5">{formatCurrency(realSpentCycle)}</p>
+                        {vaultBufferCycle > 0 && (
+                          <p className="text-[9px] text-amber-300/90 tabular-nums mt-0.5">+{formatCurrency(vaultBufferCycle)} Vault</p>
+                        )}
                       </button>
 
                       <button
@@ -803,6 +819,7 @@ export default function Dashboard() {
             <div className="gsap-today-card">
               <TodaySpendingCard 
                 spentToday={summary?.spent_today || 0}
+                todayVaultBuffer={todayVaultBuffer}
                 dailyAllowance={dailyAllowed}
                 todayTxCount={summary?.today_tx_count || 0}
                 onViewExpenses={handleViewExpenses}
@@ -900,11 +917,19 @@ export default function Dashboard() {
                     <MetricCard
                       className="gsap-metric-card"
                       title="Secret Vault"
-                      value="Hidden"
-                      subtitle="Auto-saving quietly"
+                      value={vaultBufferCycle > 0 ? `+${formatCurrency(vaultBufferCycle)}` : 'Active'}
+                      subtitle="Extra buffer to curb spend"
                       icon={<Lock className="w-4 h-4" />}
                       theme="yellow"
-                      onClick={() => showInfoToast("Secret Vault", "Automatically saves tiny amounts of spare change in the background without showing in your expenses.", <Lock className="w-5 h-5 text-amber-400" />)}
+                      onClick={() =>
+                        showInfoToast(
+                          "Secret Vault Buffer",
+                          vaultBufferCycle > 0
+                            ? `Secret Vault temporarily adds ${formatCurrency(vaultBufferCycle)} on top of your real spent (${formatCurrency(realSpentCycle)}) so your budget feels tighter and you spend less. None of your real transactions change.`
+                            : "Secret Vault adds a small extra buffer on top of your displayed Spent total once you make normal daily purchases, nudging you to spend less. Your real transactions are never altered.",
+                          <Lock className="w-5 h-5 text-amber-400" />
+                        )
+                      }
                     />
                   </div>
                 )}

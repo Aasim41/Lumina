@@ -9,6 +9,7 @@ import { Receipt, ChevronDown, ArrowRight } from 'lucide-react';
 
 interface TodaySpendingCardProps {
   spentToday: number;
+  todayVaultBuffer?: number;
   balanceLeftToday?: number;
   dailyAllowance?: number;
   todayTxCount: number;
@@ -18,11 +19,14 @@ interface TodaySpendingCardProps {
 
 export function TodaySpendingCard({
   spentToday = 0,
+  todayVaultBuffer = 0,
   dailyAllowance = 0,
   todayTxCount = 0,
   onViewExpenses,
 }: TodaySpendingCardProps) {
   const [expanded, setExpanded] = useState(false);
+
+  const realSpentToday = Math.max(0, Math.round((spentToday - todayVaultBuffer) * 100) / 100);
 
   const hasCap = dailyAllowance > 0;
   const paceRatio = hasCap ? Math.min((spentToday / dailyAllowance) * 100, 100) : 0;
@@ -40,10 +44,7 @@ export function TodaySpendingCard({
 
   return (
     <div
-      onClick={() => {
-        soundFX.playCoin();
-        setExpanded(prev => !prev);
-      }}
+      onClick={() => setExpanded(prev => !prev)}
       className="mt-3 p-4 rounded-2xl bg-[#111114] border border-white/[0.07] hover:border-cyan-400/25 transition-colors cursor-pointer select-none"
     >
       <div className="flex items-center justify-between gap-3">
@@ -60,6 +61,9 @@ export function TodaySpendingCard({
             </p>
             <p className="text-[11px] text-slate-500">
               {todayTxCount} {todayTxCount === 1 ? 'expense' : 'expenses'}
+              {todayVaultBuffer > 0 && (
+                <span className="text-amber-300/90"> • +{formatCurrency(todayVaultBuffer)} Vault buffer</span>
+              )}
             </p>
           </div>
         </div>
@@ -91,11 +95,13 @@ export function TodaySpendingCard({
           >
             <div className="pt-3 mt-3 border-t border-white/[0.06] flex items-center justify-between gap-2 text-xs">
               <span className={statusTextColor}>
-                {hasCap
-                  ? leftToday >= 0
-                    ? `${formatCurrency(leftToday)} within today's pace`
-                    : `${formatCurrency(Math.abs(leftToday))} above daily pace`
-                  : `${todayTxCount} logged today`}
+                {todayVaultBuffer > 0
+                  ? `Real: ${formatCurrency(realSpentToday)} + ${formatCurrency(todayVaultBuffer)} buffer to curb spend`
+                  : hasCap
+                    ? leftToday >= 0
+                      ? `${formatCurrency(leftToday)} within today's pace`
+                      : `${formatCurrency(Math.abs(leftToday))} above daily pace`
+                    : `${todayTxCount} logged today`}
               </span>
               {onViewExpenses && (
                 <button
