@@ -200,7 +200,7 @@ export default function DebtsPage() {
                     <div>
                       <h3 className="text-base font-display font-semibold text-white">{debt.name}</h3>
                       <div className="flex items-center gap-2 mt-1.5">
-                        {debt.interest_rate && (
+                        {Number(debt.interest_rate) > 0 && (
                           <span className="text-xs text-slate-300 flex items-center bg-[#18181C] px-2 py-1 rounded-lg">
                             <Percent className="w-3 h-3 mr-1 text-blue-400" />
                             {debt.interest_rate}% interest

@@ -87,6 +87,12 @@ const SUITES: SuiteConfig[] = [
     script: 'scripts/test-categorizer.ts',
     useLoader: true,
   },
+  {
+    name: 'Notification & Dedup Audit',
+    tier: 'Tier 1',
+    script: 'scripts/test-notification-and-dedup.ts',
+    useLoader: true,
+  },
 ];
 
 interface SuiteResult {
@@ -133,6 +139,7 @@ function runSuite(suite: SuiteConfig): SuiteResult {
   else if (suite.script.includes('test-bank-csv.ts')) passed = 26;
   else if (suite.script.includes('test-vault-and-calculations.ts')) passed = 71;
   else if (suite.script.includes('test-categorizer.ts')) passed = 37;
+  else if (suite.script.includes('test-notification-and-dedup.ts')) passed = 10;
 
   return {
     name: suite.name,

@@ -57,16 +57,48 @@
         android:layout_below="@id/widget_budget_text"
         android:layout_marginTop="1dp" />
 
-    <!-- 1-Tap Action Button -->
-    <Button
-        android:id="@+id/widget_add_button"
+    <!-- 2-Tap Action Row: Quick ₹20, Quick ₹50 & + Log -->
+    <LinearLayout
+        android:id="@+id/widget_actions_row"
         android:layout_width="match_parent"
         android:layout_height="36dp"
-        android:text="+ Log Expense"
-        android:textColor="#FFFFFF"
-        android:backgroundTint="#059669"
-        android:textSize="11sp"
-        android:textStyle="bold"
+        android:orientation="horizontal"
         android:layout_alignParentBottom="true"
-        android:layout_marginTop="8dp" />
+        android:layout_marginTop="8dp">
+
+        <Button
+            android:id="@+id/widget_quick_20_button"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:text="+₹20"
+            android:textColor="#FFFFFF"
+            android:backgroundTint="#1E293B"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:layout_marginEnd="4dp" />
+
+        <Button
+            android:id="@+id/widget_quick_50_button"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:text="+₹50"
+            android:textColor="#FFFFFF"
+            android:backgroundTint="#1E293B"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:layout_marginEnd="4dp" />
+
+        <Button
+            android:id="@+id/widget_add_button"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1.4"
+            android:text="+ Log"
+            android:textColor="#FFFFFF"
+            android:backgroundTint="#059669"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 </RelativeLayout>

@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { CATEGORY_COLORS } from '@/lib/utils';
 import { Button } from './ui/Button';
-import { X, Camera, ArrowUpRight, ArrowDownLeft, Coins } from 'lucide-react';
+import { X, Camera, ArrowUpRight, ArrowDownLeft, Coins, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface ManualEntryFormProps {
@@ -121,31 +121,30 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
     },
   });
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!amount || !date) return;
-    
-    const expenseAmount = showCurrency ? parseFloat(amount) * (rates[currency] || 1) : parseFloat(amount);
-    const finalCategory = category || (txnType === 'credit' ? 'Income' : 'Miscellaneous');
+  const submitTransaction = async (rawAmt: number, explicitCategory?: string) => {
+    if (!rawAmt || isNaN(rawAmt) || rawAmt <= 0 || !date) return;
+
+    const expenseAmount = showCurrency ? rawAmt * (rates[currency] || 1) : rawAmt;
+    const finalCategory = explicitCategory || category || (txnType === 'credit' ? 'Income' : 'Miscellaneous');
     const finalMerchant = merchant.trim() || finalCategory;
-    
+
     // Check for overdraft if warning hasn't been shown yet (only for expenses)
     if (txnType === 'debit' && overdraftWarning === null) {
       const budget = user?.monthly_budget || 0;
       const totalSpent = summary?.total_this_month || 0;
       const totalSaved = summary?.total_saved_this_month || 0;
       const remaining = budget - totalSpent - totalSaved;
-      
+
       if (budget > 0 && expenseAmount > remaining) {
         const diff = expenseAmount - remaining;
-        // If we have enough savings to cover it
         if (totalSaved >= diff) {
+          setAmount(String(rawAmt));
           setOverdraftWarning(diff);
-          return; // Stop and wait for confirmation
+          return;
         }
       }
     }
-    
+
     setLoading(true);
     try {
       await onSubmit({
@@ -153,30 +152,29 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
         merchant: finalMerchant,
         amount: expenseAmount,
         currency: showCurrency ? currency : 'INR',
-        original_amount: showCurrency ? parseFloat(amount) : null,
+        original_amount: showCurrency ? rawAmt : null,
         category: finalCategory,
         type: txnType,
       });
       soundFX.playChaChing();
-      
-      // If there was an overdraft that we are covering from savings
+
       if (overdraftWarning && overdraftWarning > 0) {
         await onSubmit({
-           date,
-           merchant: "Overdraft Cover",
-           amount: -overdraftWarning,
-           category: "Savings"
+          date,
+          merchant: 'Overdraft Cover',
+          amount: -overdraftWarning,
+          category: 'Savings',
         });
       }
-      
+
       let gotRoast = false;
       try {
         const roastResp = await getRoast({
           amount: expenseAmount,
           merchant: finalMerchant,
-          category: finalCategory
+          category: finalCategory,
         });
-        
+
         if (roastResp.message) {
           setRoastMessage(roastResp.message);
           gotRoast = true;
@@ -185,26 +183,45 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
         console.error(e);
       }
 
-      // Reset form
       setMerchant('');
       setAmount('');
       setCategory('');
       setOverdraftWarning(null);
-      
-      // Check budgets
+
       import('@/lib/notifications').then(({ checkBudgetsAndNotify }) => {
         checkBudgetsAndNotify();
       });
 
-      // If no roast was triggered by the smart backend, close immediately
       if (!gotRoast) {
         onClose();
       }
-    } catch (error) {
-      console.error(error);
+    } catch (err) {
+      console.error('Failed to add transaction', err);
+      toast.error('Failed to save transaction');
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!amount || !date) return;
+    await submitTransaction(parseFloat(amount));
+  };
+
+  const QUICK_CHIPS = [
+    { amount: 10, defaultCategory: 'Chai & Snacks' },
+    { amount: 20, defaultCategory: 'Chai & Snacks' },
+    { amount: 50, defaultCategory: 'Food & Dining' },
+    { amount: 100, defaultCategory: 'Food & Dining' },
+    { amount: 200, defaultCategory: 'Miscellaneous' },
+    { amount: 500, defaultCategory: 'Miscellaneous' },
+  ];
+
+  const handleQuickChip = async (chip: { amount: number; defaultCategory: string }) => {
+    if (loading) return;
+    const cat = category || (txnType === 'credit' ? 'Income' : chip.defaultCategory);
+    await submitTransaction(chip.amount, cat);
   };
 
   return (
@@ -300,7 +317,31 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
                   </button>
                 </div>
 
-                <form onSubmit={handleSubmit} className="space-y-4">
+                  {/* 2-Tap Instant Amount Chips */}
+                  <div className="mb-3">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-[10px] font-semibold text-amber-300/90 uppercase tracking-wider inline-flex items-center gap-1">
+                        <Zap className="w-3 h-3" />
+                        <span>1-Tap Quick Log</span>
+                      </span>
+                      <span className="text-[10px] text-white/40">Tap to log immediately</span>
+                    </div>
+                    <div className="grid grid-cols-6 gap-1.5">
+                      {QUICK_CHIPS.map((chip) => (
+                        <button
+                          key={chip.amount}
+                          type="button"
+                          disabled={loading}
+                          onClick={() => handleQuickChip(chip)}
+                          className="py-2 rounded-xl bg-white/[0.06] hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-500/40 text-xs font-bold text-white transition-all active:scale-95 cursor-pointer tabular-nums"
+                        >
+                          ₹{chip.amount}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <form onSubmit={handleSubmit} className="space-y-4">
                   <div>
                     <label className="block text-xs font-semibold text-white/70 uppercase tracking-wider mb-1.5">
                       Amount (₹)

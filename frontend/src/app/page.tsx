@@ -34,7 +34,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { getCategoryColor } from '@/lib/utils';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { useSMSSync } from '@/hooks/useSMSSync';
+import { useSMSSync, openNotificationAccessSettings } from '@/hooks/useSMSSync';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { Preferences } from '@capacitor/preferences';
 import { scheduleSubscriptionReminders } from '@/lib/notifications';
@@ -55,13 +55,16 @@ export default function Dashboard() {
   const dashboardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Handle Android Long-Press App Shortcuts (Add Expense, Log)
+    // Handle Android Home Screen Widget & Long-Press App Shortcuts (Add Expense / Quick ₹20)
     const handleShortcutAction = (urlStr: string) => {
       try {
         const url = new URL(urlStr);
         const action = url.searchParams.get('action');
-        if (action === 'add' || action === 'scan' || action === 'pay') {
-          setIsSaveModalOpen(true);
+        const amount = url.searchParams.get('amount');
+        if (action === 'add' || action === 'quick' || action === 'scan' || action === 'pay') {
+          setTimeout(() => {
+            window.dispatchEvent(new CustomEvent('lumina_open_add_expense', { detail: { amount } }));
+          }, 250);
         }
       } catch {}
     };
@@ -332,8 +335,14 @@ export default function Dashboard() {
     const granted = await enableSMSPermission();
     if (granted) {
       soundFX.playSuccess();
-      toast.success('Auto SMS tracking enabled for future bills');
+      toast.success('Auto-tracking from UPI payments and bank alerts enabled');
     }
+  };
+
+  const handleEnableNotifications = async () => {
+    localStorage.setItem('lumina_sms_disclosure_seen', 'true');
+    setIsSMSDisclosureOpen(false);
+    await openNotificationAccessSettings();
   };
 
   const handleDeclineSMS = () => {
@@ -1043,6 +1052,7 @@ export default function Dashboard() {
           <SMSDisclosureModal
             isOpen={isSMSDisclosureOpen}
             onAccept={handleAcceptSMS}
+            onEnableNotifications={handleEnableNotifications}
             onDecline={handleDeclineSMS}
           />
         )}

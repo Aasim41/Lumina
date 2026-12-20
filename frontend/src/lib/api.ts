@@ -7,6 +7,7 @@
  */
 
 import { db, generateId, nowISO, todayISO, toPaise, fromPaise, calcEligibleRoundUpPaise, calcStealthRange } from './db';
+import { findDuplicateTransaction, isGenericMerchantLabel } from './dedup';
 import type { DBTransaction, DBUser } from './db';
 import { isAuthenticated, getUser } from './auth';
 import { categorizeWithHistory, recordCategoryCorrection } from './categorizer';
@@ -243,22 +244,40 @@ export const createTransaction = async (data: { date: string; merchant: string; 
     userId = u.id;
   } catch {}
 
-  // Deduplication check: prevent logging the exact same SMS twice
-  if (data.sms_hash) {
-    const existingByHash = await db.transactions.where('sms_hash').equals(data.sms_hash).first();
-    if (existingByHash) return existingByHash;
-  } else if (data.source === 'auto_sms') {
-    const existingDuplicate = await db.transactions
-      .where('date')
-      .equals(data.date)
-      .filter(t => t.merchant_raw === data.merchant && Math.abs(t.amount - normAmount) < 0.01)
-      .first();
-    if (existingDuplicate) {
-      return existingDuplicate;
+  const txnType: 'debit' | 'credit' = data.type || (['Income', 'Salary', 'Refund'].includes(category) ? 'credit' : 'debit');
+
+  // Cross-source deduplication (Quick Pay, push notification, bank SMS)
+  if (data.sms_hash || data.source === 'auto_sms' || data.source === 'auto_notification' || data.source === 'quick_pay') {
+    const existingAll = await db.transactions.toArray();
+    const dup = findDuplicateTransaction(
+      {
+        amount: normAmount,
+        date: data.date,
+        merchant: merchantClean,
+        type: txnType,
+        timestampMs: Date.now(),
+        smsHash: data.sms_hash,
+        source: data.source,
+      },
+      existingAll
+    );
+    if (dup) {
+      if (
+        dup.id &&
+        isGenericMerchantLabel(dup.merchant_clean || dup.merchant_raw) &&
+        !isGenericMerchantLabel(merchantClean)
+      ) {
+        await db.transactions.update(dup.id, {
+          merchant_raw: data.merchant,
+          merchant_clean: merchantClean,
+          category,
+        });
+        invalidateTransactionCache();
+        return { ...dup, merchant_raw: data.merchant, merchant_clean: merchantClean, category };
+      }
+      return dup;
     }
   }
-
-  const txnType: 'debit' | 'credit' = data.type || (['Income', 'Salary', 'Refund'].includes(category) ? 'credit' : 'debit');
 
   const txn: DBTransaction = {
     id: generateId(),

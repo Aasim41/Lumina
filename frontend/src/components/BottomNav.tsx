@@ -46,11 +46,25 @@ export function BottomNav() {
   const pathname = usePathname() || '/';
   const [moreOpen, setMoreOpen] = useState(false);
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
+  const [quickInitialData, setQuickInitialData] = useState<any>(undefined);
   const [gliderFlowing, setGliderFlowing] = useState(false);
   const gliderRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const handleOpenAdd = () => setIsAddExpenseOpen(true);
+    const handleOpenAdd = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail;
+      if (detail?.amount) {
+        setQuickInitialData({
+          amount: detail.amount,
+          merchant: Number(detail.amount) <= 25 ? 'Chai & Snacks' : '',
+          category: Number(detail.amount) <= 25 ? 'Chai & Snacks' : '',
+          type: 'debit',
+        });
+      } else {
+        setQuickInitialData(undefined);
+      }
+      setIsAddExpenseOpen(true);
+    };
     window.addEventListener('lumina_open_add_expense', handleOpenAdd);
     return () => window.removeEventListener('lumina_open_add_expense', handleOpenAdd);
   }, []);
@@ -471,7 +485,10 @@ export function BottomNav() {
           {/* Button 3: Add Expense (Central Action Button) */}
           <button
             type="button"
-            onClick={() => setIsAddExpenseOpen(true)}
+            onClick={() => {
+              setQuickInitialData(undefined);
+              setIsAddExpenseOpen(true);
+            }}
             className="flex-1 flex flex-col items-center justify-center text-[10px] p-1.5 cursor-pointer font-bold tracking-wide relative z-10 h-16 transition-transform select-none touch-manipulation text-zinc-200 hover:text-white active:scale-95"
             title="Add Expense"
           >
@@ -525,7 +542,11 @@ export function BottomNav() {
       {isAddExpenseOpen && (
         <ManualEntryForm
           isOpen={isAddExpenseOpen}
-          onClose={() => setIsAddExpenseOpen(false)}
+          initialData={quickInitialData}
+          onClose={() => {
+            setIsAddExpenseOpen(false);
+            setQuickInitialData(undefined);
+          }}
           onSubmit={handleCreateTransaction}
         />
       )}

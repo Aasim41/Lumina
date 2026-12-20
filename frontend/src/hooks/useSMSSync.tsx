@@ -1,5 +1,7 @@
 import { useEffect, useRef, useCallback } from 'react';
 import { parseMultipleSMS, ParsedTransaction } from '@/lib/smsParser';
+import { parsePaymentNotification, RawPaymentNotification } from '@/lib/notificationParser';
+import { findDuplicateTransaction, isGenericMerchantLabel } from '@/lib/dedup';
 import { categorize, extractMerchantSignals } from '@/lib/categorizer';
 import { normalizeOverrideKey } from '@/lib/learnedCategorizer';
 import { cleanMerchantName, normalizeAmount } from '@/lib/cleaner';
@@ -108,7 +110,54 @@ async function readSMSMessages(): Promise<Array<{ body: string; sender: string; 
   }
 }
 
-async function syncTransactions(parsed: ParsedTransaction[]): Promise<{
+async function readPendingNotifications(): Promise<RawPaymentNotification[]> {
+  try {
+    const { Capacitor, registerPlugin } = await import('@capacitor/core');
+    if (!Capacitor.isNativePlatform()) return [];
+    const NativeNotification = registerPlugin<any>('NativeNotification');
+    const res = await NativeNotification.drainPendingNotifications();
+    return Array.isArray(res?.notifications) ? res.notifications : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function isNotificationAccessEnabled(): Promise<boolean> {
+  try {
+    const { Capacitor, registerPlugin } = await import('@capacitor/core');
+    if (!Capacitor.isNativePlatform()) return false;
+    const NativeNotification = registerPlugin<any>('NativeNotification');
+    const res = await NativeNotification.isEnabled();
+    return Boolean(res?.enabled);
+  } catch {
+    return false;
+  }
+}
+
+export async function openNotificationAccessSettings(): Promise<boolean> {
+  try {
+    const { Capacitor, registerPlugin } = await import('@capacitor/core');
+    if (!Capacitor.isNativePlatform()) return false;
+    const NativeNotification = registerPlugin<any>('NativeNotification');
+    await NativeNotification.openSettings();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+interface IncomingParsedEvent {
+  amount: number;
+  merchant: string;
+  date: string;
+  type: 'debit' | 'credit';
+  hash: string;
+  rawBody: string;
+  source: 'auto_sms' | 'auto_notification';
+  timestampMs?: number;
+}
+
+async function syncTransactions(events: IncomingParsedEvent[]): Promise<{
   syncedCredits: number;
   syncedDebits: number;
   totalCreditAmount: number;
@@ -124,8 +173,8 @@ async function syncTransactions(parsed: ParsedTransaction[]): Promise<{
   const existingHashes = new Set(allExistingTxns.map(t => t.sms_hash).filter(Boolean));
   const cachedHashes = getSyncedHashes();
 
-  // Filter parsed transactions to only those not already logged
-  const newTransactions = parsed.filter(t => !existingHashes.has(t.smsHash) && !cachedHashes.has(t.smsHash));
+  // Filter parsed events to only those not already logged by hash
+  const newTransactions = events.filter(t => !existingHashes.has(t.hash) && !cachedHashes.has(t.hash));
 
   if (newTransactions.length === 0) {
     return {
@@ -215,12 +264,12 @@ async function syncTransactions(parsed: ParsedTransaction[]): Promise<{
           id: matchedPending.id,
           changes: {
             status: 'confirmed',
-            sms_hash: txn.smsHash,
+            sms_hash: txn.hash,
             merchant_raw: txn.merchant || matchedPending.merchant_raw,
           }
         });
         localStorage.removeItem('lumina_pending_payment');
-        newlySyncedHashes.push(txn.smsHash);
+        newlySyncedHashes.push(txn.hash);
         if (txn.type === 'credit') {
           syncedCredits++;
           totalCreditAmount += txn.amount;
@@ -232,11 +281,51 @@ async function syncTransactions(parsed: ParsedTransaction[]): Promise<{
       }
     }
 
-    // B. Cross-source deduplication
+    // B. Cross-source deduplication (Quick Pay, Push Notification, Bank SMS)
     const cleanMerchant = cleanMerchantName(txn.merchant);
+    const normAmount = normalizeAmount(txn.amount);
+    const duplicate = findDuplicateTransaction(
+      {
+        amount: normAmount,
+        date: txn.date,
+        merchant: cleanMerchant,
+        type: txn.type,
+        timestampMs: txn.timestampMs,
+        smsHash: txn.hash,
+        source: txn.source,
+      },
+      [...allExistingTxns, ...txnsToInsert]
+    );
+
+    if (duplicate) {
+      if (
+        duplicate.id &&
+        isGenericMerchantLabel(duplicate.merchant_clean || duplicate.merchant_raw) &&
+        !isGenericMerchantLabel(cleanMerchant)
+      ) {
+        const betterCategory = categorize(txn.merchant, txn.type, txn.rawBody, {
+          amount: txn.amount,
+          knownMerchantCategories,
+          subscriptionMerchants,
+        });
+        pendingUpdates.push({
+          id: duplicate.id,
+          changes: {
+            merchant_raw: txn.merchant,
+            merchant_clean: cleanMerchant,
+            category: betterCategory,
+          },
+        });
+        duplicate.merchant_raw = txn.merchant;
+        duplicate.merchant_clean = cleanMerchant;
+      }
+      newlySyncedHashes.push(txn.hash);
+      continue;
+    }
+
     const dedupeKey = `${txn.date}_${txn.amount}_${cleanMerchant.toLowerCase().trim()}`;
     if (cleanMerchant !== 'Upi Payment' && cleanMerchant !== 'Money Received' && existingKeySet.has(dedupeKey)) {
-      newlySyncedHashes.push(txn.smsHash);
+      newlySyncedHashes.push(txn.hash);
       continue;
     }
     existingKeySet.add(dedupeKey);
@@ -246,12 +335,11 @@ async function syncTransactions(parsed: ParsedTransaction[]): Promise<{
       knownMerchantCategories,
       subscriptionMerchants,
     });
-    const normAmount = normalizeAmount(txn.amount);
 
     txnsToInsert.push({
       id: generateId(),
       user_id: userId,
-      sms_hash: txn.smsHash,
+      sms_hash: txn.hash,
       date: txn.date,
       merchant_raw: txn.merchant,
       merchant_clean: cleanMerchant,
@@ -261,11 +349,11 @@ async function syncTransactions(parsed: ParsedTransaction[]): Promise<{
       currency: 'INR',
       category,
       type: txn.type,
-      source: 'auto_sms',
-      created_at: nowISO(),
+      source: txn.source,
+      created_at: txn.timestampMs ? new Date(txn.timestampMs).toISOString() : nowISO(),
     });
 
-    newlySyncedHashes.push(txn.smsHash);
+    newlySyncedHashes.push(txn.hash);
 
     if (txn.type === 'credit') {
       syncedCredits++;
@@ -362,15 +450,10 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
       // Ensure one-time migration to clean up outdated caches
       await ensureParserMigration();
 
-      const messages = await readSMSMessages();
-      if (messages.length === 0) {
-        if (isManual) {
-          toast.dismiss(toastId);
-          toast('No bank SMS messages found in the last 60 days.');
-        }
-        isSyncing.current = false;
-        return;
-      }
+      const [messages, rawNotifs] = await Promise.all([
+        readSMSMessages(),
+        readPendingNotifications(),
+      ]);
 
       // Detect credit card and utility bill statements
       for (const msg of messages) {
@@ -382,7 +465,35 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
         } catch {}
       }
 
-      const parsed = parseMultipleSMS(messages);
+      const parsedSms: IncomingParsedEvent[] = parseMultipleSMS(messages).map((s: ParsedTransaction) => ({
+        amount: s.amount,
+        merchant: s.merchant,
+        date: s.date,
+        type: s.type,
+        hash: s.smsHash,
+        rawBody: s.rawBody,
+        source: 'auto_sms' as const,
+      }));
+
+      const parsedNotifs: IncomingParsedEvent[] = [];
+      for (const rawNotif of rawNotifs) {
+        const p = parsePaymentNotification(rawNotif);
+        if (p) {
+          parsedNotifs.push({
+            amount: p.amount,
+            merchant: p.merchant,
+            date: p.date,
+            type: p.type,
+            hash: p.notifHash,
+            rawBody: p.rawText,
+            source: 'auto_notification',
+            timestampMs: p.timestampMs,
+          });
+        }
+      }
+
+      // Process instant UPI push notifications first, then SMS so cross-source dedup prefers rich notification merchants
+      const parsed = [...parsedNotifs, ...parsedSms];
       if (parsed.length === 0) {
         if (isManual) {
           toast.dismiss(toastId);
@@ -506,9 +617,10 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, [doSync]);
 
-  // Real-time automatic SMS listening (zero-click auto sync on message arrival)
+  // Real-time automatic SMS & UPI Push Notification listeners (zero-click auto sync on message arrival)
   useEffect(() => {
-    let listenerHandle: any = null;
+    let smsHandle: any = null;
+    let notifHandle: any = null;
     let isCancelled = false;
 
     (async () => {
@@ -516,22 +628,31 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (Capacitor.isNativePlatform()) {
           const NativeSms = registerPlugin<any>('NativeSms');
-          listenerHandle = await NativeSms.addListener('smsReceived', () => {
+          smsHandle = await NativeSms.addListener('smsReceived', () => {
             if (!isCancelled) {
-              // Automatically sync and record transaction immediately without asking for confirmation
+              doSync(false);
+            }
+          });
+
+          const NativeNotification = registerPlugin<any>('NativeNotification');
+          notifHandle = await NativeNotification.addListener('upiNotificationReceived', () => {
+            if (!isCancelled) {
               doSync(false);
             }
           });
         }
       } catch (err) {
-        console.warn('Real-time SMS listener setup:', err);
+        console.warn('Real-time auto-tracking listener setup:', err);
       }
     })();
 
     return () => {
       isCancelled = true;
-      if (listenerHandle && typeof listenerHandle.remove === 'function') {
-        listenerHandle.remove();
+      if (smsHandle && typeof smsHandle.remove === 'function') {
+        smsHandle.remove();
+      }
+      if (notifHandle && typeof notifHandle.remove === 'function') {
+        notifHandle.remove();
       }
     };
   }, [doSync]);

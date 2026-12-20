@@ -59,35 +59,35 @@ export default function PrivacyPolicyPage() {
           </div>
         </div>
 
-        {/* Section 2: SMS Permissions (Google Play Financial Policy Disclosure) */}
+        {/* Section 2: UPI Notifications & Optional SMS Permissions (Google Play Disclosure) */}
         <div className="p-5 rounded-3xl bg-white/5 border border-white/10 space-y-3">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
               <EyeOff className="w-4 h-4" />
             </div>
-            <h2 className="font-semibold text-sm text-white">2. SMS Permissions & Financial SMS Parsing</h2>
+            <h2 className="font-semibold text-sm text-white">2. Notification Access &amp; Optional SMS Parsing</h2>
           </div>
           <p className="text-xs text-white/70 leading-relaxed">
-            To provide automated real-time expense tracking without requiring manual typing, Lumina requests optional Android SMS permissions (<code className="text-cyan-300">READ_SMS</code> and <code className="text-cyan-300">RECEIVE_SMS</code>).
+            For auto-tracking from UPI payments and bank alerts, Lumina requests optional Android Notification Access (<code className="text-cyan-300">BIND_NOTIFICATION_LISTENER_SERVICE</code>) and optional bank SMS permissions (<code className="text-cyan-300">READ_SMS</code> / <code className="text-cyan-300">RECEIVE_SMS</code>).
           </p>
           <div className="p-3.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-200 text-xs space-y-1.5">
             <strong className="text-cyan-300">Strict Functional Scope:</strong>
             <p className="leading-relaxed">
-              Our on-device regex engine filters specifically for transactional notifications sent by recognized banking institutions and payment networks (SBI, HDFC, ICICI, Axis, Kotak, PNB, BOB, Canara, CRED, Paytm, PhonePe, Google Pay).
+              Our on-device listener reads notifications exclusively from whitelisted payment and banking apps (PhonePe, Google Pay, Paytm, BHIM, CRED, Amazon Pay, SBI, HDFC, ICICI, Axis, Kotak, IDFC, BOB, PNB, Canara, Union, IndusInd, Yes Bank) and matches transaction alerts locally. Personal messages, messaging apps, promotional cashback spam, and OTPs are ignored.
             </p>
           </div>
           <ul className="text-xs text-white/70 space-y-2 pl-2">
             <li className="flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-              <span><strong>Zero Telemetry Uploads:</strong> The text of your SMS messages never leaves your device and is never uploaded to any remote server or third party.</span>
+              <span><strong>Zero Telemetry Uploads:</strong> Notification text and SMS text never leave your device and are never uploaded to any remote server or third party.</span>
             </li>
             <li className="flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-              <span><strong>OTPs & Personal Chats Discarded:</strong> Lumina's parsing algorithm explicitly rejects and discards all one-time passwords (OTPs), verification codes, Aadhaar notifications, and personal conversational messages.</span>
+              <span><strong>OTPs &amp; Personal Chats Discarded:</strong> Lumina explicitly filters out non-payment apps, OTPs, payment requests, and promotional notifications.</span>
             </li>
             <li className="flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-              <span><strong>Revocable Anytime:</strong> You can revoke SMS permission at any time through your Android System Settings without losing access to manual expense logging.</span>
+              <span><strong>Revocable Anytime:</strong> You can disable Notification Access or SMS permission at any time in Android Settings while still using manual 2-tap chips, widgets, and CSV import.</span>
             </li>
           </ul>
         </div>

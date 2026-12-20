@@ -5,4 +5,6 @@
     <string name="package_name">com.lumina.smartexpense</string>
     <string name="custom_url_scheme">com.lumina.smartexpense</string>
     <string name="shortcut_add">Log Expense</string>
+    <string name="shortcut_quick_20">Quick ₹20</string>
+    <string name="notification_listener_label">Lumina UPI &amp; Bank Alerts</string>
 </resources>

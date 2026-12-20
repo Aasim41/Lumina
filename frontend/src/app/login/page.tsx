@@ -54,13 +54,13 @@ export default function LoginPage() {
           Track every rupee, privately.
         </h1>
         <p className="gsap-stagger text-sm text-slate-400 leading-relaxed mb-6">
-          Automatic bank SMS expense tracking, daily spend limits, and subscription alerts stored locally on your device.
+          Auto-tracking from UPI payments and bank alerts, daily spend limits, and subscription calendars stored locally on your device.
         </p>
 
         <div className="gsap-stagger flex gap-2 flex-wrap">
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#111114] border border-white/[0.08] rounded-xl text-xs text-slate-300">
             <MessageSquareText className="w-3.5 h-3.5 text-emerald-400" />
-            Auto SMS Sync
+            Auto UPI &amp; Alerts
           </span>
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#111114] border border-white/[0.08] rounded-xl text-xs text-slate-300">
             <Wallet className="w-3.5 h-3.5 text-sky-400" />

@@ -2,7 +2,8 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Settings, DollarSign, Euro, IndianRupee, PoundSterling, Download, Upload, FileText, ShieldCheck, Trash2 } from 'lucide-react';
+import { X, Settings, DollarSign, Euro, IndianRupee, PoundSterling, Download, Upload, FileText, ShieldCheck, Trash2, BellRing, Mail } from 'lucide-react';
+import { isNotificationAccessEnabled, openNotificationAccessSettings } from '@/hooks/useSMSSync';
 import { updateUserProfile } from '@/lib/api';
 import { Spinner } from '@/components/ui/Spinner';
 import toast from 'react-hot-toast';
@@ -21,14 +22,22 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
   const [budgetDays, setBudgetDays] = useState('30');
   const [savingBudget, setSavingBudget] = useState(false);
   const [lastBackupTime, setLastBackupTime] = useState<string | null>(null);
+  const [notifEnabled, setNotifEnabled] = useState(false);
 
   useEffect(() => {
+    const refreshNotifState = () => {
+      isNotificationAccessEnabled().then(setNotifEnabled).catch(() => {});
+    };
+
     if (isOpen) {
       setLastBackupTime(getLastBackupTime());
+      refreshNotifState();
       if (user) {
         setBudgetAmount(user.monthly_budget?.toString() || '');
         setBudgetDays(user.budget_days?.toString() || '30');
       }
+      window.addEventListener('focus', refreshNotifState);
+      return () => window.removeEventListener('focus', refreshNotifState);
     }
   }, [isOpen, user]);
 
@@ -180,6 +189,44 @@ export function SettingsModal({ isOpen, onClose }: { isOpen: boolean; onClose: (
             </div>
 
             <div className="space-y-4">
+              {/* Auto-Tracking Sources */}
+              <div className="bg-[#18181C] border border-white/[0.06] p-4 rounded-2xl space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                    <BellRing className="w-4 h-4 text-emerald-400" />
+                    <span>Auto-Tracking Sources</span>
+                  </h3>
+                  <span
+                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                      notifEnabled
+                        ? 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30'
+                        : 'text-amber-300 bg-amber-500/10 border-amber-500/20'
+                    }`}
+                  >
+                    {notifEnabled ? 'Notifications On' : 'Notifications Off'}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Reads payment alerts locally from PhonePe, GPay, Paytm, and banking apps (including small UPI payments) alongside optional bank SMS. Duplicates are automatically merged.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => openNotificationAccessSettings()}
+                  className="btn-12 w-full py-2.5 text-xs border-white/50"
+                >
+                  <span>{notifEnabled ? 'Manage Notification Access' : 'Enable UPI & Bank Notification Reader'}</span>
+                </button>
+                <div className="flex items-center justify-between pt-1 border-t border-white/[0.06] text-[11px] text-slate-400">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Mail className="w-3.5 h-3.5 text-slate-500" />
+                    <span>Bank Email Alerts (Gmail)</span>
+                  </span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.05] text-slate-400 border border-white/10">
+                    Optional • Later
+                  </span>
+                </div>
+              </div>
+
               {/* Currency Selector */}
               <div className="bg-[#18181C] border border-white/[0.06] p-4 rounded-2xl">
                 <h3 className="text-sm font-semibold text-white mb-3">Currency</h3>
