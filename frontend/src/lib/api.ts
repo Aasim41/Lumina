@@ -234,7 +234,18 @@ export const setVaultAutoSaveEnabled = (enabled: boolean): void => {
   } catch {}
 };
 
-export const createTransaction = async (data: { date: string; merchant: string; amount: number; category?: string; type?: 'debit' | 'credit'; currency?: string; original_amount?: number; source?: string; sms_hash?: string }) => {
+export const createOrDeduplicateTransaction = async (data: {
+  date: string;
+  merchant: string;
+  amount: number;
+  category?: string;
+  type?: 'debit' | 'credit';
+  currency?: string;
+  original_amount?: number;
+  source?: string;
+  sms_hash?: string;
+  utr?: string;
+}): Promise<{ transaction: DBTransaction; deduplicated: boolean }> => {
   const normAmount = normalizeAmount(data.amount);
   const merchantClean = cleanMerchantName(data.merchant);
   const category = data.category || await categorizeWithHistory(merchantClean, data.type, data.merchant, normAmount);
@@ -246,8 +257,15 @@ export const createTransaction = async (data: { date: string; merchant: string; 
 
   const txnType: 'debit' | 'credit' = data.type || (['Income', 'Salary', 'Refund'].includes(category) ? 'credit' : 'debit');
 
-  // Cross-source deduplication (Quick Pay, push notification, bank SMS)
-  if (data.sms_hash || data.source === 'auto_sms' || data.source === 'auto_notification' || data.source === 'quick_pay') {
+  // Cross-source deduplication (Quick Pay, receipt share, push notification, bank SMS)
+  if (
+    data.sms_hash ||
+    data.utr ||
+    data.source === 'auto_sms' ||
+    data.source === 'auto_notification' ||
+    data.source === 'receipt_share' ||
+    data.source === 'quick_pay'
+  ) {
     const existingAll = await db.transactions.toArray();
     const dup = findDuplicateTransaction(
       {
@@ -257,25 +275,31 @@ export const createTransaction = async (data: { date: string; merchant: string; 
         type: txnType,
         timestampMs: Date.now(),
         smsHash: data.sms_hash,
+        utr: data.utr,
         source: data.source,
       },
       existingAll
     );
     if (dup) {
+      const updates: Record<string, any> = {};
+      if (data.utr && !dup.utr) {
+        updates.utr = data.utr;
+      }
       if (
         dup.id &&
         isGenericMerchantLabel(dup.merchant_clean || dup.merchant_raw) &&
         !isGenericMerchantLabel(merchantClean)
       ) {
-        await db.transactions.update(dup.id, {
-          merchant_raw: data.merchant,
-          merchant_clean: merchantClean,
-          category,
-        });
-        invalidateTransactionCache();
-        return { ...dup, merchant_raw: data.merchant, merchant_clean: merchantClean, category };
+        updates.merchant_raw = data.merchant;
+        updates.merchant_clean = merchantClean;
+        updates.category = category;
       }
-      return dup;
+      if (dup.id && Object.keys(updates).length > 0) {
+        await db.transactions.update(dup.id, updates);
+        invalidateTransactionCache();
+        return { transaction: { ...dup, ...updates }, deduplicated: true };
+      }
+      return { transaction: dup, deduplicated: true };
     }
   }
 
@@ -283,6 +307,7 @@ export const createTransaction = async (data: { date: string; merchant: string; 
     id: generateId(),
     user_id: userId,
     sms_hash: data.sms_hash,
+    utr: data.utr,
     date: data.date,
     merchant_raw: data.merchant,
     merchant_clean: merchantClean,
@@ -326,7 +351,23 @@ export const createTransaction = async (data: { date: string; merchant: string; 
 
   invalidateTransactionCache();
 
-  return txn;
+  return { transaction: txn, deduplicated: false };
+};
+
+export const createTransaction = async (data: {
+  date: string;
+  merchant: string;
+  amount: number;
+  category?: string;
+  type?: 'debit' | 'credit';
+  currency?: string;
+  original_amount?: number;
+  source?: string;
+  sms_hash?: string;
+  utr?: string;
+}) => {
+  const { transaction } = await createOrDeduplicateTransaction(data);
+  return transaction;
 };
 
 const GENERIC_MERCHANT_BUCKETS = new Set([

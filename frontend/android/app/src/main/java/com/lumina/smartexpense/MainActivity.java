@@ -26,6 +26,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NativeSmsPlugin.class);
         registerPlugin(NativeQrScannerPlugin.class);
         registerPlugin(NativeNotificationPlugin.class);
+        registerPlugin(NativeReceiptSharePlugin.class);
         super.onCreate(savedInstanceState);
 
         // Allow video playback without a user gesture (needed for live camera preview)

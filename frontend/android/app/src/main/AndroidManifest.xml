@@ -30,6 +30,18 @@
                 <data android:scheme="com.lumina.smartexpense" android:host="login-callback" />
             </intent-filter>
 
+            <!-- 1-Tap Share UPI Receipt Screenshot or Payment Text from GPay / PhonePe / Paytm -->
+            <intent-filter android:label="Log in Lumina">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter android:label="Log in Lumina">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+
             <!-- Android App Shortcuts (Long-press home screen launcher icon) -->
             <meta-data
                 android:name="android.app.shortcuts"
@@ -76,6 +88,13 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_lumina" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/ic_launcher_background" />
     </application>
 
     <!-- Permissions -->

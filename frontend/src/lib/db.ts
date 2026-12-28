@@ -37,7 +37,8 @@ export interface DBTransaction {
   original_amount?: number;
   category: string;
   type?: 'debit' | 'credit';
-  source: string;           // 'csv_upload' | 'manual_entry' | 'receipt_scan' | 'auto_stealth' | 'auto_sms'
+  utr?: string;             // UPI Transaction ID / Bank Ref No for exact cross-source dedup
+  source: string;           // 'csv_upload' | 'manual_entry' | 'receipt_share' | 'auto_notification' | 'auto_sms' | 'auto_stealth'
   created_at: string;
 }
 

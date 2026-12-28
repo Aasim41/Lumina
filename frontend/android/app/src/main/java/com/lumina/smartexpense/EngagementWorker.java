@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.graphics.BitmapFactory;
 import android.os.Build;
 import androidx.annotation.NonNull;
 import androidx.core.app.NotificationCompat;
@@ -87,7 +88,9 @@ public class EngagementWorker extends Worker {
         int messageIndex = new Random().nextInt(MESSAGES.length);
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_dialog_info) 
+                .setSmallIcon(R.drawable.ic_stat_lumina)
+                .setLargeIcon(BitmapFactory.decodeResource(context.getResources(), R.mipmap.ic_launcher))
+                .setColor(0xFF10B981)
                 .setContentTitle("Lumina Finance")
                 .setContentText(MESSAGES[messageIndex])
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)

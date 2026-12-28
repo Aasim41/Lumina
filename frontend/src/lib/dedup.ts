@@ -8,6 +8,7 @@ export interface DedupeCandidate {
   type: 'debit' | 'credit';
   timestampMs?: number;
   smsHash?: string;
+  utr?: string;
   source?: string;
 }
 
@@ -100,6 +101,14 @@ export function findDuplicateTransaction(
   if (candidate.smsHash) {
     const exactHash = existingTxns.find(t => t.sms_hash && t.sms_hash === candidate.smsHash);
     if (exactHash) return exactHash;
+  }
+
+  const candUtr = (candidate.utr || '').trim().toUpperCase();
+  if (candUtr.length >= 8) {
+    const exactUtr = existingTxns.find(
+      t => t.status !== 'cancelled' && (t.utr || '').trim().toUpperCase() === candUtr
+    );
+    if (exactUtr) return exactUtr;
   }
 
   const candIsGeneric = isGenericMerchantLabel(candidate.merchant);

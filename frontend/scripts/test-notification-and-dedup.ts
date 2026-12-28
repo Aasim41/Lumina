@@ -3,7 +3,8 @@ import { parsePaymentNotification } from '../src/lib/notificationParser';
 import { findDuplicateTransaction, merchantsMatch, isGenericMerchantLabel } from '../src/lib/dedup';
 import type { DBTransaction } from '../src/lib/db';
 import { db, todayISO } from '../src/lib/db';
-import { createTransaction, guestLogin, getTransactions } from '../src/lib/api';
+import { parseUpiReceiptText, extractUtrFromText } from '../src/lib/upiReceiptParser';
+import { createTransaction, createOrDeduplicateTransaction, guestLogin, getTransactions } from '../src/lib/api';
 
 console.log('========================================================');
 console.log('🔔 RUNNING UPI NOTIFICATION & CROSS-SOURCE DEDUP AUDIT');
@@ -175,6 +176,83 @@ const finalTxns = await getTransactions();
 assert.strictEqual(finalTxns.length, 1, 'Quick Pay + Notification for same ₹240 must produce 1 transaction');
 assert.strictEqual(finalTxns[0].merchant_clean, 'Starbucks', 'Generic Quick Pay merchant must upgrade cleanly to Starbucks');
 pass('End-to-end IndexedDB cross-source dedup & merchant enrichment verified');
+
+// 3. 1-Tap Shared UPI Receipt Parsing & UTR Zero-Duplicate Protection
+const gpayScreenshotOcr = `
+Paid to
+Chai Point
+chaipoint@okicici
+?20
+Completed • 27 Dec 2026, 12:15 PM
+UPI transaction ID
+436219847120
+To: Chai Point
+From: HDFC Bank ••••1234
+`;
+const parsedGpayReceipt = parseUpiReceiptText(gpayScreenshotOcr, '', nowTs);
+assert.ok(parsedGpayReceipt && parsedGpayReceipt.status === 'parsed');
+assert.strictEqual(parsedGpayReceipt.amount, 20, 'GPay OCR with dropped/garbled ₹ symbol must still extract ₹20');
+assert.strictEqual(parsedGpayReceipt.merchant, 'Chai Point');
+assert.strictEqual(parsedGpayReceipt.utr, '436219847120');
+pass('GPay receipt OCR screenshot parsed accurately even with ?20 glyph');
+
+const phonePeReceiptOcr = `
+Transaction Successful
+27 Dec 2026 at 12:18 PM
+Paid to
+Mohan Tea Stall
+₹150.00
+UTR: 636129481023
+`;
+const parsedPhonePeReceipt = parseUpiReceiptText(phonePeReceiptOcr, '', nowTs);
+assert.ok(parsedPhonePeReceipt && parsedPhonePeReceipt.status === 'parsed');
+assert.strictEqual(parsedPhonePeReceipt.amount, 150);
+assert.strictEqual(parsedPhonePeReceipt.merchant, 'Mohan Tea Stall');
+assert.strictEqual(parsedPhonePeReceipt.utr, '636129481023');
+pass('PhonePe receipt OCR screenshot & UTR extracted cleanly');
+
+const failedReceipt = parseUpiReceiptText('Payment Failed\nPaid to Zomato\n₹300', '', nowTs);
+assert.ok(failedReceipt && failedReceipt.status === 'failed');
+pass('Failed UPI receipt rejected safely');
+
+// UTR-based dedup across Receipt Share -> Bank SMS even outside 15m or with different merchant string
+await db.transactions.clear();
+const r1 = await createOrDeduplicateTransaction({
+  date: today,
+  merchant: parsedGpayReceipt.merchant!,
+  amount: parsedGpayReceipt.amount!,
+  type: parsedGpayReceipt.type,
+  source: 'receipt_share',
+  sms_hash: parsedGpayReceipt.receiptHash,
+  utr: parsedGpayReceipt.utr,
+});
+assert.strictEqual(r1.deduplicated, false, 'First shared receipt must insert fresh txn');
+
+// Now share same receipt again + receive Bank SMS later with same UTR and generic merchant -> 0 duplicates!
+const r2SameShare = await createOrDeduplicateTransaction({
+  date: today,
+  merchant: 'Chai Point',
+  amount: 20,
+  type: 'debit',
+  source: 'receipt_share',
+  sms_hash: parsedGpayReceipt.receiptHash,
+  utr: '436219847120',
+});
+assert.strictEqual(r2SameShare.deduplicated, true, 'Re-sharing same receipt must deduplicate');
+
+const r3SmsWithSameUtr = await createOrDeduplicateTransaction({
+  date: today,
+  merchant: 'UPI Payment',
+  amount: 20,
+  type: 'debit',
+  source: 'auto_sms',
+  sms_hash: 'sms_hash_chai_20',
+  utr: extractUtrFromText('Sent Rs.20.00 From HDFC A/C *1234 Refno 436219847120'),
+});
+assert.strictEqual(r3SmsWithSameUtr.deduplicated, true, 'Bank SMS sharing UTR with receipt share must deduplicate');
+const afterShareTxns = await getTransactions();
+assert.strictEqual(afterShareTxns.length, 1, 'Receipt Share + Re-share + Bank SMS must yield strictly 1 transaction');
+pass('Shared UPI receipt UTR dedup guarantees zero duplicates across all sources');
 
 console.log(`\n========================================================`);
 console.log(`🏁 NOTIFICATION & DEDUP TESTS: ${passed} PASSED, 0 FAILED (TOTAL: ${passed})`);

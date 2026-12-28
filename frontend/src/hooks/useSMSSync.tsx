@@ -2,11 +2,12 @@ import { useEffect, useRef, useCallback } from 'react';
 import { parseMultipleSMS, ParsedTransaction } from '@/lib/smsParser';
 import { parsePaymentNotification, RawPaymentNotification } from '@/lib/notificationParser';
 import { findDuplicateTransaction, isGenericMerchantLabel } from '@/lib/dedup';
+import { parseUpiReceiptText, extractUtrFromText } from '@/lib/upiReceiptParser';
 import { categorize, extractMerchantSignals } from '@/lib/categorizer';
 import { normalizeOverrideKey } from '@/lib/learnedCategorizer';
 import { cleanMerchantName, normalizeAmount } from '@/lib/cleaner';
 import { db, DBTransaction, generateId, nowISO, toLocalDateStr, toPaise, fromPaise, calcEligibleRoundUpPaise } from '@/lib/db';
-import { invalidateTransactionCache, isVaultRoundUpEnabled } from '@/lib/api';
+import { invalidateTransactionCache, isVaultRoundUpEnabled, createOrDeduplicateTransaction } from '@/lib/api';
 import { isAuthenticated, getUser } from '@/lib/auth';
 import { parseBillFromSMS, saveTrackedBill } from '@/lib/billTracker';
 import { soundFX } from '@/lib/soundFx';
@@ -155,6 +156,7 @@ interface IncomingParsedEvent {
   rawBody: string;
   source: 'auto_sms' | 'auto_notification';
   timestampMs?: number;
+  utr?: string;
 }
 
 async function syncTransactions(events: IncomingParsedEvent[]): Promise<{
@@ -281,7 +283,7 @@ async function syncTransactions(events: IncomingParsedEvent[]): Promise<{
       }
     }
 
-    // B. Cross-source deduplication (Quick Pay, Push Notification, Bank SMS)
+    // B. Cross-source deduplication (Quick Pay, Receipt Share, Push Notification, Bank SMS)
     const cleanMerchant = cleanMerchantName(txn.merchant);
     const normAmount = normalizeAmount(txn.amount);
     const duplicate = findDuplicateTransaction(
@@ -292,12 +294,18 @@ async function syncTransactions(events: IncomingParsedEvent[]): Promise<{
         type: txn.type,
         timestampMs: txn.timestampMs,
         smsHash: txn.hash,
+        utr: txn.utr,
         source: txn.source,
       },
       [...allExistingTxns, ...txnsToInsert]
     );
 
     if (duplicate) {
+      const updates: Record<string, any> = {};
+      if (txn.utr && !duplicate.utr) {
+        updates.utr = txn.utr;
+        duplicate.utr = txn.utr;
+      }
       if (
         duplicate.id &&
         isGenericMerchantLabel(duplicate.merchant_clean || duplicate.merchant_raw) &&
@@ -308,16 +316,14 @@ async function syncTransactions(events: IncomingParsedEvent[]): Promise<{
           knownMerchantCategories,
           subscriptionMerchants,
         });
-        pendingUpdates.push({
-          id: duplicate.id,
-          changes: {
-            merchant_raw: txn.merchant,
-            merchant_clean: cleanMerchant,
-            category: betterCategory,
-          },
-        });
+        updates.merchant_raw = txn.merchant;
+        updates.merchant_clean = cleanMerchant;
+        updates.category = betterCategory;
         duplicate.merchant_raw = txn.merchant;
         duplicate.merchant_clean = cleanMerchant;
+      }
+      if (duplicate.id && Object.keys(updates).length > 0) {
+        pendingUpdates.push({ id: duplicate.id, changes: updates });
       }
       newlySyncedHashes.push(txn.hash);
       continue;
@@ -340,6 +346,7 @@ async function syncTransactions(events: IncomingParsedEvent[]): Promise<{
       id: generateId(),
       user_id: userId,
       sms_hash: txn.hash,
+      utr: txn.utr,
       date: txn.date,
       merchant_raw: txn.merchant,
       merchant_clean: cleanMerchant,
@@ -473,6 +480,7 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
         hash: s.smsHash,
         rawBody: s.rawBody,
         source: 'auto_sms' as const,
+        utr: extractUtrFromText(s.rawBody),
       }));
 
       const parsedNotifs: IncomingParsedEvent[] = [];
@@ -488,6 +496,7 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
             rawBody: p.rawText,
             source: 'auto_notification',
             timestampMs: p.timestampMs,
+            utr: extractUtrFromText(p.rawText),
           });
         }
       }
@@ -556,7 +565,9 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
                     title: notificationTitle,
                     body: notificationBody,
                     id: 5001,
-                    smallIcon: 'ic_stat_icon_config_sample',
+                    smallIcon: 'ic_stat_lumina',
+                    largeIcon: 'ic_lumina_notif_large',
+                    iconColor: '#10B981',
                   },
                 ],
               });
@@ -617,11 +628,87 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
     return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, [doSync]);
 
-  // Real-time automatic SMS & UPI Push Notification listeners (zero-click auto sync on message arrival)
+  // Real-time automatic SMS, UPI Push Notification & 1-Tap Receipt Share listeners
   useEffect(() => {
     let smsHandle: any = null;
     let notifHandle: any = null;
+    let shareHandle: any = null;
     let isCancelled = false;
+    const handledShareHashes = new Set<string>();
+
+    const processSharedReceipt = async (payload: any) => {
+      if (isCancelled || !payload || !isAuthenticated()) return;
+      const shareKey = String(payload.shareHash || '');
+      if (shareKey && handledShareHashes.has(shareKey)) return;
+      if (shareKey) handledShareHashes.add(shareKey);
+
+      const parsed = parseUpiReceiptText(
+        payload.ocrText || '',
+        payload.sharedText || '',
+        payload.timestamp || Date.now()
+      );
+
+      if (!parsed) {
+        toast('Could not read receipt amount — tap quick amount chip to log.');
+        window.dispatchEvent(new CustomEvent('lumina_open_add_expense'));
+        return;
+      }
+
+      if (parsed.status === 'failed') {
+        soundFX.playSoftThud();
+        toast.error('Shared receipt shows a failed payment — not logged.');
+        return;
+      }
+
+      try {
+        const { transaction, deduplicated } = await createOrDeduplicateTransaction({
+          date: parsed.date,
+          merchant: parsed.merchant || 'UPI Payment',
+          amount: parsed.amount!,
+          type: parsed.type,
+          source: 'receipt_share',
+          sms_hash: parsed.receiptHash,
+          utr: parsed.utr,
+        });
+
+        if (deduplicated) {
+          soundFX.playCoin();
+          toast.success(
+            `Already tracked ₹${transaction.amount.toLocaleString('en-IN')} (${transaction.merchant_clean || 'UPI'}) — skipped duplicate`,
+            { duration: 3500 }
+          );
+        } else {
+          soundFX.playChaChing();
+          toast.success(
+            `⚡ Logged ₹${transaction.amount.toLocaleString('en-IN')} ${transaction.type === 'credit' ? 'from' : 'to'} ${transaction.merchant_clean || 'UPI'}`,
+            { duration: 4000 }
+          );
+        }
+        if (onSyncComplete) onSyncComplete(1);
+      } catch (err) {
+        console.warn('Receipt share logging failed:', err);
+        toast.error('Failed to log shared receipt');
+      }
+    };
+
+    const drainPendingReceipt = async () => {
+      try {
+        const { Capacitor, registerPlugin } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return;
+        const NativeReceiptShare = registerPlugin<any>('NativeReceiptShare');
+        const res = await NativeReceiptShare.drainPendingReceipt();
+        if (res?.receipt) {
+          await processSharedReceipt(res.receipt);
+        }
+      } catch {}
+    };
+
+    const onVisCheckShare = () => {
+      if (document.visibilityState === 'visible') {
+        drainPendingReceipt();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisCheckShare);
 
     (async () => {
       try {
@@ -640,6 +727,18 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
               doSync(false);
             }
           });
+
+          const NativeReceiptShare = registerPlugin<any>('NativeReceiptShare');
+          shareHandle = await NativeReceiptShare.addListener('receiptShared', async (payload: any) => {
+            await processSharedReceipt(payload);
+            // Clear buffered copy so visibility listener does not re-drain it
+            try {
+              await NativeReceiptShare.drainPendingReceipt();
+            } catch {}
+          });
+
+          // Drain any share payload that arrived on cold launch before listener registered
+          await drainPendingReceipt();
         }
       } catch (err) {
         console.warn('Real-time auto-tracking listener setup:', err);
@@ -648,14 +747,12 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
 
     return () => {
       isCancelled = true;
-      if (smsHandle && typeof smsHandle.remove === 'function') {
-        smsHandle.remove();
-      }
-      if (notifHandle && typeof notifHandle.remove === 'function') {
-        notifHandle.remove();
-      }
+      document.removeEventListener('visibilitychange', onVisCheckShare);
+      if (smsHandle && typeof smsHandle.remove === 'function') smsHandle.remove();
+      if (notifHandle && typeof notifHandle.remove === 'function') notifHandle.remove();
+      if (shareHandle && typeof shareHandle.remove === 'function') shareHandle.remove();
     };
-  }, [doSync]);
+  }, [doSync, onSyncComplete]);
 
   // Enable READ_SMS permission on fresh install without backfilling past SMS transactions
   const enableSMSPermission = useCallback(async (): Promise<boolean> => {
