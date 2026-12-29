@@ -8,6 +8,8 @@ import { BottomNav } from '@/components/BottomNav';
 import { getDebts, createDebt, updateDebt, deleteDebt } from '@/lib/api';
 import { formatCurrency, appBack } from '@/lib/utils';
 import { usePageEntrance } from '@/hooks/usePageEntrance';
+import { CardListSkeleton } from '@/components/ui/Skeleton';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { soundFX } from '@/lib/soundFx';
 import toast from 'react-hot-toast';
 
@@ -79,27 +81,31 @@ export default function DebtsPage() {
     const amt = parseFloat(paymentAmount);
     if (isNaN(amt) || amt <= 0) return;
     
-    const newPaid = currentPaid + amt;
-    
+    const newPaid = Math.min(currentPaid + amt, total);
+    const previous = debts;
+    setDebts(previous.map(d => (d.id === debtId ? { ...d, paid_amount: newPaid } : d)));
+    soundFX.playChaChing();
+    setPaymentModalOpen(null);
+    setPaymentAmount('');
+
     try {
-      await updateDebt(debtId, { paid_amount: Math.min(newPaid, total) });
-      soundFX.playChaChing();
+      await updateDebt(debtId, { paid_amount: newPaid });
       toast.success('Payment recorded!');
-      setPaymentModalOpen(null);
-      setPaymentAmount('');
-      fetchDebts();
     } catch (e) {
+      setDebts(previous);
       toast.error('Failed to record payment');
     }
   };
 
   const handleDelete = async (id: string) => {
+    const previous = debts;
+    setDebts(previous.filter(d => d.id !== id));
+    soundFX.playSoftThud();
     try {
       await deleteDebt(id);
-      soundFX.playSoftThud();
       toast.success('Tracker removed');
-      fetchDebts();
     } catch (e) {
+      setDebts(previous);
       toast.error('Failed to delete tracker');
     }
   };
@@ -169,17 +175,20 @@ export default function DebtsPage() {
           </div>
         </header>
 
-        <div className="px-4 pt-4 space-y-4">
+        <div className="px-4 pt-4">
           {loading ? (
-            <div className="text-center py-10 text-slate-400">Loading...</div>
+            <CardListSkeleton count={3} />
           ) : debts.length === 0 ? (
-            <div className="text-center py-12 px-4 bg-[#111114] rounded-2xl border border-white/[0.07]">
-              <Landmark className="w-10 h-10 text-slate-500 mx-auto mb-3" />
-              <p className="text-white font-medium text-sm">No active loans</p>
-              <p className="text-xs text-slate-400 mt-1">Add a loan or EMI to track payments.</p>
-            </div>
+            <EmptyState
+              icon={<Landmark className="w-7 h-7 text-blue-400" />}
+              title="No active loans"
+              description="Add a loan or EMI to track monthly paydown progress."
+              actionLabel="Add Loan"
+              onAction={() => setIsModalOpen(true)}
+            />
           ) : (
-            debts.map((debt) => {
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {debts.map((debt) => {
               const progress = debt.total_amount > 0 ? (debt.paid_amount / debt.total_amount) * 100 : 0;
               const isPaidOff = progress >= 100;
               
@@ -299,7 +308,8 @@ export default function DebtsPage() {
                   </AnimatePresence>
                 </div>
               );
-            })
+            })}
+            </div>
           )}
         </div>
 

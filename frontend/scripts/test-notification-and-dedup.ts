@@ -211,6 +211,25 @@ assert.strictEqual(parsedPhonePeReceipt.merchant, 'Mohan Tea Stall');
 assert.strictEqual(parsedPhonePeReceipt.utr, '636129481023');
 pass('PhonePe receipt OCR screenshot & UTR extracted cleanly');
 
+const gpayHeaderlessPersonOcr = `
+Rohan Verma
++91 98765 43210
+₹20
+Completed • 29 Dec 2026
+From: Aasim (HDFC Bank)
+Banking name: ROHAN VERMA
+`;
+const parsedPersonReceipt = parseUpiReceiptText(gpayHeaderlessPersonOcr, '', nowTs);
+assert.ok(parsedPersonReceipt && parsedPersonReceipt.status === 'parsed');
+assert.strictEqual(parsedPersonReceipt.amount, 20);
+assert.strictEqual((parsedPersonReceipt.merchant || '').toLowerCase(), 'rohan verma', 'Must extract recipient Rohan Verma instead of sender HDFC/Aasim');
+
+const sharedTextOnly = parseUpiReceiptText('', 'Paid ₹75 to Priya Sharma using Google Pay', nowTs);
+assert.ok(sharedTextOnly && sharedTextOnly.status === 'parsed');
+assert.strictEqual(sharedTextOnly.amount, 75);
+assert.strictEqual(sharedTextOnly.merchant, 'Priya Sharma');
+pass('Recipient personal name & headerless/banking-name GPay receipts parsed cleanly');
+
 const failedReceipt = parseUpiReceiptText('Payment Failed\nPaid to Zomato\n₹300', '', nowTs);
 assert.ok(failedReceipt && failedReceipt.status === 'failed');
 pass('Failed UPI receipt rejected safely');
@@ -253,6 +272,40 @@ assert.strictEqual(r3SmsWithSameUtr.deduplicated, true, 'Bank SMS sharing UTR wi
 const afterShareTxns = await getTransactions();
 assert.strictEqual(afterShareTxns.length, 1, 'Receipt Share + Re-share + Bank SMS must yield strictly 1 transaction');
 pass('Shared UPI receipt UTR dedup guarantees zero duplicates across all sources');
+
+// Quick Chip after Receipt Share must dedup, while two manual cash ₹20 chips must both stay logged
+const chipAfterShare = await createOrDeduplicateTransaction({
+  date: today,
+  merchant: 'Chai & Snacks',
+  category: 'Chai & Snacks',
+  amount: 20,
+  type: 'debit',
+  source: 'quick_chip',
+});
+assert.strictEqual(chipAfterShare.deduplicated, true, '2-tap ₹20 chip right after ₹20 receipt share must not double-log');
+
+await db.transactions.clear();
+const cash1 = await createOrDeduplicateTransaction({
+  date: today,
+  merchant: 'Chai & Snacks',
+  category: 'Chai & Snacks',
+  amount: 20,
+  type: 'debit',
+  source: 'quick_chip',
+});
+const cash2 = await createOrDeduplicateTransaction({
+  date: today,
+  merchant: 'Chai & Snacks',
+  category: 'Chai & Snacks',
+  amount: 20,
+  type: 'debit',
+  source: 'quick_chip',
+});
+assert.strictEqual(cash1.deduplicated, false);
+assert.strictEqual(cash2.deduplicated, false, 'Two intentional manual cash ₹20 chip entries must both be kept');
+const cashTxns = await getTransactions();
+assert.strictEqual(cashTxns.length, 2, 'Manual cash repeats remain supported while automated cross-source duplicates block');
+pass('Quick-chip dedup vs automated sources (while preserving manual cash repeats) verified');
 
 console.log(`\n========================================================`);
 console.log(`🏁 NOTIFICATION & DEDUP TESTS: ${passed} PASSED, 0 FAILED (TOTAL: ${passed})`);

@@ -1,18 +1,21 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
 from app.database import get_db
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, parse_uuid
+from app.idempotency import get_idempotency_key, idempotency_store
 from app.models import User, SplitBill, SplitMember
 from app.schemas import SplitBillCreate, SplitBillResponse, FriendBalanceResponse
-from typing import List
+from typing import List, Optional
 from collections import defaultdict
 
 router = APIRouter(prefix="/api/splits", tags=["splits"])
 
 @router.get("/", response_model=List[SplitBillResponse])
 async def get_splits(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -21,6 +24,8 @@ async def get_splits(
         .where(SplitBill.user_id == current_user.id)
         .options(selectinload(SplitBill.members))
         .order_by(SplitBill.created_at.desc())
+        .offset(skip)
+        .limit(limit)
     )
     return result.scalars().all()
 
@@ -63,8 +68,13 @@ async def get_balances(
 async def create_split(
     data: SplitBillCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    idempotency_key: Optional[str] = Depends(get_idempotency_key),
 ):
+    cached_resp = await idempotency_store.get(str(current_user.id), "splits", idempotency_key)
+    if cached_resp is not None:
+        return SplitBillResponse(**cached_resp)
+
     bill = SplitBill(
         user_id=current_user.id,
         title=data.title,
@@ -92,7 +102,10 @@ async def create_split(
         .where(SplitBill.id == bill.id)
         .options(selectinload(SplitBill.members))
     )
-    return result.scalars().first()
+    created_bill = result.scalars().first()
+    resp = SplitBillResponse.model_validate(created_bill)
+    await idempotency_store.set(str(current_user.id), "splits", idempotency_key, resp.model_dump())
+    return resp
 
 @router.patch("/{bill_id}/members/{member_id}")
 async def mark_member_paid(
@@ -100,10 +113,9 @@ async def mark_member_paid(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    from uuid import UUID
     result = await db.execute(
         select(SplitBill)
-        .where(SplitBill.id == UUID(bill_id))
+        .where(SplitBill.id == parse_uuid(bill_id, "bill_id"))
         .where(SplitBill.user_id == current_user.id)
     )
     bill = result.scalars().first()
@@ -112,7 +124,7 @@ async def mark_member_paid(
     
     member_result = await db.execute(
         select(SplitMember)
-        .where(SplitMember.id == UUID(member_id))
+        .where(SplitMember.id == parse_uuid(member_id, "member_id"))
         .where(SplitMember.bill_id == bill.id)
     )
     member = member_result.scalars().first()
@@ -129,10 +141,9 @@ async def delete_split(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    from uuid import UUID
     result = await db.execute(
         select(SplitBill)
-        .where(SplitBill.id == UUID(bill_id))
+        .where(SplitBill.id == parse_uuid(bill_id, "bill_id"))
         .where(SplitBill.user_id == current_user.id)
     )
     bill = result.scalars().first()

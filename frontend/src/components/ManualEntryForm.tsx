@@ -121,7 +121,7 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
     },
   });
 
-  const submitTransaction = async (rawAmt: number, explicitCategory?: string) => {
+  const submitTransaction = async (rawAmt: number, explicitCategory?: string, explicitSource?: string) => {
     if (!rawAmt || isNaN(rawAmt) || rawAmt <= 0 || !date) return;
 
     const expenseAmount = showCurrency ? rawAmt * (rates[currency] || 1) : rawAmt;
@@ -155,6 +155,7 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
         original_amount: showCurrency ? rawAmt : null,
         category: finalCategory,
         type: txnType,
+        source: explicitSource || 'manual_entry',
       });
       soundFX.playChaChing();
 
@@ -221,7 +222,7 @@ export function ManualEntryForm({ isOpen, onClose, onSubmit, initialData, isRoas
   const handleQuickChip = async (chip: { amount: number; defaultCategory: string }) => {
     if (loading) return;
     const cat = category || (txnType === 'credit' ? 'Income' : chip.defaultCategory);
-    await submitTransaction(chip.amount, cat);
+    await submitTransaction(chip.amount, cat, 'quick_chip');
   };
 
   return (

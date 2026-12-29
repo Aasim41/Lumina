@@ -57,8 +57,21 @@ export async function compressImage(file: File, maxDimension = 1024): Promise<st
   });
 }
 
+let groqFailures = 0;
+let groqCircuitOpenUntil = 0;
+
 export async function scanReceiptWithAI(file: File): Promise<ScannedReceiptResult> {
   const today = new Date().toISOString().split('T')[0];
+
+  if (Date.now() < groqCircuitOpenUntil) {
+    return {
+      merchant: 'Receipt Expense',
+      date: today,
+      total_amount: 0,
+      category: 'Food & Dining',
+      items: [{ name: 'Receipt Item', price: 0, qty: 1, category: 'Food & Dining' }],
+    };
+  }
 
   try {
     const base64Image = await compressImage(file);
@@ -97,6 +110,7 @@ Return ONLY a valid JSON object matching this schema without any markdown, backt
 
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
+      signal: AbortSignal.timeout(15000),
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
@@ -121,6 +135,9 @@ Return ONLY a valid JSON object matching this schema without any markdown, backt
     if (!res.ok) {
       throw new Error(`Vision API error: ${res.statusText}`);
     }
+
+    groqFailures = 0;
+    groqCircuitOpenUntil = 0;
 
     const json = await res.json();
     let rawText = json.choices?.[0]?.message?.content || '{}';
@@ -159,6 +176,10 @@ Return ONLY a valid JSON object matching this schema without any markdown, backt
       items,
     };
   } catch (error) {
+    groqFailures += 1;
+    if (groqFailures >= 3) {
+      groqCircuitOpenUntil = Date.now() + 30_000;
+    }
     console.warn('AI Receipt scan fallback:', error);
     // Graceful fallback for offline or unparseable images
     return {

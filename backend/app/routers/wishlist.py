@@ -1,10 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from datetime import datetime
 from dateutil.relativedelta import relativedelta
 from app.database import get_db
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, parse_uuid
 from app.models import User, Transaction, WishlistItem
 from app.schemas import WishlistCreate, WishlistResponse
 from typing import List
@@ -13,6 +13,8 @@ router = APIRouter(prefix="/api/wishlist", tags=["wishlist"])
 
 @router.get("/", response_model=List[WishlistResponse])
 async def get_wishlist(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -20,6 +22,8 @@ async def get_wishlist(
         select(WishlistItem)
         .where(WishlistItem.user_id == current_user.id)
         .order_by(WishlistItem.created_at.desc())
+        .offset(skip)
+        .limit(limit)
     )
     items = result.scalars().all()
     
@@ -75,10 +79,9 @@ async def update_wishlist_item(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    from uuid import UUID
     result = await db.execute(
         select(WishlistItem)
-        .where(WishlistItem.id == UUID(item_id))
+        .where(WishlistItem.id == parse_uuid(item_id, "item_id"))
         .where(WishlistItem.user_id == current_user.id)
     )
     item = result.scalars().first()
@@ -94,10 +97,9 @@ async def delete_wishlist_item(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    from uuid import UUID
     result = await db.execute(
         select(WishlistItem)
-        .where(WishlistItem.id == UUID(item_id))
+        .where(WishlistItem.id == parse_uuid(item_id, "item_id"))
         .where(WishlistItem.user_id == current_user.id)
     )
     item = result.scalars().first()

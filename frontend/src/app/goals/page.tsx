@@ -11,6 +11,7 @@ import { usePageEntrance } from '@/hooks/usePageEntrance';
 import { soundFX } from '@/lib/soundFx';
 import toast from 'react-hot-toast';
 import { Spinner } from '@/components/ui/Spinner';
+import { CardListSkeleton } from '@/components/ui/Skeleton';
 import { Button } from '@/components/ui/Button';
 import { GoalIcon, GOAL_ICON_OPTIONS } from '@/components/GoalIcon';
 
@@ -40,12 +41,14 @@ export default function GoalsPage() {
   }, []);
 
   const handleDelete = async (id: string) => {
+    const previous = goals;
+    setGoals(previous.filter(g => g.id !== id));
+    soundFX.playSoftThud();
     try {
       await deleteGoal(id);
-      soundFX.playSoftThud();
       toast.success('Goal deleted');
-      fetchGoals();
     } catch (error) {
+      setGoals(previous);
       toast.error('Failed to delete goal');
     }
   };
@@ -76,9 +79,7 @@ export default function GoalsPage() {
 
         <div className="p-4 space-y-4">
           {loading ? (
-            <div className="flex justify-center p-12">
-              <Spinner className="w-8 h-8 text-yellow-400" />
-            </div>
+            <CardListSkeleton count={3} />
           ) : goals.length === 0 ? (
             <div className="bg-[#111114] p-8 rounded-2xl text-center border border-yellow-500/15 mt-6">
               <div className="w-16 h-16 mx-auto bg-yellow-400/12 rounded-2xl flex items-center justify-center mb-4">

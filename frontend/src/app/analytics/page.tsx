@@ -5,9 +5,11 @@ import { getForecast, getHeatmap, getTopMerchants } from '@/lib/api';
 import { BottomNav } from '@/components/BottomNav';
 import { ForecastChart } from '@/components/ForecastChart';
 import { HeatmapChart } from '@/components/HeatmapChart';
-import { TrendingUp, Activity, Store, TrendingDown, Target, Loader2, ArrowLeft } from 'lucide-react';
+import { TrendingUp, Activity, Store, Target, ArrowLeft } from 'lucide-react';
 import { formatCurrency, appBack } from '@/lib/utils';
 import { usePageEntrance } from '@/hooks/usePageEntrance';
+import { AnalyticsChartSkeleton, CardListSkeleton } from '@/components/ui/Skeleton';
+import { EmptyState } from '@/components/ui/EmptyState';
 import toast from 'react-hot-toast';
 
 export default function AnalyticsDashboard() {
@@ -69,17 +71,18 @@ export default function AnalyticsDashboard() {
             <h2 className="text-base font-display font-semibold">Spending by Day</h2>
           </div>
           
-          <div className="bg-[#111114] border border-cyan-500/10 p-4 rounded-2xl">
+          <div className="bg-[#111114] border border-cyan-500/10 p-4 rounded-2xl min-h-[232px]">
             {loading ? (
-              <div className="h-[200px] flex items-center justify-center">
-                <Loader2 className="w-6 h-6 animate-spin text-cyan-400" />
-              </div>
+              <AnalyticsChartSkeleton />
             ) : heatmap.length > 0 ? (
               <HeatmapChart data={heatmap} />
             ) : (
-              <div className="h-[200px] flex items-center justify-center text-slate-500 text-sm">
-                Add more expenses to see daily patterns
-              </div>
+              <EmptyState
+                icon={<Activity className="w-6 h-6 text-cyan-400" />}
+                title="No daily patterns yet"
+                description="Add a few expenses across the week to unlock day-of-week spending patterns."
+                className="border-0 bg-transparent py-6"
+              />
             )}
           </div>
         </section>
@@ -91,11 +94,9 @@ export default function AnalyticsDashboard() {
             <h2 className="text-base font-display font-semibold">Next Month Estimate</h2>
           </div>
           
-          <div className="bg-[#111114] border border-cyan-500/10 p-4 rounded-2xl">
+          <div className="bg-[#111114] border border-cyan-500/10 p-4 rounded-2xl min-h-[232px]">
             {loading ? (
-              <div className="h-[200px] flex items-center justify-center">
-                <Loader2 className="w-6 h-6 animate-spin text-cyan-400" />
-              </div>
+              <AnalyticsChartSkeleton />
             ) : forecast ? (
               <>
                 <div className="flex items-end justify-between mb-5">
@@ -133,9 +134,12 @@ export default function AnalyticsDashboard() {
                 </div>
               </>
             ) : (
-              <div className="h-[200px] flex items-center justify-center text-slate-500 text-sm">
-                Need more expenses to estimate next month
-              </div>
+              <EmptyState
+                icon={<TrendingUp className="w-6 h-6 text-cyan-400" />}
+                title="Need more history"
+                description="Log a few more expenses to unlock next-month spend forecasts."
+                className="border-0 bg-transparent py-6"
+              />
             )}
           </div>
         </section>
@@ -147,10 +151,10 @@ export default function AnalyticsDashboard() {
             <h2 className="text-base font-display font-semibold">Where You Spend Most</h2>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {loading ? (
-              <div className="py-8 flex justify-center">
-                <Loader2 className="w-6 h-6 animate-spin text-cyan-400" />
+              <div className="md:col-span-2">
+                <CardListSkeleton count={4} />
               </div>
             ) : topMerchants.length > 0 ? (
               topMerchants.map((m, i) => (
@@ -168,8 +172,12 @@ export default function AnalyticsDashboard() {
                 </div>
               ))
             ) : (
-              <div className="text-center py-8 text-slate-500 text-sm">
-                No store data yet
+              <div className="md:col-span-2">
+                <EmptyState
+                  icon={<Store className="w-6 h-6 text-cyan-400" />}
+                  title="No store data yet"
+                  description="Your top merchants and recurring spenders will rank here automatically."
+                />
               </div>
             )}
           </div>

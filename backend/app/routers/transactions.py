@@ -6,9 +6,12 @@ from typing import List, Optional
 from datetime import date, datetime, timedelta
 import json
 from uuid import UUID
+from app.cache import cache
 from app.database import get_db
 from app.dependencies import get_current_user
+from app.idempotency import get_idempotency_key, idempotency_store
 from app.models import User, Transaction
+from app.queue import job_queue
 from app.schemas import TransactionResponse, TransactionCreate, TransactionUpdate
 from app.services.cleaner import clean_merchant_name
 from app.services.categorizer import predict
@@ -48,8 +51,13 @@ async def list_transactions(
 async def create_transaction(
     txn: TransactionCreate,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    idempotency_key: Optional[str] = Depends(get_idempotency_key),
 ):
+    cached_resp = await idempotency_store.get(str(current_user.id), "transactions", idempotency_key)
+    if cached_resp is not None:
+        return TransactionResponse(**cached_resp)
+
     clean_merchant = clean_merchant_name(txn.merchant)
     category = txn.category or predict(clean_merchant)
     
@@ -108,22 +116,23 @@ async def create_transaction(
     
     await db.commit()
     await db.refresh(new_txn)
+    await cache.delete_pattern(f"analytics:")
+    await cache.delete_pattern(f"budgets:{current_user.id}")
     
-    # Send Push Notification
+    # Offload push notification to background job queue
     if current_user.fcm_token:
-        from app.services.firebase import send_push_notification
-        import threading
-        # Send async so it doesn't block the API response
-        threading.Thread(
-            target=send_push_notification,
-            args=(
-                current_user.fcm_token,
-                "New Expense Tracked",
-                f"You spent ₹{txn.amount} at {clean_merchant}"
-            )
-        ).start()
-    
-    return TransactionResponse.model_validate(new_txn)
+        await job_queue.enqueue(
+            "send_push",
+            {
+                "fcm_token": current_user.fcm_token,
+                "title": "New Expense Tracked",
+                "body": f"You spent ₹{txn.amount} at {clean_merchant}",
+            },
+        )
+
+    resp = TransactionResponse.model_validate(new_txn)
+    await idempotency_store.set(str(current_user.id), "transactions", idempotency_key, resp.model_dump())
+    return resp
 
 @router.patch("/{txn_id}", response_model=TransactionResponse)
 async def update_transaction(
@@ -147,6 +156,8 @@ async def update_transaction(
         
     await db.commit()
     await db.refresh(txn)
+    await cache.delete_pattern(f"analytics:")
+    await cache.delete_pattern(f"budgets:{current_user.id}")
     
     return TransactionResponse.model_validate(txn)
 
@@ -166,3 +177,5 @@ async def delete_transaction(
         
     await db.delete(txn)
     await db.commit()
+    await cache.delete_pattern(f"analytics:")
+    await cache.delete_pattern(f"budgets:{current_user.id}")

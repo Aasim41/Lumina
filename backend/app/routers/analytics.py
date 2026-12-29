@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends
+from app.cache import cache
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import func
@@ -20,6 +21,11 @@ async def get_summary(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    cache_key = f"analytics:summary:{current_user.id}"
+    cached = await cache.get_json(cache_key)
+    if cached is not None:
+        return SummaryResponse(**cached)
+
     today = datetime.today()
     start_this_month = today.replace(day=1).date()
     start_last_month = (today.replace(day=1) - relativedelta(months=1)).date()
@@ -136,7 +142,7 @@ async def get_summary(
         today_spent = daily_totals.get(today.date(), 0)
         streak_status = "on_track" if today_spent <= daily_budget else "broken"
 
-    return SummaryResponse(
+    summary_resp = SummaryResponse(
         total_this_month=total_this_month,
         total_saved_this_month=total_saved_this_month,
         total_subscriptions_this_month=total_subscriptions_this_month,
@@ -153,6 +159,8 @@ async def get_summary(
         best_streak=best_streak,
         streak_status=streak_status
     )
+    await cache.set_json(cache_key, summary_resp.model_dump(), ttl_seconds=60)
+    return summary_resp
 
 @router.get("/categories", response_model=List[CategoryBreakdown])
 async def get_categories(

@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from datetime import datetime, timedelta
 from dateutil.relativedelta import relativedelta
+from app.cache import cache
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import User, Transaction
@@ -16,6 +17,11 @@ async def get_insights(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    cache_key = f"analytics:insights:{current_user.id}"
+    cached = await cache.get_json(cache_key)
+    if cached is not None:
+        return [InsightItem(**item) for item in cached]
+
     today = datetime.today().date()
     # This week = last 7 days, last week = 7-14 days ago
     this_week_start = today - timedelta(days=7)
@@ -121,4 +127,5 @@ async def get_insights(
             icon="💡"
         ))
     
+    await cache.set_json(cache_key, [i.model_dump() for i in insights], ttl_seconds=90)
     return insights

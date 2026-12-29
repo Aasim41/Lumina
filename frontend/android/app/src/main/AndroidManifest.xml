@@ -30,7 +30,23 @@
                 <data android:scheme="com.lumina.smartexpense" android:host="login-callback" />
             </intent-filter>
 
-            <!-- 1-Tap Share UPI Receipt Screenshot or Payment Text from GPay / PhonePe / Paytm -->
+            <!-- Android App Shortcuts (Long-press home screen launcher icon) -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+
+        </activity>
+
+        <!-- Invisible 1-Tap Share Target: logs shared UPI receipts in background without opening the app UI -->
+        <activity
+            android:name=".ShareReceiverActivity"
+            android:label="Log in Lumina"
+            android:theme="@style/Theme.Lumina.TransparentShare"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:launchMode="singleTop"
+            android:exported="true">
             <intent-filter android:label="Log in Lumina">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -41,12 +57,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
-
-            <!-- Android App Shortcuts (Long-press home screen launcher icon) -->
-            <meta-data
-                android:name="android.app.shortcuts"
-                android:resource="@xml/shortcuts" />
-
         </activity>
 
         <!-- Fast Native ML Kit QR Scanner Activity -->

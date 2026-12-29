@@ -10,6 +10,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
   icons: {
     icon: [
+      { url: "/lumina_icon.webp", type: "image/webp" },
       { url: "/lumina_icon.png", type: "image/png" },
       { url: "/favicon.ico" },
     ],
@@ -55,7 +56,7 @@ export default function RootLayout({
       </head>
       <body className="antialiased bg-[#000000] text-foreground min-h-screen overflow-x-hidden w-full">
         <GlobalBackHandler />
-        <main className="w-full max-w-md mx-auto min-h-screen relative bg-[#000000] overflow-x-hidden">
+        <main className="w-full max-w-md md:max-w-3xl lg:max-w-5xl mx-auto min-h-screen relative bg-[#000000] overflow-x-hidden">
           {children}
         </main>
         <Toaster 

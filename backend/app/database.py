@@ -12,10 +12,16 @@ elif db_url.startswith("postgresql://"):
 if "asyncpg" in db_url and "sslmode=" in db_url:
     db_url = db_url.replace("sslmode=", "ssl=")
 
-engine = create_async_engine(
-    db_url,
-    echo=False
-)
+engine_kwargs = {"echo": False}
+if db_url.startswith("sqlite"):
+    engine_kwargs["connect_args"] = {"timeout": 15}
+else:
+    engine_kwargs["pool_size"] = settings.DB_POOL_SIZE
+    engine_kwargs["max_overflow"] = settings.DB_MAX_OVERFLOW
+    engine_kwargs["pool_timeout"] = settings.REQUEST_TIMEOUT_SECONDS
+    engine_kwargs["pool_pre_ping"] = True
+
+engine = create_async_engine(db_url, **engine_kwargs)
 
 AsyncSessionLocal = async_sessionmaker(
     bind=engine,
@@ -43,6 +49,8 @@ async def init_db():
         "ALTER TABLE users ADD COLUMN last_logged_date DATE;",
         "ALTER TABLE users ADD COLUMN unlocked_badges VARCHAR DEFAULT '[]';",
         "ALTER TABLE users ADD COLUMN user_persona VARCHAR DEFAULT 'unmarried_employee';",
+        "ALTER TABLE users ADD COLUMN password_hash VARCHAR;",
+        "ALTER TABLE users ADD COLUMN role VARCHAR DEFAULT 'user';",
         "ALTER TABLE transactions ADD COLUMN currency VARCHAR;",
         "ALTER TABLE transactions ADD COLUMN original_amount FLOAT;",
     ]

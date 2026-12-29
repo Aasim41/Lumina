@@ -1,0 +1,65 @@
+name: Backend CI & Rollback Guard
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-ci.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "backend/**"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        working-directory: ./backend
+        run: pip install -r requirements.txt
+
+      - name: Run pytest suite
+        working-directory: ./backend
+        run: pytest -v
+
+  deploy-verify-and-rollback:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify production deployment & rollback on failure
+        env:
+          DEPLOY_URL: ${{ secrets.BACKEND_HEALTH_URL }}
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_ROLLBACK_WEBHOOK }}
+        run: |
+          if [ -z "$DEPLOY_URL" ]; then
+            echo "BACKEND_HEALTH_URL secret not configured; skipping live probe."
+            exit 0
+          fi
+
+          # Wait briefly for rollout, then check health up to 5 times
+          for i in 1 2 3 4 5; do
+            STATUS=$(curl -s -o /tmp/health.json -w "%{http_code}" --max-time 10 "$DEPLOY_URL")
+            if [ "$STATUS" = "200" ] && grep -q '"status":"ok"' /tmp/health.json; then
+              echo "Health check passed on attempt $i."
+              exit 0
+            fi
+            echo "Attempt $i returned HTTP $STATUS; retrying in 10s..."
+            sleep 10
+          done
+
+          echo "::error::Post-deploy health check failed! Triggering automated rollback..."
+          if [ -n "$RENDER_DEPLOY_HOOK" ]; then
+            curl -sf -X POST --max-time 15 "$RENDER_DEPLOY_HOOK"
+          fi
+          exit 1

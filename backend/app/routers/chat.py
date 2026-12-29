@@ -1,27 +1,31 @@
-from fastapi import APIRouter, Depends, HTTPException
+import asyncio
+import logging
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from sqlalchemy import func
+from app.circuit_breaker import groq_breaker
+from app.config import settings
 from app.database import get_db
 from app.models import Transaction, User
 from app.dependencies import get_current_user
+from app.rate_limit import limiter
 from app.schemas import ChatRequest
 from groq import Groq
-import os
 import json
 from datetime import datetime, timedelta
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
-GROQ_API_KEY = os.environ.get("GROQ_API_KEY")
-
 @router.post("")
+@limiter.limit("20/minute")
 async def chat_with_advisor(
-    request: ChatRequest,
+    request: Request,
+    payload: ChatRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    user_message = request.message
+    user_message = payload.message
     
     # Fetch user's recent transactions for context (last 30 days)
     thirty_days_ago = datetime.utcnow().date() - timedelta(days=30)
@@ -65,32 +69,37 @@ async def chat_with_advisor(
     Keep your response under 150 words and use markdown formatting (like bolding key numbers).
     """
 
-    if not GROQ_API_KEY:
-        # Fallback if no API key is provided
-        fallback_msg = f"Hey {current_user.name}! I see you've spent ₹{total_spent} in the last 30 days. Your top spending is in your tracked categories. (Note: To get true AI insights, please add your GROQ_API_KEY to the backend .env file!)"
+    api_key = settings.GROQ_API_KEY
+    if not api_key:
+        fallback_msg = f"Hey {current_user.name}! I see you've spent ₹{total_spent} in the last 30 days. AI advisor requires server configuration."
         return {"response": fallback_msg}
-        
+
+    if not groq_breaker.allow_request():
+        return {"response": "AI advisor is temporarily resting due to upstream errors. Please try again shortly."}
+
     try:
-        client = Groq(api_key=GROQ_API_KEY)
-        chat_completion = client.chat.completions.create(
-            messages=[
-                {
-                    "role": "system",
-                    "content": system_prompt,
-                },
-                {
-                    "role": "user",
-                    "content": user_message,
-                }
-            ],
-            model="llama-3.1-8b-instant",
+        client = Groq(api_key=api_key, timeout=settings.REQUEST_TIMEOUT_SECONDS)
+
+        def _invoke_groq():
+            return client.chat.completions.create(
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_message},
+                ],
+                model="llama-3.1-8b-instant",
+            )
+
+        chat_completion = await asyncio.wait_for(
+            asyncio.to_thread(_invoke_groq),
+            timeout=settings.REQUEST_TIMEOUT_SECONDS,
         )
+        groq_breaker.record_success()
         return {"response": chat_completion.choices[0].message.content}
-    except Exception as e:
-        import traceback
-        traceback.print_exc()
-        print("Groq API Error:", e)
-        error_msg = str(e).lower()
-        if "api_key" in error_msg or "api key" in error_msg or "403" in error_msg or "401" in error_msg:
-            return {"response": "Oops! It looks like your Groq API Key is invalid. Please double-check your `GROQ_API_KEY` in the backend `.env` file (it should usually start with `gsk_`)."}
-        return {"response": f"I'm having trouble analyzing your finances right now. Debug Error: {str(e)}"}
+    except asyncio.TimeoutError:
+        groq_breaker.record_failure()
+        logger.warning("Groq advisor call timed out")
+        return {"response": "The advisor took too long to respond. Please try again shortly."}
+    except Exception as exc:
+        groq_breaker.record_failure()
+        logger.warning("Groq advisor call failed", extra={"error": str(exc)})
+        return {"response": "I'm having trouble analyzing your finances right now. Please try again shortly."}

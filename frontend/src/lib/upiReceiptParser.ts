@@ -24,7 +24,8 @@ const CURRENCY_AMOUNT_PATTERNS = [
   /(?:you\s+paid|paid|sent|received|amount|total)\s*[:=-]?\s*(?:₹|rs\.?|re\.?|inr\.?)?\s*([0-9,]+(?:\.[0-9]{1,2})?)\b/i,
 ];
 
-const IGNORE_MERCHANT_LINE = /^(?:to|from|paid\s+to|received\s+from|paying|completed|successful|payment\s+successful|transaction\s+successful|paid\s+successfully|debited\s+from|credited\s+to|upi\s+transaction\s+id|google\s+transaction\s+id|transaction\s+id|utr|ref.*|banking\s+name.*|powered\s+by.*|share.*|check\s+balance|split\s+expense|pay\s+again|done)$/i;
+const IGNORE_MERCHANT_LINE = /^(?:to|from|paid\s+to|sent\s+to|received\s+from|paying|completed|successful|payment\s+successful|transaction\s+successful|paid\s+successfully|debited\s+from|credited\s+to|transfer\s+details|upi\s+transaction\s+id|google\s+transaction\s+id|transaction\s+id|utr|ref.*|banking\s+name|verified\s+name|powered\s+by.*|share.*|check\s+balance|split\s+expense|pay\s+again|done|google\s+pay|gpay|phonepe|paytm|bhim|cred|amazon\s+pay|upi\s+lite)$/i;
+const BANK_NOISE_LINE = /^(?:(?:hdfc|sbi|icici|axis|kotak|pnb|bob|canara|union|indusind|idfc|yes|federal)\s*(?:bank)?(?:\s+\d{4})?|x{2,}\d{2,4}|\*{2,}\d{2,4}|•+\d{2,4})$/i;
 
 export function extractUtrFromText(text: string): string | undefined {
   if (!text) return undefined;
@@ -89,44 +90,98 @@ function parseReceiptAmount(lines: string[], fullText: string): number | null {
 
 function cleanMerchantLine(raw: string): string {
   return raw
-    .replace(/^to[:\s-]+/i, '')
-    .replace(/^from[:\s-]+/i, '')
-    .replace(/^paid\s+to[:\s-]+/i, '')
-    .replace(/^received\s+from[:\s-]+/i, '')
-    .replace(/\b(?:banking\s+name\s*[:=-]?|verified\s+name\s*[:=-]?)\b/gi, '')
+    .replace(/^(?:paid\s+to|sent\s+to|paying|payee(?:\s+name)?|beneficiary|to|received\s+from|from|banking\s+name|verified\s+name)[:\s-]+/i, '')
+    .replace(/\b(?:using\s+(?:google\s+pay|gpay|phonepe|paytm|bhim|upi)|via\s+(?:google\s+pay|gpay|phonepe|paytm|bhim|upi)|on\s+upi)\b.*$/i, '')
+    .replace(/\([^)]*bank[^)]*\)/gi, '')
     .replace(/\s+/g, ' ')
+    .replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '')
     .trim();
 }
 
+function isUsableMerchantCandidate(candidate: string): boolean {
+  if (!candidate || candidate.length < 2) return false;
+  if (/^[₹+?0-9]/.test(candidate)) return false;
+  if (candidate.includes('@')) return false;
+  if (IGNORE_MERCHANT_LINE.test(candidate) || BANK_NOISE_LINE.test(candidate)) return false;
+  if (/^\d{1,2}[:/.-]\d{1,2}/.test(candidate)) return false;
+  return /[A-Za-z]{2,}/.test(candidate);
+}
+
 function extractReceiptMerchant(lines: string[], fullText: string, type: 'debit' | 'credit'): string {
-  // 1. Multi-line patterns common on GPay / PhonePe / Paytm receipts: "Paid to\nChai Point" or "To: Chai Point"
+  // 1. Inline sentence format ("Paid ₹20 to Chai Point using Google Pay", "Rahul paid you ₹500")
+  if (type === 'credit') {
+    const paidYou = fullText.match(/^([A-Za-z][A-Za-z0-9\s.&'_-]{1,38}?)\s+(?:paid|sent)\s+you\b/im);
+    if (paidYou && paidYou[1]) {
+      const candidate = cleanMerchantLine(paidYou[1]);
+      if (isUsableMerchantCandidate(candidate)) return candidate.slice(0, 48);
+    }
+    const receivedInline = fullText.match(/\b(?:received|credited)\s+(?:₹|rs\.?|re\.?|inr\.?)?\s*[0-9,]+(?:\.[0-9]{1,2})?\s+from\s+([^\n|!.]+)/i);
+    if (receivedInline && receivedInline[1]) {
+      const candidate = cleanMerchantLine(receivedInline[1]);
+      if (isUsableMerchantCandidate(candidate)) return candidate.slice(0, 48);
+    }
+  } else {
+    const paidInline = fullText.match(/\b(?:paid|sent|transferred)\s+(?:₹|rs\.?|re\.?|inr\.?)?\s*[0-9,]+(?:\.[0-9]{1,2})?\s+to\s+([^\n|!.]+)/i);
+    if (paidInline && paidInline[1]) {
+      const candidate = cleanMerchantLine(paidInline[1]);
+      if (isUsableMerchantCandidate(candidate)) return candidate.slice(0, 48);
+    }
+  }
+
+  // 2. Explicit receipt labels (debit: Paid to / To / Payee / Beneficiary; credit: Received from / From)
+  const blockHeaderPat =
+    type === 'credit'
+      ? /^(?:received\s+from|from|paid\s+by)[:\s]*$/i
+      : /^(?:paid\s+to|sent\s+to|to|paying|payee(?:\s+name)?|beneficiary)[:\s]*$/i;
+  const inlineHeaderPat =
+    type === 'credit'
+      ? /^(?:received\s+from|from|paid\s+by)\s*[:=-]\s*(.+)$/i
+      : /^(?:paid\s+to|sent\s+to|to|payee(?:\s+name)?|beneficiary)\s*[:=-]?\s+(.+)$/i;
+
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
-    if (/^(?:paid\s+to|to|paying|received\s+from|from)[:\s]*$/i.test(line) && lines[i + 1]) {
-      const candidate = cleanMerchantLine(lines[i + 1]);
-      if (candidate.length >= 2 && !/^[₹0-9]/.test(candidate) && !IGNORE_MERCHANT_LINE.test(candidate) && !candidate.includes('@')) {
-        return candidate.slice(0, 48);
+    if (blockHeaderPat.test(line)) {
+      for (let offset = 1; offset <= 2 && i + offset < lines.length; offset++) {
+        const candidate = cleanMerchantLine(lines[i + offset]);
+        if (isUsableMerchantCandidate(candidate)) {
+          return candidate.slice(0, 48);
+        }
       }
     }
-    const inline = line.match(
-      type === 'credit'
-        ? /^(?:received\s+from|from)\s*[:=-]?\s*(.+)$/i
-        : /^(?:paid\s+to|to)\s*[:=-]?\s*(.+)$/i
-    );
+    const inline = line.match(inlineHeaderPat);
     if (inline && inline[1]) {
       const candidate = cleanMerchantLine(inline[1]);
-      if (
-        candidate.length >= 2 &&
-        !/^[₹0-9]/.test(candidate) &&
-        !IGNORE_MERCHANT_LINE.test(candidate) &&
-        !/^(?:hdfc|sbi|icici|axis|kotak)\s+bank/i.test(candidate)
-      ) {
+      if (isUsableMerchantCandidate(candidate)) {
         return candidate.slice(0, 48);
       }
     }
   }
 
-  // 2. Fallback: look for VPA handle name (e.g. "chaipoint@okicici" -> "Chaipoint")
+  // 3. Banking / Verified name line (common on GPay / PhonePe receipts for recipient)
+  for (const line of lines) {
+    const bankNameMatch = line.match(/^(?:banking\s+name|verified\s+name)\s*[:=-]?\s*(.+)$/i);
+    if (bankNameMatch && bankNameMatch[1]) {
+      const candidate = cleanMerchantLine(bankNameMatch[1]);
+      if (isUsableMerchantCandidate(candidate)) {
+        return candidate.slice(0, 48);
+      }
+    }
+  }
+
+  // 4. Headerless recipient name line placed directly above a VPA, +91 phone number, or ₹ amount line
+  for (let i = 0; i < lines.length - 1; i++) {
+    const candidate = cleanMerchantLine(lines[i]);
+    const next = lines[i + 1].trim();
+    const looksLikeRecipientContactOrAmount =
+      /^(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}$/.test(next) ||
+      /[a-zA-Z0-9._-]+@[a-zA-Z]+/.test(next) ||
+      /^[₹?*•]?\s*[0-9,]+(?:\.[0-9]{1,2})?$/.test(next);
+    if (looksLikeRecipientContactOrAmount && isUsableMerchantCandidate(candidate)) {
+      return candidate.slice(0, 48);
+    }
+  }
+
+  // 5. Fallback: VPA handle stem (e.g. "chaipoint@okicici" -> "Chaipoint")
   const vpaMatch = fullText.match(/\b([a-zA-Z][a-zA-Z0-9._-]{2,30})@[a-zA-Z]{2,15}\b/);
   if (vpaMatch && vpaMatch[1]) {
     const stem = vpaMatch[1].replace(/[._-]+/g, ' ').replace(/\bupi\b|\bpay\b/gi, '').trim();

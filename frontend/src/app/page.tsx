@@ -587,7 +587,15 @@ export default function Dashboard() {
                   className="w-10 h-10 rounded-full border-2 border-white/25 bg-[#111114] shrink-0 overflow-hidden relative group cursor-pointer"
                 >
                   {user?.avatar_url ? (
-                    <img src={user.avatar_url} alt="Profile" className="w-full h-full rounded-full object-cover" />
+                    <img
+                      src={user.avatar_url}
+                      alt="Profile"
+                      width={40}
+                      height={40}
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full rounded-full object-cover"
+                    />
                   ) : (
                     <div className="w-full h-full bg-[#111114] rounded-full flex items-center justify-center">
                       <span className="text-sm font-bold text-zinc-200">

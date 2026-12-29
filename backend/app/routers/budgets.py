@@ -1,12 +1,13 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import func
 from typing import List
 from datetime import datetime, date
 
+from app.cache import cache
 from app.database import get_db
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, parse_uuid
 from app.models import User, CategoryBudget, Transaction
 from app.schemas import CategoryBudgetCreate, CategoryBudgetUpdate, CategoryBudgetResponse
 
@@ -68,23 +69,38 @@ async def sync_rollover(budget: CategoryBudget, db: AsyncSession):
 
 @router.get("/", response_model=List[CategoryBudgetResponse])
 async def get_budgets(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
+    cache_key = f"budgets:{current_user.id}:{skip}:{limit}"
+    cached = await cache.get_json(cache_key)
+    if cached is not None:
+        return cached
+
     result = await db.execute(
         select(CategoryBudget)
         .where(CategoryBudget.user_id == current_user.id)
+        .offset(skip)
+        .limit(limit)
     )
     budgets = result.scalars().all()
-    
+    if not budgets:
+        return []
+
+    start_of_month = datetime.utcnow().date().replace(day=1)
+    spent_rows = await db.execute(
+        select(Transaction.category, func.sum(Transaction.amount))
+        .where(Transaction.user_id == current_user.id)
+        .where(Transaction.date >= start_of_month)
+        .group_by(Transaction.category)
+    )
+    spent_by_cat = {cat: float(total or 0.0) for cat, total in spent_rows.all()}
+
     response_list = []
     for b in budgets:
-        # Sync rollover if month changed
         b = await sync_rollover(b, db)
-        # Calculate spent this month dynamically
-        spent = await calculate_spent_this_month(db, current_user.id, b.category)
-        
-        # Convert to dict for response
         b_dict = {
             "id": b.id,
             "category": b.category,
@@ -92,10 +108,11 @@ async def get_budgets(
             "rollover_balance": b.rollover_balance,
             "month_updated": b.month_updated,
             "created_at": b.created_at,
-            "spent_this_month": spent
+            "spent_this_month": spent_by_cat.get(b.category, 0.0),
         }
         response_list.append(b_dict)
-        
+
+    await cache.set_json(cache_key, response_list, ttl_seconds=60)
     return response_list
 
 @router.post("/", response_model=CategoryBudgetResponse)
@@ -125,6 +142,7 @@ async def create_budget(
     await db.refresh(new_budget)
     
     spent = await calculate_spent_this_month(db, current_user.id, new_budget.category)
+    await cache.delete_pattern(f"budgets:{current_user.id}")
     b_dict = {
         "id": new_budget.id,
         "category": new_budget.category,
@@ -145,7 +163,7 @@ async def update_budget(
 ):
     result = await db.execute(
         select(CategoryBudget)
-        .where(CategoryBudget.id == budget_id)
+        .where(CategoryBudget.id == parse_uuid(budget_id, "budget_id"))
         .where(CategoryBudget.user_id == current_user.id)
     )
     budget = result.scalars().first()
@@ -176,7 +194,7 @@ async def delete_budget(
 ):
     result = await db.execute(
         select(CategoryBudget)
-        .where(CategoryBudget.id == budget_id)
+        .where(CategoryBudget.id == parse_uuid(budget_id, "budget_id"))
         .where(CategoryBudget.user_id == current_user.id)
     )
     budget = result.scalars().first()
@@ -185,4 +203,5 @@ async def delete_budget(
         
     await db.delete(budget)
     await db.commit()
+    await cache.delete_pattern(f"budgets:{current_user.id}")
     return {"detail": "Budget deleted"}

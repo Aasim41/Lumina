@@ -1,4 +1,8 @@
-from fastapi import APIRouter, Depends, File, UploadFile, HTTPException
+import logging
+from fastapi import APIRouter, Depends, File, UploadFile, HTTPException, Request
+
+logger = logging.getLogger(__name__)
+from app.rate_limit import limiter
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.database import get_db
 from app.dependencies import get_current_user
@@ -11,16 +15,22 @@ import io
 
 router = APIRouter(prefix="/api", tags=["upload"])
 
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB
+
 @router.post("/upload", response_model=UploadResponse)
+@limiter.limit("15/minute")
 async def upload_csv(
+    request: Request,
     file: UploadFile = File(...),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    if not file.filename.endswith('.csv'):
+    if not file.filename or not file.filename.lower().endswith('.csv'):
         raise HTTPException(status_code=400, detail="Only CSV files are supported for bulk upload")
         
     contents = await file.read()
+    if len(contents) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="CSV file exceeds 10 MB limit")
     
     # Intelligently find the header row by searching for 'date' and 'amount'/'debit'
     import io
@@ -89,7 +99,12 @@ async def upload_csv(
     )
 
 @router.post("/upload/receipt", response_model=ReceiptResponse)
-async def upload_receipt(file: UploadFile = File(...)):
+@limiter.limit("15/minute")
+async def upload_receipt(
+    request: Request,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+):
     import asyncio
     import re
     import pandas as pd
@@ -101,16 +116,18 @@ async def upload_receipt(file: UploadFile = File(...)):
     items = []
     
     text = ""
-    if file.filename.lower().endswith('.pdf'):
+    if file.filename and file.filename.lower().endswith('.pdf'):
         try:
             import PyPDF2
             import io
             contents = await file.read()
+            if len(contents) > MAX_UPLOAD_BYTES:
+                raise HTTPException(status_code=413, detail="Receipt file exceeds 10 MB limit")
             pdf = PyPDF2.PdfReader(io.BytesIO(contents))
             for page in pdf.pages:
                 text += page.extract_text() + "\n"
         except Exception as e:
-            print(f"PDF Parsing error: {e}")
+            logger.warning("PDF parsing error", extra={"error": str(e)})
     elif file.filename.lower().endswith(('.jpg', '.jpeg', '.png')):
         # Mock OCR text for images since tesseract isn't available
         text = f"""

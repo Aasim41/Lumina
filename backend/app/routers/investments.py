@@ -1,14 +1,19 @@
-from fastapi import APIRouter, Depends, HTTPException
+import asyncio
+import logging
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from typing import List
 import yfinance as yf
 
+from app.circuit_breaker import yfinance_breaker
+from app.config import settings
 from app.database import get_db
 from app.models import Investment, User
 from app.schemas import InvestmentCreate, InvestmentUpdate, InvestmentResponse
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, parse_uuid
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/investments", tags=["Investments"])
 
 def get_current_price(ticker: str) -> float:
@@ -17,33 +22,51 @@ def get_current_price(ticker: str) -> float:
         data = stock.history(period="1d")
         if not data.empty:
             return float(data['Close'].iloc[-1])
-        # Fallback if no history
         info = stock.info
         if 'currentPrice' in info:
             return float(info['currentPrice'])
         elif 'regularMarketPrice' in info:
             return float(info['regularMarketPrice'])
         return 0.0
-    except Exception as e:
-        print(f"Error fetching price for {ticker}: {e}")
+    except Exception as exc:
+        logger.warning("Error fetching price for ticker", extra={"error": f"{ticker}: {exc}"})
+        return 0.0
+
+
+async def get_current_price_async(ticker: str | None) -> float:
+    if not ticker or not yfinance_breaker.allow_request():
+        return 0.0
+    try:
+        price = await asyncio.wait_for(
+            asyncio.to_thread(get_current_price, ticker),
+            timeout=min(settings.REQUEST_TIMEOUT_SECONDS, 8.0),
+        )
+        if price > 0:
+            yfinance_breaker.record_success()
+        return price
+    except Exception:
+        yfinance_breaker.record_failure()
         return 0.0
 
 @router.get("/", response_model=List[InvestmentResponse])
 async def get_investments(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
     result = await db.execute(
-        select(Investment).where(Investment.user_id == str(current_user.id)).order_by(Investment.created_at.desc())
+        select(Investment)
+        .where(Investment.user_id == current_user.id)
+        .order_by(Investment.created_at.desc())
+        .offset(skip)
+        .limit(limit)
     )
     investments = result.scalars().all()
     
+    prices = await asyncio.gather(*(get_current_price_async(inv.ticker) for inv in investments))
     response_items = []
-    for inv in investments:
-        current_price = 0.0
-        if inv.ticker:
-            current_price = get_current_price(inv.ticker)
-        
+    for inv, current_price in zip(investments, prices):
         current_value = current_price * inv.quantity if current_price else inv.invested_amount
         
         resp = InvestmentResponse(
@@ -70,16 +93,14 @@ async def create_investment(
     db: AsyncSession = Depends(get_db)
 ):
     new_inv = Investment(
-        user_id=str(current_user.id),
+        user_id=current_user.id,
         **investment.model_dump()
     )
     db.add(new_inv)
     await db.commit()
     await db.refresh(new_inv)
     
-    current_price = 0.0
-    if new_inv.ticker:
-        current_price = get_current_price(new_inv.ticker)
+    current_price = await get_current_price_async(new_inv.ticker)
         
     current_value = current_price * new_inv.quantity if current_price else new_inv.invested_amount
     
@@ -104,7 +125,12 @@ async def update_investment(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    result = await db.execute(select(Investment).where(Investment.id == investment_id, Investment.user_id == str(current_user.id)))
+    result = await db.execute(
+        select(Investment).where(
+            Investment.id == parse_uuid(investment_id, "investment_id"),
+            Investment.user_id == current_user.id,
+        )
+    )
     inv = result.scalar_one_or_none()
     
     if not inv:
@@ -143,7 +169,12 @@ async def delete_investment(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    result = await db.execute(select(Investment).where(Investment.id == investment_id, Investment.user_id == str(current_user.id)))
+    result = await db.execute(
+        select(Investment).where(
+            Investment.id == parse_uuid(investment_id, "investment_id"),
+            Investment.user_id == current_user.id,
+        )
+    )
     inv = result.scalar_one_or_none()
     
     if not inv:

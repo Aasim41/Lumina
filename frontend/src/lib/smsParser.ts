@@ -12,6 +12,7 @@ export interface ParsedTransaction {
   source: string; // bank name
   smsHash: string; // unique hash to prevent duplicates
   rawBody: string; // original SMS text for secondary keyword categorization
+  timestampMs?: number; // original Android SMS received timestamp when available
 }
 
 // Simple hash to deduplicate SMS
@@ -540,7 +541,7 @@ export function parseSMS(body: string, sender: string, dateStr: string): ParsedT
   return { amount, merchant, date, type, source, smsHash, rawBody: body };
 }
 
-export function parseMultipleSMS(messages: Array<{ body: string; sender: string; date: string }>): ParsedTransaction[] {
+export function parseMultipleSMS(messages: Array<{ body: string; sender: string; date: string; timestampMs?: number }>): ParsedTransaction[] {
   const results: ParsedTransaction[] = [];
   const seenHashes = new Set<string>();
 
@@ -548,6 +549,9 @@ export function parseMultipleSMS(messages: Array<{ body: string; sender: string;
     const parsed = parseSMS(msg.body, msg.sender, msg.date);
     if (parsed && !seenHashes.has(parsed.smsHash)) {
       seenHashes.add(parsed.smsHash);
+      if (msg.timestampMs) {
+        parsed.timestampMs = msg.timestampMs;
+      }
       results.push(parsed);
     }
   }

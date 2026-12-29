@@ -257,16 +257,22 @@ export const createOrDeduplicateTransaction = async (data: {
 
   const txnType: 'debit' | 'credit' = data.type || (['Income', 'Salary', 'Refund'].includes(category) ? 'credit' : 'debit');
 
-  // Cross-source deduplication (Quick Pay, receipt share, push notification, bank SMS)
+  // Cross-source deduplication (Quick Pay, 1-Tap Quick Chip vs Automated, Receipt Share, Push Notification, Bank SMS)
   if (
     data.sms_hash ||
     data.utr ||
     data.source === 'auto_sms' ||
     data.source === 'auto_notification' ||
     data.source === 'receipt_share' ||
-    data.source === 'quick_pay'
+    data.source === 'quick_pay' ||
+    data.source === 'quick_chip'
   ) {
-    const existingAll = await db.transactions.toArray();
+    const allExisting = await db.transactions.toArray();
+    // For manual 2-tap quick chips, deduplicate only against non-manual/automated entries (preserve intentional cash repeats)
+    const existingCandidates =
+      data.source === 'quick_chip'
+        ? allExisting.filter(t => t.source !== 'manual_entry' && t.source !== 'quick_chip')
+        : allExisting;
     const dup = findDuplicateTransaction(
       {
         amount: normAmount,
@@ -278,7 +284,7 @@ export const createOrDeduplicateTransaction = async (data: {
         utr: data.utr,
         source: data.source,
       },
-      existingAll
+      existingCandidates
     );
     if (dup) {
       const updates: Record<string, any> = {};

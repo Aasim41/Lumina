@@ -1,19 +1,20 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy import func
-from typing import List
+from typing import List, Optional
 from uuid import UUID
 import datetime
 
 from app.database import get_db
 from app.dependencies import get_current_user
+from app.idempotency import get_idempotency_key, idempotency_store
 from app.models import User, FinancialGoal
 from app.schemas import GoalCreate, GoalContribute, GoalResponse
 
 router = APIRouter(prefix="/api/goals", tags=["goals"])
 
-def calculate_goal_metrics(goal: FinancialGoal):
+def calculate_goal_metrics(goal: FinancialGoal, user: User | None = None):
     # progress_percent
     progress_percent = 0.0
     if goal.target_amount > 0:
@@ -22,6 +23,8 @@ def calculate_goal_metrics(goal: FinancialGoal):
     
     # monthly_needed
     monthly_needed = 0.0
+    weekly_needed = 0.0
+    daily_needed = 0.0
     if goal.target_date and goal.target_amount > goal.saved_amount:
         today = datetime.date.today()
         if goal.target_date > today:
@@ -74,11 +77,17 @@ def calculate_goal_metrics(goal: FinancialGoal):
 
 @router.get("", response_model=List[GoalResponse])
 async def get_goals(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
     result = await db.execute(
-        select(FinancialGoal).where(FinancialGoal.user_id == current_user.id).order_by(FinancialGoal.created_at.desc())
+        select(FinancialGoal)
+        .where(FinancialGoal.user_id == current_user.id)
+        .order_by(FinancialGoal.created_at.desc())
+        .offset(skip)
+        .limit(limit)
     )
     goals = result.scalars().all()
     
@@ -142,8 +151,14 @@ async def contribute_to_goal(
     goal_id: UUID,
     contrib: GoalContribute,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    idempotency_key: Optional[str] = Depends(get_idempotency_key),
 ):
+    scope = f"goal_contribute:{goal_id}"
+    cached_resp = await idempotency_store.get(str(current_user.id), scope, idempotency_key)
+    if cached_resp is not None:
+        return GoalResponse(**cached_resp)
+
     result = await db.execute(
         select(FinancialGoal).where(FinancialGoal.id == goal_id, FinancialGoal.user_id == current_user.id)
     )
@@ -157,7 +172,7 @@ async def contribute_to_goal(
     await db.refresh(goal)
     
     prog, needed_m, needed_w, needed_d, strategy = calculate_goal_metrics(goal, current_user)
-    return GoalResponse(
+    resp = GoalResponse(
         id=goal.id,
         name=goal.name,
         target_amount=goal.target_amount,
@@ -171,6 +186,8 @@ async def contribute_to_goal(
         daily_needed=needed_d,
         strategy=strategy
     )
+    await idempotency_store.set(str(current_user.id), scope, idempotency_key, resp.model_dump())
+    return resp
 
 @router.delete("/{goal_id}")
 async def delete_goal(

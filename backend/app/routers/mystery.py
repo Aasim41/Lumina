@@ -1,9 +1,11 @@
+from typing import Optional
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm.exc import MultipleResultsFound
 from app.database import get_db
 from app.dependencies import get_current_user
+from app.idempotency import get_idempotency_key, idempotency_store
 from app.models import User, Transaction
 import random
 from datetime import date
@@ -13,8 +15,13 @@ router = APIRouter(prefix="/api/stealth", tags=["stealth"])
 @router.post("/auto-deduct")
 async def auto_deduct_savings(
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    idempotency_key: Optional[str] = Depends(get_idempotency_key),
 ):
+    cached_resp = await idempotency_store.get(str(current_user.id), "stealth_auto_deduct", idempotency_key)
+    if cached_resp is not None:
+        return cached_resp
+
     today = date.today()
     
     # Only auto-deduct if user has real transactions (not stealth ones)
@@ -55,4 +62,6 @@ async def auto_deduct_savings(
     db.add(txn)
     await db.commit()
     
-    return {"status": "deducted", "amount": amount}
+    resp = {"status": "deducted", "amount": amount}
+    await idempotency_store.set(str(current_user.id), "stealth_auto_deduct", idempotency_key, resp)
+    return resp

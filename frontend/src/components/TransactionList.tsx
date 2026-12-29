@@ -8,9 +8,11 @@ import {
   Search, SlidersHorizontal, ArrowUpDown, Coffee, Users
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { TransactionListSkeleton } from './ui/Skeleton';
 import { Spinner } from './ui/Spinner';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useHorizontalSwipe } from '@/hooks/useHorizontalSwipe';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { soundFX } from '@/lib/soundFx';
 
 const PAGE_SIZE = 60;
@@ -220,6 +222,7 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
   const [filterType, setFilterType] = useState<'all' | 'debit' | 'credit'>('all');
   const [onlyUncategorized, setOnlyUncategorized] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearch = useDebouncedValue(searchQuery, 220);
   const [sortBy, setSortBy] = useState<'latest' | 'highest' | 'lowest'>('latest');
   const [dateRange, setDateRange] = useState<'all' | 'this_week' | 'this_month' | 'last_90_days'>('all');
   const [minAmount, setMinAmount] = useState('');
@@ -291,8 +294,8 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
       if (!isNaN(minVal) && t.amount < minVal) return false;
       if (!isNaN(maxVal) && t.amount > maxVal) return false;
 
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
+      if (debouncedSearch.trim()) {
+        const q = debouncedSearch.toLowerCase().trim();
         const mClean = (t.merchant_clean || '').toLowerCase();
         const cat = (t.category || '').toLowerCase();
         const amt = String(t.amount);
@@ -313,11 +316,11 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
     }
 
     return result;
-  }, [transactions, filterType, onlyUncategorized, searchQuery, sortBy, dateRange, minAmount, maxAmount]);
+  }, [transactions, filterType, onlyUncategorized, debouncedSearch, sortBy, dateRange, minAmount, maxAmount]);
 
   useEffect(() => {
     setVisibleLimit(PAGE_SIZE);
-  }, [filterType, onlyUncategorized, searchQuery, sortBy, dateRange, minAmount, maxAmount]);
+  }, [filterType, onlyUncategorized, debouncedSearch, sortBy, dateRange, minAmount, maxAmount]);
 
   const stats = useMemo(() => {
     let totalOutflow = 0;
@@ -385,11 +388,7 @@ export function TransactionList({ transactions, onUpdate, onDelete, loading }: T
   }, []);
 
   if (loading) {
-    return (
-      <div className="flex justify-center p-8">
-        <Spinner className="w-8 h-8 text-primary" />
-      </div>
-    );
+    return <TransactionListSkeleton count={6} />;
   }
 
   const clearFilters = () => {

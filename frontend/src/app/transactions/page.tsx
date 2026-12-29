@@ -64,20 +64,62 @@ export default function TransactionsPage() {
   }, []);
 
   const handleUpdate = async (id: string, category: string) => {
-    await updateTransaction(id, { category });
-    toast.success('Category updated');
+    const previous = transactions;
+    const optimistic = previous.map(t => (t.id === id ? { ...t, category } : t));
+    setTransactions(optimistic);
+    try {
+      localStorage.setItem('lumina_transactions', JSON.stringify(optimistic));
+      await updateTransaction(id, { category });
+      toast.success('Category updated');
+    } catch (err) {
+      setTransactions(previous);
+      localStorage.setItem('lumina_transactions', JSON.stringify(previous));
+      toast.error('Failed to update category');
+      throw err;
+    }
   };
 
   const handleDelete = async (id: string) => {
-    await deleteTransaction(id);
+    const previous = transactions;
+    const optimistic = previous.filter(t => t.id !== id);
+    setTransactions(optimistic);
     soundFX.playSoftThud();
-    toast.success('Transaction deleted');
+    try {
+      localStorage.setItem('lumina_transactions', JSON.stringify(optimistic));
+      await deleteTransaction(id);
+      toast.success('Transaction deleted');
+    } catch (err) {
+      setTransactions(previous);
+      localStorage.setItem('lumina_transactions', JSON.stringify(previous));
+      toast.error('Failed to delete transaction');
+      throw err;
+    }
   };
 
   const handleCreate = async (data: any) => {
-    await createTransaction(data);
+    const tempId = `optimistic_${Date.now()}`;
+    const optimisticRow = {
+      id: tempId,
+      date: data.date,
+      merchant_raw: data.merchant,
+      merchant_clean: data.merchant,
+      amount: Number(data.amount) || 0,
+      category: data.category || 'Miscellaneous',
+      type: data.type || 'debit',
+      currency: data.currency || 'INR',
+      source: 'manual_entry',
+    };
+    const previous = transactions;
+    setTransactions([optimisticRow, ...previous]);
     soundFX.playChaChing();
-    toast.success(data.type === 'credit' ? 'Income added' : 'Expense added');
+    try {
+      await createTransaction(data);
+      toast.success(data.type === 'credit' ? 'Income added' : 'Expense added');
+    } catch (err) {
+      setTransactions(previous);
+      toast.error('Failed to add transaction');
+      throw err;
+    }
   };
   
   const handleExport = async () => {

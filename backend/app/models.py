@@ -9,8 +9,10 @@ class User(Base):
     __tablename__ = "users"
 
     id = Column(Uuid, primary_key=True, default=uuid.uuid4)
-    google_id = Column(String, unique=True, index=True, nullable=False)
+    google_id = Column(String, unique=True, index=True, nullable=True)
     email = Column(String, unique=True, index=True, nullable=False)
+    password_hash = Column(String, nullable=True)
+    role = Column(String, default="user", nullable=False)
     name = Column(String, nullable=False)
     avatar_url = Column(String, nullable=True)
     age = Column(Integer, nullable=True)

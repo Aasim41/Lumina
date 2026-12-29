@@ -1,4 +1,4 @@
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from datetime import date, datetime
 from typing import Optional, List
 from uuid import UUID
@@ -125,16 +125,27 @@ class GoogleAuthRequest(BaseModel):
     id_token: str
 
 class GuestAuthRequest(BaseModel):
-    name: str
-    age: int
+    name: str = Field(..., min_length=1, max_length=60)
+    age: int = Field(..., ge=10, le=120)
     dob: date
-    monthly_budget: float
+    monthly_budget: float = Field(..., ge=0)
     user_persona: Optional[str] = None
 
+class RegisterRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=80)
+    email: str = Field(..., min_length=5, max_length=254)
+    password: str = Field(..., min_length=8, max_length=128)
+    monthly_budget: Optional[float] = Field(default=0.0, ge=0)
+    user_persona: Optional[str] = "unmarried_employee"
+
+class LoginRequest(BaseModel):
+    email: str = Field(..., min_length=5, max_length=254)
+    password: str = Field(..., min_length=1, max_length=128)
+
 class UserUpdate(BaseModel):
-    name: Optional[str] = None
-    age: Optional[int] = None
-    monthly_budget: Optional[float] = None
+    name: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    age: Optional[int] = Field(default=None, ge=10, le=120)
+    monthly_budget: Optional[float] = Field(default=None, ge=0)
     avatar_url: Optional[str] = None
     preferred_currency: Optional[str] = None
     user_persona: Optional[str] = None
@@ -143,6 +154,7 @@ class UserResponse(BaseModel):
     id: UUID
     email: str
     name: str
+    role: str = "user"
     avatar_url: Optional[str] = None
     age: Optional[int] = None
     dob: Optional[date] = None

@@ -61,3 +61,5 @@ git_sync_history.json
 *.jks
 *.p12
 keystore-backup/
+firebase-adminsdk*.json*
+backend/firebase-adminsdk*.json*

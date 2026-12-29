@@ -1,17 +1,18 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from app.database import get_db
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, parse_uuid
 from app.models import User, Debt
 from app.schemas import DebtCreate, DebtUpdate, DebtResponse
 from typing import List
-from uuid import UUID
 
 router = APIRouter(prefix="/api/debts", tags=["debts"])
 
 @router.get("/", response_model=List[DebtResponse])
 async def get_debts(
+    skip: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=200),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
@@ -19,6 +20,8 @@ async def get_debts(
         select(Debt)
         .where(Debt.user_id == current_user.id)
         .order_by(Debt.created_at.desc())
+        .offset(skip)
+        .limit(limit)
     )
     return result.scalars().all()
 
@@ -49,7 +52,7 @@ async def update_debt(
     current_user: User = Depends(get_current_user)
 ):
     result = await db.execute(
-        select(Debt).where(Debt.id == UUID(debt_id)).where(Debt.user_id == current_user.id)
+        select(Debt).where(Debt.id == parse_uuid(debt_id, "debt_id")).where(Debt.user_id == current_user.id)
     )
     debt = result.scalars().first()
     if not debt:
@@ -77,7 +80,7 @@ async def delete_debt(
     current_user: User = Depends(get_current_user)
 ):
     result = await db.execute(
-        select(Debt).where(Debt.id == UUID(debt_id)).where(Debt.user_id == current_user.id)
+        select(Debt).where(Debt.id == parse_uuid(debt_id, "debt_id")).where(Debt.user_id == current_user.id)
     )
     debt = result.scalars().first()
     if not debt:

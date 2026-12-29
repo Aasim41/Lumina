@@ -5,6 +5,8 @@ import { getCategoryBudgets, createCategoryBudget, deleteCategoryBudget, getCate
 import { Target, Plus, Trash2, AlertCircle, RefreshCw, ArrowLeft } from 'lucide-react';
 import { BottomNav } from '@/components/BottomNav';
 import { SubscriptionLogo } from '@/components/SubscriptionLogo';
+import { CardListSkeleton } from '@/components/ui/Skeleton';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { appBack, formatCurrency } from '@/lib/utils';
 import { usePageEntrance } from '@/hooks/usePageEntrance';
 import { soundFX } from '@/lib/soundFx';
@@ -61,23 +63,27 @@ export default function BudgetDashboard() {
   };
 
   const handleDeleteBudget = async (id: string) => {
+    const previous = budgets;
+    setBudgets(previous.filter(b => b.id !== id));
+    soundFX.playSoftThud();
     try {
       await deleteCategoryBudget(id);
-      soundFX.playSoftThud();
       toast.success('Budget removed');
-      fetchData();
     } catch (err) {
+      setBudgets(previous);
       toast.error('Failed to remove budget');
     }
   };
 
   const handleDeleteSub = async (id: string) => {
+    const previous = subscriptions;
+    setSubscriptions(previous.filter(s => s.id !== id));
+    soundFX.playSoftThud();
     try {
       await deleteSubscription(id);
-      soundFX.playSoftThud();
       toast.success('Subscription removed');
-      fetchData();
     } catch (err) {
+      setSubscriptions(previous);
       toast.error('Failed to remove subscription');
     }
   };
@@ -161,13 +167,19 @@ export default function BudgetDashboard() {
             </div>
           )}
 
-          {!loading && budgets.length === 0 && !isAddingBudget && (
-            <div className="bg-[#111114] border border-white/[0.07] rounded-2xl text-center py-8 px-4 text-slate-400 text-sm">
-              No category limits set yet.
-            </div>
+          {loading ? (
+            <CardListSkeleton count={2} />
+          ) : !loading && budgets.length === 0 && !isAddingBudget && (
+            <EmptyState
+              icon={<Target className="w-6 h-6 text-purple-400" />}
+              title="No category limits yet"
+              description="Set monthly spending caps per category to get early warnings."
+              actionLabel="Add Limit"
+              onAction={() => setIsAddingBudget(true)}
+            />
           )}
 
-          <div className="space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {budgets.map(b => {
               const totalLimit = b.amount + b.rollover_balance;
               const percent = Math.min((b.spent_this_month / totalLimit) * 100, 100);
@@ -230,13 +242,17 @@ export default function BudgetDashboard() {
             </h2>
           </div>
 
-          {!loading && subscriptions.length === 0 && (
-            <div className="bg-[#111114] border border-white/[0.07] rounded-2xl text-center py-8 text-slate-400 text-sm">
-              No subscriptions added yet.
-            </div>
+          {loading ? (
+            <CardListSkeleton count={2} />
+          ) : !loading && subscriptions.length === 0 && (
+            <EmptyState
+              icon={<RefreshCw className="w-6 h-6 text-sky-400" />}
+              title="No subscriptions tracked"
+              description="Recurring OTT, cloud, and utility bills detected or added will appear here."
+            />
           )}
 
-          <div className="space-y-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {subscriptions.map(s => (
               <div key={s.id} className="gsap-stagger bg-[#111114] border border-white/[0.07] p-4 flex items-center justify-between rounded-2xl">
                 <div className="flex items-center gap-3 min-w-0">

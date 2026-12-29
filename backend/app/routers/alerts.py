@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
-from sqlalchemy import func
+from sqlalchemy import func, case
 from typing import List
 import datetime
 import calendar
@@ -24,17 +24,25 @@ async def get_alerts(
     first_of_month = today.replace(day=1)
     days_in_month = calendar.monthrange(today.year, today.month)[1]
     
-    # 1. Budget threshold
+    # 1. Combined Budget & Daily Spend check in 1 SQL query
     if current_user.monthly_budget and current_user.monthly_budget > 0:
-        result = await db.execute(
-            select(func.sum(Transaction.amount)).where(
+        spend_row = await db.execute(
+            select(
+                func.coalesce(func.sum(Transaction.amount), 0.0),
+                func.coalesce(
+                    func.sum(case((Transaction.date == today, Transaction.amount), else_=0.0)),
+                    0.0,
+                ),
+            ).where(
                 Transaction.user_id == current_user.id,
-                Transaction.date >= first_of_month
+                Transaction.date >= first_of_month,
             )
         )
-        total_spent = result.scalar() or 0.0
+        total_spent, spent_today = spend_row.one()
+        total_spent = float(total_spent or 0.0)
+        spent_today = float(spent_today or 0.0)
         pct_used = (total_spent / current_user.monthly_budget) * 100
-        
+
         if pct_used >= 80:
             alerts.append(AlertItem(
                 id=str(uuid.uuid4()),
@@ -43,16 +51,9 @@ async def get_alerts(
                 message=f"You've used {pct_used:.0f}% of your monthly budget!",
                 icon="⚠️"
             ))
-            
+
         # 3. Daily overspend
         daily_limit = current_user.monthly_budget / days_in_month
-        result_today = await db.execute(
-            select(func.sum(Transaction.amount)).where(
-                Transaction.user_id == current_user.id,
-                Transaction.date == today
-            )
-        )
-        spent_today = result_today.scalar() or 0.0
         if spent_today > daily_limit * 1.5:
             over = spent_today - daily_limit
             alerts.append(AlertItem(
@@ -63,27 +64,31 @@ async def get_alerts(
                 icon="🚨"
             ))
 
-    # 2. Category budget alerts
+    # 2. Category budget alerts (single GROUP BY query eliminates N+1 per-budget lookups)
     cat_budgets_result = await db.execute(
         select(CategoryBudget).where(CategoryBudget.user_id == current_user.id)
     )
-    for cb in cat_budgets_result.scalars().all():
-        spent_res = await db.execute(
-            select(func.sum(Transaction.amount)).where(
+    cat_budgets = cat_budgets_result.scalars().all()
+    if cat_budgets:
+        spent_rows = await db.execute(
+            select(Transaction.category, func.sum(Transaction.amount))
+            .where(
                 Transaction.user_id == current_user.id,
-                Transaction.category == cb.category,
-                Transaction.date >= first_of_month
+                Transaction.date >= first_of_month,
             )
+            .group_by(Transaction.category)
         )
-        spent_cat = spent_res.scalar() or 0.0
-        if cb.amount > 0 and spent_cat >= (0.8 * cb.amount):
-            alerts.append(AlertItem(
-                id=str(uuid.uuid4()),
-                type="warning",
-                title="Category Budget",
-                message=f"You've spent {spent_cat:.0f} on {cb.category}, nearing your {cb.amount:.0f} limit.",
-                icon="📊"
-            ))
+        spent_by_category = {cat: float(total or 0.0) for cat, total in spent_rows.all()}
+        for cb in cat_budgets:
+            spent_cat = spent_by_category.get(cb.category, 0.0)
+            if cb.amount > 0 and spent_cat >= (0.8 * cb.amount):
+                alerts.append(AlertItem(
+                    id=str(uuid.uuid4()),
+                    type="warning",
+                    title="Category Budget",
+                    message=f"You've spent {spent_cat:.0f} on {cb.category}, nearing your {cb.amount:.0f} limit.",
+                    icon="📊"
+                ))
             
     # 4. Subscription reminders
     subs_res = await db.execute(

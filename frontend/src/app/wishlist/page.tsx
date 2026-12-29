@@ -8,6 +8,8 @@ import { BottomNav } from '@/components/BottomNav';
 import { getWishlist, createWishlistItem, markWishlistPurchased, deleteWishlistItem } from '@/lib/api';
 import { formatCurrency, appBack } from '@/lib/utils';
 import { usePageEntrance } from '@/hooks/usePageEntrance';
+import { CardListSkeleton } from '@/components/ui/Skeleton';
+import { EmptyState } from '@/components/ui/EmptyState';
 import toast from 'react-hot-toast';
 
 export default function WishlistPage() {
@@ -64,21 +66,25 @@ export default function WishlistPage() {
   };
 
   const handlePurchase = async (id: string) => {
+    const previous = items;
+    setItems(previous.map(it => (it.id === id ? { ...it, is_purchased: 'true' } : it)));
     try {
       await markWishlistPurchased(id);
       toast.success('Congratulations on your purchase!', { icon: '🎉' });
-      fetchWishlist();
     } catch (e) {
+      setItems(previous);
       toast.error('Failed to mark as purchased');
     }
   };
 
   const handleDelete = async (id: string) => {
+    const previous = items;
+    setItems(previous.filter(it => it.id !== id));
     try {
       await deleteWishlistItem(id);
       toast.success('Item removed');
-      fetchWishlist();
     } catch (e) {
+      setItems(previous);
       toast.error('Failed to delete item');
     }
   };
@@ -110,17 +116,19 @@ export default function WishlistPage() {
           </div>
         </header>
 
-        <div className="px-4">
+        <div className="px-4 pt-4">
           {loading ? (
-            <div className="text-center py-10 text-slate-400">Loading...</div>
+            <CardListSkeleton count={3} />
           ) : items.length === 0 ? (
-            <div className="text-center py-16 px-4 bg-[#111114] rounded-2xl border border-white/[0.07] mt-4">
-              <Gift className="w-14 h-14 text-slate-500 mx-auto mb-4" />
-              <p className="text-white font-medium text-lg">Your wishlist is empty</p>
-              <p className="text-sm text-slate-400 mt-2">Add something you&apos;re saving up to buy.</p>
-            </div>
+            <EmptyState
+              icon={<Gift className="w-7 h-7 text-pink-400" />}
+              title="Your wishlist is empty"
+              description="Add something you're saving up to buy using your Secret Vault."
+              actionLabel="Add Item"
+              onAction={() => setIsModalOpen(true)}
+            />
           ) : (
-            <div className="grid grid-cols-1 gap-4 mt-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
               {items.map((item) => {
                 return (
                   <div
@@ -134,7 +142,13 @@ export default function WishlistPage() {
                     {/* Image Header */}
                     <div className="h-36 w-full bg-[#000000] relative">
                       {item.image_url ? (
-                        <img src={item.image_url} alt={item.name} className="w-full h-full object-cover opacity-85" />
+                        <img
+                          src={item.image_url}
+                          alt={item.name}
+                          loading="lazy"
+                          decoding="async"
+                          className="w-full h-full object-cover opacity-85"
+                        />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center bg-[#18181C]">
                           <ImageIcon className="w-10 h-10 text-slate-600" />
@@ -234,7 +248,14 @@ export default function WishlistPage() {
 
                 {imageUrl && (
                   <div className="h-32 w-full rounded-xl overflow-hidden border border-white/10">
-                    <img src={imageUrl} alt="Preview" className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+                    <img
+                      src={imageUrl}
+                      alt="Preview"
+                      loading="lazy"
+                      decoding="async"
+                      className="w-full h-full object-cover"
+                      onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                    />
                   </div>
                 )}
 

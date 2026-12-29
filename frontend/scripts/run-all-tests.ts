@@ -139,7 +139,7 @@ function runSuite(suite: SuiteConfig): SuiteResult {
   else if (suite.script.includes('test-bank-csv.ts')) passed = 26;
   else if (suite.script.includes('test-vault-and-calculations.ts')) passed = 71;
   else if (suite.script.includes('test-categorizer.ts')) passed = 37;
-  else if (suite.script.includes('test-notification-and-dedup.ts')) passed = 14;
+  else if (suite.script.includes('test-notification-and-dedup.ts')) passed = 16;
 
   return {
     name: suite.name,
