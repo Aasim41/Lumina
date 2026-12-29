@@ -16,8 +16,8 @@ import org.json.JSONObject;
 
 /**
  * Buffers UPI payment receipts shared silently via ShareReceiverActivity in persistent
- * SharedPreferences so receipts logged with the app closed never get lost and duplicates
- * (same receipt or same UTR) are rejected immediately.
+ * SharedPreferences so receipts logged with the app closed never get lost and genuine duplicates
+ * (same UTR or already-parsed share) are rejected immediately without poisoning failed shares.
  */
 @CapacitorPlugin(name = "NativeReceiptShare")
 public class NativeReceiptSharePlugin extends Plugin {
@@ -25,7 +25,8 @@ public class NativeReceiptSharePlugin extends Plugin {
     private static final String KEY_PENDING_JSON = "pending_receipts";
     private static final String KEY_RECENT_KEYS_JSON = "recent_share_keys";
     private static final int MAX_BUFFERED_ITEMS = 50;
-    private static final long DEDUP_TTL_MS = 24L * 60L * 60L * 1000L; // 24 hours native dedup memory
+    private static final long DEDUP_TTL_MS = 24L * 60L * 60L * 1000L; // 24h for parsed/UTR shares
+    private static final long UNPARSED_DEBOUNCE_MS = 5_000L; // 5s burst debounce when amount unknown
 
     private static final Pattern UTR_PATTERN = Pattern.compile(
         "(?:upi\\s*(?:transaction|txn)\\s*id|utr(?:\\s*no\\.?)?|upi\\s*ref(?:\\s*no\\.?)?|ref(?:erence)?\\s*(?:no\\.?|id)|refno)[:\\s#-]*\\n?\\s*([0-9]{10,16}|[A-Za-z][A-Za-z0-9]{9,24})",
@@ -54,7 +55,10 @@ public class NativeReceiptSharePlugin extends Plugin {
         String ocrText,
         String sharedText,
         String signature,
-        long timestamp
+        long timestamp,
+        boolean hasParsedAmount,
+        String notifTitle,
+        String notifBody
     ) {
         if (context == null) return false;
         try {
@@ -65,28 +69,42 @@ public class NativeReceiptSharePlugin extends Plugin {
             String shareHash = Integer.toHexString((signature != null ? signature : combined).hashCode());
             String utrKey = extractUtrKey(combined);
             String dedupKey = !utrKey.isEmpty() ? utrKey : ("hash_" + shareHash);
+            long ttlMs = (!utrKey.isEmpty() || hasParsedAmount) ? DEDUP_TTL_MS : UNPARSED_DEBOUNCE_MS;
 
-            // Prune & check 24-hour native deduplication map so re-sharing same screenshot or UTR is ignored immediately
             JSONObject recentMap = new JSONObject(prefs.getString(KEY_RECENT_KEYS_JSON, "{}"));
             long now = System.currentTimeMillis();
             Iterator<String> keys = recentMap.keys();
             while (keys.hasNext()) {
                 String k = keys.next();
-                if ((now - recentMap.optLong(k, 0L)) > DEDUP_TTL_MS) {
+                long expiresAt = recentMap.optLong(k, 0L);
+                if (expiresAt <= now) {
                     keys.remove();
                 }
             }
-            if (recentMap.has(dedupKey)) {
+
+            long prevExpiry = recentMap.optLong(dedupKey, 0L);
+            if (prevExpiry > now) {
                 prefs.edit().putString(KEY_RECENT_KEYS_JSON, recentMap.toString()).apply();
                 return false;
             }
-            recentMap.put(dedupKey, now);
+            recentMap.put(dedupKey, now + ttlMs);
+
+            boolean nativeNotified = false;
+            if (hasParsedAmount && notifTitle != null && !notifTitle.isEmpty()) {
+                nativeNotified = TransactionNotificationHelper.showTransactionLogged(
+                    context,
+                    TransactionNotificationHelper.SHARE_NOTIFICATION_ID,
+                    notifTitle,
+                    notifBody
+                );
+            }
 
             JSONObject item = new JSONObject();
             item.put("ocrText", ocrText != null ? ocrText : "");
             item.put("sharedText", sharedText != null ? sharedText : "");
             item.put("shareHash", shareHash);
             item.put("timestamp", timestamp);
+            item.put("nativeNotified", nativeNotified);
 
             JSONArray arr = new JSONArray(prefs.getString(KEY_PENDING_JSON, "[]"));
             arr.put(item);
@@ -109,6 +127,7 @@ public class NativeReceiptSharePlugin extends Plugin {
                 ret.put("sharedText", sharedText != null ? sharedText : "");
                 ret.put("shareHash", shareHash);
                 ret.put("timestamp", timestamp);
+                ret.put("nativeNotified", nativeNotified);
                 instance.notifyListeners("receiptShared", ret);
             }
             return true;
@@ -152,6 +171,17 @@ public class NativeReceiptSharePlugin extends Plugin {
         } else {
             ret.put("receipt", JSObject.NULL);
         }
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void showLoggedNotification(PluginCall call) {
+        String title = call.getString("title", "Transaction Logged");
+        String body = call.getString("body", "A new transaction was logged in Lumina.");
+        int id = call.getInt("id", TransactionNotificationHelper.SHARE_NOTIFICATION_ID);
+        boolean shown = TransactionNotificationHelper.showTransactionLogged(getContext(), id, title, body);
+        JSObject ret = new JSObject();
+        ret.put("shown", shown);
         call.resolve(ret);
     }
 }

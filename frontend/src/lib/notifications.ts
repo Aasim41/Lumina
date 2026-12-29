@@ -16,10 +16,19 @@ export async function requestNotificationPermissions() {
 
 export async function scheduleImmediateNotification(title: string, body: string, id: number = 9999) {
   try {
+    if (Capacitor.isNativePlatform()) {
+      const { registerPlugin } = await import('@capacitor/core');
+      const NativeReceiptShare = registerPlugin<any>('NativeReceiptShare');
+      if (typeof NativeReceiptShare.showLoggedNotification === 'function') {
+        const res = await NativeReceiptShare.showLoggedNotification({ title, body, id });
+        if (res?.shown) return;
+      }
+    }
+
     const { display } = await LocalNotifications.checkPermissions();
     if (display !== 'granted') return;
 
-    const notifId = (Math.abs(id) % 90000) + 10000;
+    const notifId = id >= 1000 && id <= 9999 ? id : (Math.abs(id) % 90000) + 10000;
     try {
       await LocalNotifications.cancel({ notifications: [{ id: notifId }] });
     } catch {}

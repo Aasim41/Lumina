@@ -10,6 +10,7 @@ import { db, DBTransaction, generateId, nowISO, toLocalDateStr, toPaise, fromPai
 import { invalidateTransactionCache, isVaultRoundUpEnabled, createOrDeduplicateTransaction } from '@/lib/api';
 import { isAuthenticated, getUser } from '@/lib/auth';
 import { parseBillFromSMS, saveTrackedBill } from '@/lib/billTracker';
+import { scheduleImmediateNotification } from '@/lib/notifications';
 import { soundFX } from '@/lib/soundFx';
 import toast from 'react-hot-toast';
 
@@ -114,6 +115,7 @@ async function readSMSMessages(): Promise<Array<{ body: string; sender: string; 
 
 async function readPendingNotifications(): Promise<RawPaymentNotification[]> {
   try {
+    if (!isAuthenticated()) return [];
     const { Capacitor, registerPlugin } = await import('@capacitor/core');
     if (!Capacitor.isNativePlatform()) return [];
     const NativeNotification = registerPlugin<any>('NativeNotification');
@@ -148,8 +150,10 @@ export async function openNotificationAccessSettings(): Promise<boolean> {
   }
 }
 
-async function readPendingReceipts(): Promise<Array<{ ocrText: string; sharedText: string; shareHash: string; timestamp: number }>> {
+async function readPendingReceipts(): Promise<Array<{ ocrText: string; sharedText: string; shareHash: string; timestamp: number; nativeNotified?: boolean }>> {
   try {
+    // CRITICAL: Never drain native SharedPreferences before user profile exists, or receipts are lost on cold start
+    if (!isAuthenticated()) return [];
     const { Capacitor, registerPlugin } = await import('@capacitor/core');
     if (!Capacitor.isNativePlatform()) return [];
     const NativeReceiptShare = registerPlugin<any>('NativeReceiptShare');
@@ -444,356 +448,331 @@ async function syncTransactions(events: IncomingParsedEvent[]): Promise<{
   };
 }
 
-export function useSMSSync(onSyncComplete?: (count: number) => void) {
-  const isSyncing = useRef(false);
-  const lastSyncTimestampRef = useRef<number>(0);
+// ── Global Singleton Auto-Track Engine ────────────────────────────────────────
+// Prevents duplicate Capacitor listeners across routes and guarantees receipts
+// shared while on any page (or with app closed) are logged cleanly once.
 
-  const doSync = useCallback(async (isManual: boolean = false) => {
-    if (isSyncing.current) return;
-    if (!isAuthenticated()) return;
+let globalSyncInFlight = false;
+let globalLastSyncTs = 0;
+let receiptDrainChain: Promise<void> = Promise.resolve();
+let globalBridgeRefCount = 0;
+const handledShareHashes = new Set<string>();
+const syncListeners = new Set<(count: number) => void>();
 
-    // Debounce automated sync calls within 3 seconds to avoid duplicate processing
-    const now = Date.now();
-    if (!isManual && (now - lastSyncTimestampRef.current) < 3000) {
-      return;
-    }
-    lastSyncTimestampRef.current = now;
-
-    isSyncing.current = true;
-    let toastId: string | undefined;
-
-    if (isManual) {
-      toastId = toast.loading('Scanning SMS for transactions...');
-    }
-
+function notifySyncListeners(count: number) {
+  syncListeners.forEach(cb => {
     try {
-      // Ensure one-time migration to clean up outdated caches
-      await ensureParserMigration();
+      cb(count);
+    } catch {}
+  });
+}
 
-      const [messages, rawNotifs, rawReceipts] = await Promise.all([
-        readSMSMessages(),
-        readPendingNotifications(),
-        readPendingReceipts(),
-      ]);
+async function processSharedReceiptPayload(payload: any): Promise<boolean> {
+  if (!payload || !isAuthenticated()) return false;
+  const shareKey = String(payload.shareHash || '');
+  if (shareKey && handledShareHashes.has(shareKey)) return false;
 
-      // Detect credit card and utility bill statements
-      for (const msg of messages) {
-        try {
-          const bill = parseBillFromSMS(msg.body);
-          if (bill) {
-            saveTrackedBill(bill);
-          }
-        } catch {}
-      }
+  const parsed = parseUpiReceiptText(
+    payload.ocrText || '',
+    payload.sharedText || '',
+    payload.timestamp || Date.now()
+  );
 
-      const parsedReceipts: IncomingParsedEvent[] = [];
-      for (const rawReceipt of rawReceipts) {
-        const parsedReceipt = parseUpiReceiptText(
-          rawReceipt.ocrText || '',
-          rawReceipt.sharedText || '',
-          rawReceipt.timestamp || Date.now()
+  if (!parsed) {
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      toast('Could not read receipt amount — tap quick amount chip to log.');
+      window.dispatchEvent(new CustomEvent('lumina_open_add_expense'));
+    }
+    return false;
+  }
+
+  if (parsed.status === 'failed') {
+    if (shareKey) handledShareHashes.add(shareKey);
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      soundFX.playSoftThud();
+      toast.error('Shared receipt shows a failed payment — not logged.');
+    }
+    return false;
+  }
+
+  try {
+    const { transaction, deduplicated } = await createOrDeduplicateTransaction({
+      date: parsed.date,
+      merchant: parsed.merchant || 'UPI Payment',
+      amount: parsed.amount!,
+      type: parsed.type,
+      source: 'receipt_share',
+      sms_hash: parsed.receiptHash,
+      utr: parsed.utr,
+    });
+
+    if (shareKey) handledShareHashes.add(shareKey);
+    if (handledShareHashes.size > 300) {
+      handledShareHashes.clear();
+    }
+
+    const prep = transaction.type === 'credit' ? 'from' : 'to';
+    const merchantLabel = transaction.merchant_clean || 'UPI';
+
+    // Always surface a real system notification when a shared receipt logs a new transaction
+    if (!deduplicated && !payload.nativeNotified) {
+      const title = transaction.type === 'credit' ? 'Money Received Logged' : 'Expense Logged';
+      const body = `₹${transaction.amount.toLocaleString('en-IN')} ${prep} ${merchantLabel} logged via Share.`;
+      await scheduleImmediateNotification(title, body, 5002);
+    }
+
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      if (deduplicated) {
+        soundFX.playCoin();
+        toast.success(
+          `Already tracked ₹${transaction.amount.toLocaleString('en-IN')} (${merchantLabel}) — skipped duplicate`,
+          { duration: 3500 }
         );
-        if (parsedReceipt && parsedReceipt.status === 'parsed' && parsedReceipt.amount) {
-          parsedReceipts.push({
-            amount: parsedReceipt.amount,
-            merchant: parsedReceipt.merchant || 'UPI Payment',
-            date: parsedReceipt.date,
-            type: parsedReceipt.type,
-            hash: parsedReceipt.receiptHash,
-            rawBody: parsedReceipt.rawText,
-            source: 'receipt_share',
-            timestampMs: parsedReceipt.timestampMs,
-            utr: parsedReceipt.utr,
-          });
-        }
+      } else {
+        soundFX.playChaChing();
+        toast.success(
+          `⚡ Logged ₹${transaction.amount.toLocaleString('en-IN')} ${prep} ${merchantLabel}`,
+          { duration: 4000 }
+        );
       }
+    }
 
-      const parsedSms: IncomingParsedEvent[] = parseMultipleSMS(messages).map((s: ParsedTransaction) => ({
-        amount: s.amount,
-        merchant: s.merchant,
-        date: s.date,
-        type: s.type,
-        hash: s.smsHash,
-        rawBody: s.rawBody,
-        source: 'auto_sms' as const,
-        timestampMs: s.timestampMs,
-        utr: extractUtrFromText(s.rawBody),
-      }));
+    notifySyncListeners(deduplicated ? 0 : 1);
+    return !deduplicated;
+  } catch (err) {
+    console.warn('Receipt share logging failed:', err);
+    return false;
+  }
+}
 
-      const parsedNotifs: IncomingParsedEvent[] = [];
-      for (const rawNotif of rawNotifs) {
-        const p = parsePaymentNotification(rawNotif);
-        if (p) {
-          parsedNotifs.push({
-            amount: p.amount,
-            merchant: p.merchant,
-            date: p.date,
-            type: p.type,
-            hash: p.notifHash,
-            rawBody: p.rawText,
-            source: 'auto_notification',
-            timestampMs: p.timestampMs,
-            utr: extractUtrFromText(p.rawText),
-          });
-        }
+function enqueueSerializedShareDrain(directPayload?: any): Promise<void> {
+  receiptDrainChain = receiptDrainChain
+    .then(async () => {
+      if (!isAuthenticated()) return;
+      if (directPayload) {
+        await processSharedReceiptPayload(directPayload);
       }
-
-      // Priority order inside one unified sync batch: Shared Receipt -> Push Notification -> Bank SMS
-      const parsed = [...parsedReceipts, ...parsedNotifs, ...parsedSms];
-      if (parsed.length === 0) {
-        if (isManual) {
-          toast.dismiss(toastId);
-          toast.success('All transactions are up to date');
-        }
-        isSyncing.current = false;
-        return;
+      const list = await readPendingReceipts();
+      for (const item of list) {
+        await processSharedReceiptPayload(item);
       }
+    })
+    .catch(() => {});
+  return receiptDrainChain;
+}
 
-      const {
-        syncedCredits,
-        syncedDebits,
-        totalCreditAmount,
-        totalDebitAmount,
-        lastCreditMerchant,
-        lastDebitMerchant,
-      } = await syncTransactions(parsed);
+async function runGlobalSync(isManual: boolean = false): Promise<void> {
+  if (globalSyncInFlight) return;
+  if (!isAuthenticated()) return;
 
-      const totalCount = syncedCredits + syncedDebits;
+  const now = Date.now();
+  if (!isManual && (now - globalLastSyncTs) < 2500) {
+    return;
+  }
+  globalLastSyncTs = now;
+  globalSyncInFlight = true;
 
+  let toastId: string | undefined;
+  if (isManual) {
+    toastId = toast.loading('Scanning SMS for transactions...');
+  }
+
+  try {
+    await ensureParserMigration();
+    // Serialize receipt share processing through the unified queue first
+    await enqueueSerializedShareDrain();
+
+    const [messages, rawNotifs] = await Promise.all([
+      readSMSMessages(),
+      readPendingNotifications(),
+    ]);
+
+    for (const msg of messages) {
+      try {
+        const bill = parseBillFromSMS(msg.body);
+        if (bill) saveTrackedBill(bill);
+      } catch {}
+    }
+
+    const parsedSms: IncomingParsedEvent[] = parseMultipleSMS(messages).map((s: ParsedTransaction) => ({
+      amount: s.amount,
+      merchant: s.merchant,
+      date: s.date,
+      type: s.type,
+      hash: s.smsHash,
+      rawBody: s.rawBody,
+      source: 'auto_sms' as const,
+      timestampMs: s.timestampMs,
+      utr: extractUtrFromText(s.rawBody),
+    }));
+
+    const parsedNotifs: IncomingParsedEvent[] = [];
+    for (const rawNotif of rawNotifs) {
+      const p = parsePaymentNotification(rawNotif);
+      if (p) {
+        parsedNotifs.push({
+          amount: p.amount,
+          merchant: p.merchant,
+          date: p.date,
+          type: p.type,
+          hash: p.notifHash,
+          rawBody: p.rawText,
+          source: 'auto_notification',
+          timestampMs: p.timestampMs,
+          utr: extractUtrFromText(p.rawText),
+        });
+      }
+    }
+
+    const parsed = [...parsedNotifs, ...parsedSms];
+    if (parsed.length === 0) {
       if (isManual) {
         toast.dismiss(toastId);
-      }
-
-      if (totalCount > 0) {
-        soundFX.playChaChing();
-        let notificationTitle = 'Transactions Tracked';
-        let notificationBody = `Synced ${totalCount} new transaction${totalCount > 1 ? 's' : ''}.`;
-
-        if (syncedCredits > 0 && syncedDebits === 0) {
-          notificationTitle = 'Money Received';
-          notificationBody = `₹${totalCreditAmount.toLocaleString('en-IN')} credited from ${lastCreditMerchant || 'UPI/Bank'}.`;
-          toast.success(notificationBody, { duration: 4500 });
-        } else if (syncedDebits > 0 && syncedCredits === 0) {
-          notificationTitle = 'Expense Tracked';
-          notificationBody = `₹${totalDebitAmount.toLocaleString('en-IN')} spent at ${lastDebitMerchant || 'merchant'}.`;
-          toast.success(notificationBody, { duration: 4000 });
-        } else {
-          notificationTitle = 'Cash Flow Updated';
-          notificationBody = `+₹${totalCreditAmount.toLocaleString('en-IN')} inflow (${syncedCredits}) & -₹${totalDebitAmount.toLocaleString('en-IN')} outflow (${syncedDebits}).`;
-          toast.success(notificationBody, { duration: 4500 });
-        }
-
-        // Coordinate system notification with native SmsReceiver (deterministic slot 5001)
-        try {
-          const { Capacitor } = await import('@capacitor/core');
-          if (Capacitor.isNativePlatform()) {
-            const { LocalNotifications } = await import('@capacitor/local-notifications');
-            // If the user has the app open right now, the in-app toast already alerted them.
-            // Cancel background notification slot 5001 to prevent tray spam.
-            if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-              try {
-                await LocalNotifications.cancel({ notifications: [{ id: 5001 }] });
-              } catch {}
-            } else {
-              // App is in background: update deterministic notification slot 5001 with rich details
-              await LocalNotifications.schedule({
-                notifications: [
-                  {
-                    title: notificationTitle,
-                    body: notificationBody,
-                    id: 5001,
-                    smallIcon: 'ic_stat_lumina',
-                    largeIcon: 'ic_lumina_notif_large',
-                    iconColor: '#10B981',
-                  },
-                ],
-              });
-            }
-          }
-        } catch {}
-
-        if (onSyncComplete) onSyncComplete(totalCount);
-      } else if (isManual) {
         toast.success('All transactions are up to date');
       }
-    } catch (e: any) {
-      console.warn('SMS sync error:', e);
-      if (isManual) {
-        toast.dismiss(toastId);
-        toast.error('Could not sync SMS. Make sure SMS permission is allowed in Android Settings.');
-      }
-    } finally {
-      isSyncing.current = false;
+      return;
     }
-  }, [onSyncComplete]);
 
-  // Sync on app open only after disclosure has been acknowledged
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (typeof window !== 'undefined' && localStorage.getItem('lumina_sms_disclosure_seen') === 'true') {
-        doSync(false);
+    const {
+      syncedCredits,
+      syncedDebits,
+      totalCreditAmount,
+      totalDebitAmount,
+      lastCreditMerchant,
+      lastDebitMerchant,
+    } = await syncTransactions(parsed);
+
+    const totalCount = syncedCredits + syncedDebits;
+    if (isManual) {
+      toast.dismiss(toastId);
+    }
+
+    if (totalCount > 0) {
+      soundFX.playChaChing();
+      let notificationTitle = 'Transactions Tracked';
+      let notificationBody = `Synced ${totalCount} new transaction${totalCount > 1 ? 's' : ''}.`;
+
+      if (syncedCredits > 0 && syncedDebits === 0) {
+        notificationTitle = 'Money Received';
+        notificationBody = `₹${totalCreditAmount.toLocaleString('en-IN')} credited from ${lastCreditMerchant || 'UPI/Bank'}.`;
+        toast.success(notificationBody, { duration: 4500 });
+      } else if (syncedDebits > 0 && syncedCredits === 0) {
+        notificationTitle = 'Expense Tracked';
+        notificationBody = `₹${totalDebitAmount.toLocaleString('en-IN')} spent at ${lastDebitMerchant || 'merchant'}.`;
+        toast.success(notificationBody, { duration: 4000 });
+      } else {
+        notificationTitle = 'Cash Flow Updated';
+        notificationBody = `+₹${totalCreditAmount.toLocaleString('en-IN')} inflow (${syncedCredits}) & -₹${totalDebitAmount.toLocaleString('en-IN')} outflow (${syncedDebits}).`;
+        toast.success(notificationBody, { duration: 4500 });
       }
-    }, 1200);
 
-    return () => clearTimeout(timer);
-  }, [doSync]);
+      // Always post rich confirmation notification on Android when transactions are logged
+      await scheduleImmediateNotification(notificationTitle, notificationBody, 5001);
+      notifySyncListeners(totalCount);
+    } else if (isManual) {
+      toast.success('All transactions are up to date');
+    }
+  } catch (e: any) {
+    console.warn('SMS sync error:', e);
+    if (isManual) {
+      toast.dismiss(toastId);
+      toast.error('Could not sync SMS. Make sure SMS permission is allowed in Android Settings.');
+    }
+  } finally {
+    globalSyncInFlight = false;
+  }
+}
 
-  // Background sync: re-sync every 15 minutes
-  useEffect(() => {
-    const interval = setInterval(() => {
-      if (typeof window !== 'undefined' && localStorage.getItem('lumina_sms_disclosure_seen') === 'true') {
-        doSync(false);
-      }
-    }, 15 * 60 * 1000);
-
-    return () => clearInterval(interval);
-  }, [doSync]);
-
-  // Sync when app comes back to foreground
-  useEffect(() => {
-    const handleVisibility = () => {
-      if (
-        document.visibilityState === 'visible' &&
-        typeof window !== 'undefined' &&
-        localStorage.getItem('lumina_sms_disclosure_seen') === 'true'
-      ) {
-        doSync(false);
-      }
+export function initGlobalAutoTrack(): () => void {
+  globalBridgeRefCount += 1;
+  if (globalBridgeRefCount > 1) {
+    return () => {
+      globalBridgeRefCount = Math.max(0, globalBridgeRefCount - 1);
     };
+  }
 
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [doSync]);
+  let smsHandle: any = null;
+  let notifHandle: any = null;
+  let shareHandle: any = null;
+  let isCancelled = false;
 
-  // Real-time automatic SMS, UPI Push Notification & Invisible Receipt Share listeners
-  useEffect(() => {
-    let smsHandle: any = null;
-    let notifHandle: any = null;
-    let shareHandle: any = null;
-    let isCancelled = false;
-    const handledShareHashes = new Set<string>();
+  const initialReceiptTimer = setTimeout(() => {
+    if (!isCancelled) {
+      enqueueSerializedShareDrain();
+    }
+  }, 350);
 
-    const processSharedReceipt = async (payload: any) => {
-      if (isCancelled || !payload || !isAuthenticated()) return;
-      const shareKey = String(payload.shareHash || '');
-      if (shareKey && handledShareHashes.has(shareKey)) return;
-      if (shareKey) handledShareHashes.add(shareKey);
+  const initialSyncTimer = setTimeout(() => {
+    if (!isCancelled && typeof window !== 'undefined' && localStorage.getItem('lumina_sms_disclosure_seen') === 'true') {
+      runGlobalSync(false);
+    }
+  }, 1100);
 
-      const parsed = parseUpiReceiptText(
-        payload.ocrText || '',
-        payload.sharedText || '',
-        payload.timestamp || Date.now()
-      );
+  const interval = setInterval(() => {
+    if (!isCancelled && typeof window !== 'undefined' && localStorage.getItem('lumina_sms_disclosure_seen') === 'true') {
+      runGlobalSync(false);
+    }
+  }, 15 * 60 * 1000);
 
-      if (!parsed) {
-        // Only open quick-add UI if user is actually viewing Lumina (never hijack backgrounded UPI app)
-        if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-          toast('Could not read receipt amount — tap quick amount chip to log.');
-          window.dispatchEvent(new CustomEvent('lumina_open_add_expense'));
-        }
-        return;
-      }
+  const handleVisibility = () => {
+    if (isCancelled || document.visibilityState !== 'visible') return;
+    enqueueSerializedShareDrain();
+    if (typeof window !== 'undefined' && localStorage.getItem('lumina_sms_disclosure_seen') === 'true') {
+      runGlobalSync(false);
+    }
+  };
+  document.addEventListener('visibilitychange', handleVisibility);
 
-      if (parsed.status === 'failed') {
-        if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-          soundFX.playSoftThud();
-          toast.error('Shared receipt shows a failed payment — not logged.');
-        }
-        return;
-      }
-
-      try {
-        const { transaction, deduplicated } = await createOrDeduplicateTransaction({
-          date: parsed.date,
-          merchant: parsed.merchant || 'UPI Payment',
-          amount: parsed.amount!,
-          type: parsed.type,
-          source: 'receipt_share',
-          sms_hash: parsed.receiptHash,
-          utr: parsed.utr,
+  (async () => {
+    try {
+      const { Capacitor, registerPlugin } = await import('@capacitor/core');
+      if (Capacitor.isNativePlatform()) {
+        const NativeSms = registerPlugin<any>('NativeSms');
+        smsHandle = await NativeSms.addListener('smsReceived', () => {
+          if (!isCancelled) runGlobalSync(false);
         });
 
-        // Show in-app confirmation only when Lumina is visible (ShareReceiverActivity already showed Toast over GPay/PhonePe)
-        if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-          if (deduplicated) {
-            soundFX.playCoin();
-            toast.success(
-              `Already tracked ₹${transaction.amount.toLocaleString('en-IN')} (${transaction.merchant_clean || 'UPI'}) — skipped duplicate`,
-              { duration: 3500 }
-            );
-          } else {
-            soundFX.playChaChing();
-            toast.success(
-              `⚡ Logged ₹${transaction.amount.toLocaleString('en-IN')} ${transaction.type === 'credit' ? 'from' : 'to'} ${transaction.merchant_clean || 'UPI'}`,
-              { duration: 4000 }
-            );
+        const NativeNotification = registerPlugin<any>('NativeNotification');
+        notifHandle = await NativeNotification.addListener('upiNotificationReceived', () => {
+          if (!isCancelled) runGlobalSync(false);
+        });
+
+        const NativeReceiptShare = registerPlugin<any>('NativeReceiptShare');
+        shareHandle = await NativeReceiptShare.addListener('receiptShared', async (payload: any) => {
+          if (!isCancelled) {
+            await enqueueSerializedShareDrain(payload);
           }
-        }
-        if (onSyncComplete) onSyncComplete(1);
-      } catch (err) {
-        console.warn('Receipt share logging failed:', err);
+        });
+
+        await enqueueSerializedShareDrain();
       }
-    };
+    } catch (err) {
+      console.warn('Real-time auto-tracking listener setup:', err);
+    }
+  })();
 
-    const drainPendingReceiptQueue = async () => {
-      try {
-        const list = await readPendingReceipts();
-        for (const item of list) {
-          await processSharedReceipt(item);
-        }
-      } catch {}
-    };
+  return () => {
+    globalBridgeRefCount = Math.max(0, globalBridgeRefCount - 1);
+    if (globalBridgeRefCount > 0) return;
+    isCancelled = true;
+    clearTimeout(initialReceiptTimer);
+    clearTimeout(initialSyncTimer);
+    clearInterval(interval);
+    document.removeEventListener('visibilitychange', handleVisibility);
+    if (smsHandle && typeof smsHandle.remove === 'function') smsHandle.remove();
+    if (notifHandle && typeof notifHandle.remove === 'function') notifHandle.remove();
+    if (shareHandle && typeof shareHandle.remove === 'function') shareHandle.remove();
+  };
+}
 
-    const onVisCheckShare = () => {
-      if (document.visibilityState === 'visible') {
-        drainPendingReceiptQueue();
-      }
-    };
-    document.addEventListener('visibilitychange', onVisCheckShare);
-
-    (async () => {
-      try {
-        const { Capacitor, registerPlugin } = await import('@capacitor/core');
-        if (Capacitor.isNativePlatform()) {
-          const NativeSms = registerPlugin<any>('NativeSms');
-          smsHandle = await NativeSms.addListener('smsReceived', () => {
-            if (!isCancelled) {
-              doSync(false);
-            }
-          });
-
-          const NativeNotification = registerPlugin<any>('NativeNotification');
-          notifHandle = await NativeNotification.addListener('upiNotificationReceived', () => {
-            if (!isCancelled) {
-              doSync(false);
-            }
-          });
-
-          const NativeReceiptShare = registerPlugin<any>('NativeReceiptShare');
-          shareHandle = await NativeReceiptShare.addListener('receiptShared', async (payload: any) => {
-            await processSharedReceipt(payload);
-            // Clear buffered copy so visibility listener does not re-drain it
-            try {
-              await NativeReceiptShare.drainPendingReceipts();
-            } catch {}
-          });
-
-          // Drain any share payloads buffered while the app was completely closed
-          await drainPendingReceiptQueue();
-        }
-      } catch (err) {
-        console.warn('Real-time auto-tracking listener setup:', err);
-      }
-    })();
-
+export function useSMSSync(onSyncComplete?: (count: number) => void) {
+  useEffect(() => {
+    if (!onSyncComplete) return;
+    syncListeners.add(onSyncComplete);
     return () => {
-      isCancelled = true;
-      document.removeEventListener('visibilitychange', onVisCheckShare);
-      if (smsHandle && typeof smsHandle.remove === 'function') smsHandle.remove();
-      if (notifHandle && typeof notifHandle.remove === 'function') notifHandle.remove();
-      if (shareHandle && typeof shareHandle.remove === 'function') shareHandle.remove();
+      syncListeners.delete(onSyncComplete);
     };
-  }, [doSync, onSyncComplete]);
+  }, [onSyncComplete]);
 
   // Enable READ_SMS permission on fresh install without backfilling past SMS transactions
   const enableSMSPermission = useCallback(async (): Promise<boolean> => {
@@ -822,7 +801,7 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
   }, []);
 
   return {
-    syncNow: (isManual: boolean = true) => doSync(isManual),
+    syncNow: (isManual: boolean = true) => runGlobalSync(isManual),
     enableSMSPermission,
   };
 }

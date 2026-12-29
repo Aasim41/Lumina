@@ -51,10 +51,12 @@ function hashReceipt(seed: string): string {
 }
 
 function parseReceiptAmount(lines: string[], fullText: string): number | null {
-  // 1. Explicit currency symbol anywhere in text (skip balance/limit/cashback offers)
+  // 1. Explicit currency symbol anywhere in text (skip balance/limit/cashback/phone/UTR noise)
   const sanitized = fullText
     .replace(/(?:avl\.?|available|closing|updated)\s*(?:a\/c\s*)?bal(?:ance)?[:\s-]*(?:rs\.?|inr\.?|₹)?\s*[0-9,]+(?:\.[0-9]{1,2})?/gi, ' ')
-    .replace(/\b(?:win|upto|up\s*to|cashback)\s*(?:₹|rs\.?)?\s*[0-9,]+/gi, ' ');
+    .replace(/\b(?:win|upto|up\s*to|cashback)\s*(?:₹|rs\.?)?\s*[0-9,]+/gi, ' ')
+    .replace(/(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}/g, ' ')
+    .replace(/\b\d{1,2}:\d{2}\s*(?:am|pm)?\b/gi, ' ');
 
   for (const pat of CURRENCY_AMOUNT_PATTERNS) {
     const m = sanitized.match(pat);
@@ -66,21 +68,32 @@ function parseReceiptAmount(lines: string[], fullText: string): number | null {
     }
   }
 
-  // 2. Fallback for ML Kit Latin OCR dropping or misreading ₹ as ? on the hero amount line
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].trim();
-    const standalone = line.match(/^[₹?*•]?\s*([0-9]{1,6}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?)$/);
-    if (!standalone) continue;
-    const rawNum = standalone[1].replace(/,/g, '');
-    // Reject 4-digit years or likely account tails unless preceded by a Pay/Completed context
+  const hasReceiptContext = /\b(?:upi|completed|paid|payment|successful|phonepe|google\s*pay|gpay|paytm|bhim|utr|transaction\s*id|sent|received|debited|credited)\b|@/i.test(fullText);
+
+  // 2. Fallback for ML Kit Latin OCR dropping or misreading ₹ as ?, F, T, t, z on hero amount line
+  const sanitizedLines = sanitized
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(Boolean);
+
+  for (let i = 0; i < sanitizedLines.length; i++) {
+    const line = sanitizedLines[i];
+    const misread = line.match(/^[₹?*•]\s*([0-9]{1,6}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?)$/);
+    const glyphMisread = hasReceiptContext
+      ? line.match(/^[FfTtZz]\s*([0-9]{1,6}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?)$/)
+      : null;
+    const standalone = line.match(/^([0-9]{1,6}(?:,[0-9]{2,3})*(?:\.[0-9]{1,2})?)$/);
+
+    const rawMatch = misread || glyphMisread || standalone;
+    if (!rawMatch) continue;
+    const rawNum = rawMatch[1].replace(/,/g, '');
     const val = parseFloat(rawNum);
     if (isNaN(val) || val <= 0 || val >= 500000) continue;
     if (/^\d{4}$/.test(rawNum) && val >= 2020 && val <= 2035) continue;
 
-    const prevLine = lines[i - 1] || '';
-    const nextLine = lines[i + 1] || '';
-    const nearContext = `${prevLine} ${nextLine}`;
-    if (/\b(?:paid|to|completed|successful|received|from|debited|@)\b/i.test(nearContext)) {
+    // Inspect +-3 surrounding lines OR accept hero number when receipt context is explicit
+    const windowLines = sanitizedLines.slice(Math.max(0, i - 3), Math.min(sanitizedLines.length, i + 4)).join(' ');
+    if (hasReceiptContext && (misread || glyphMisread || /\b(?:paid|to|completed|successful|received|from|debited|pay\s+again|@)\b/i.test(windowLines))) {
       return val;
     }
   }
@@ -131,12 +144,12 @@ function extractReceiptMerchant(lines: string[], fullText: string, type: 'debit'
   // 2. Explicit receipt labels (debit: Paid to / To / Payee / Beneficiary; credit: Received from / From)
   const blockHeaderPat =
     type === 'credit'
-      ? /^(?:received\s+from|from|paid\s+by)[:\s]*$/i
-      : /^(?:paid\s+to|sent\s+to|to|paying|payee(?:\s+name)?|beneficiary)[:\s]*$/i;
+      ? /^(?:received\s+from|from|paid\s+by|sender)[:\s]*$/i
+      : /^(?:paid\s+to|sent\s+to|transferred\s+to|to|paying|payee(?:\s+name)?|beneficiary|receiver|merchant)[:\s]*$/i;
   const inlineHeaderPat =
     type === 'credit'
-      ? /^(?:received\s+from|from|paid\s+by)\s*[:=-]\s*(.+)$/i
-      : /^(?:paid\s+to|sent\s+to|to|payee(?:\s+name)?|beneficiary)\s*[:=-]?\s+(.+)$/i;
+      ? /^(?:received\s+from|from|paid\s+by|sender)\s*[:=-]\s*(.+)$/i
+      : /^(?:paid\s+to|sent\s+to|transferred\s+to|to|payee(?:\s+name)?|beneficiary|receiver|merchant)\s*[:=-]?\s+(.+)$/i;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();

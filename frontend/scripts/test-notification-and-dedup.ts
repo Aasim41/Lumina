@@ -230,6 +230,32 @@ assert.strictEqual(sharedTextOnly.amount, 75);
 assert.strictEqual(sharedTextOnly.merchant, 'Priya Sharma');
 pass('Recipient personal name & headerless/banking-name GPay receipts parsed cleanly');
 
+// OCR misreads of ₹ glyph ('F20', dropped ₹ completely with phone number in between)
+const gpayMisreadGlyphOcr = `
+To Ananya Shop
+F45.50
+Completed • 30 Dec 2026
+UPI transaction ID: 901234567890
+`;
+const parsedMisread = parseUpiReceiptText(gpayMisreadGlyphOcr, '', nowTs);
+assert.ok(parsedMisread && parsedMisread.status === 'parsed', 'OCR misread F45.50 must still parse');
+assert.strictEqual(parsedMisread.amount, 45.5);
+assert.strictEqual(parsedMisread.merchant, 'Ananya Shop');
+assert.strictEqual(parsedMisread.utr, '901234567890');
+
+const gpayDroppedSymbolOcr = `
+Vikram General Store
++91 98765 43210
+20
+Pay again
+Completed • 30 Dec 2026, 2:05 AM
+`;
+const parsedDropped = parseUpiReceiptText(gpayDroppedSymbolOcr, '', nowTs);
+assert.ok(parsedDropped && parsedDropped.status === 'parsed', 'Standalone 20 without ₹ symbol must still parse');
+assert.strictEqual(parsedDropped.amount, 20);
+assert.strictEqual(parsedDropped.merchant, 'Vikram General Store');
+pass('ML Kit OCR dropped/misread ₹ glyph and multi-line receipt layouts parsed accurately');
+
 const failedReceipt = parseUpiReceiptText('Payment Failed\nPaid to Zomato\n₹300', '', nowTs);
 assert.ok(failedReceipt && failedReceipt.status === 'failed');
 pass('Failed UPI receipt rejected safely');

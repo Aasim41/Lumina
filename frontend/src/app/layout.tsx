@@ -3,6 +3,7 @@ import { Toaster } from 'react-hot-toast';
 
 import "./globals.css";
 import { GlobalBackHandler } from "@/components/GlobalBackHandler";
+import { GlobalAutoTrackBridge } from "@/components/GlobalAutoTrackBridge";
 
 export const metadata: Metadata = {
   title: "Lumina — Expense & Daily Budget Tracker",
@@ -56,6 +57,7 @@ export default function RootLayout({
       </head>
       <body className="antialiased bg-[#000000] text-foreground min-h-screen overflow-x-hidden w-full">
         <GlobalBackHandler />
+        <GlobalAutoTrackBridge />
         <main className="w-full max-w-md md:max-w-3xl lg:max-w-5xl mx-auto min-h-screen relative bg-[#000000] overflow-x-hidden">
           {children}
         </main>

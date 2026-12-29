@@ -102,47 +102,11 @@ public class SmsReceiver extends BroadcastReceiver {
     }
 
     private void sendNotification(Context context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            return;
-        }
-        NotificationManager notificationManager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
-        if (notificationManager == null) return;
-        
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(
-                CHANNEL_ID,
-                "Transaction Alerts",
-                NotificationManager.IMPORTANCE_DEFAULT
-            );
-            channel.setDescription("Alerts for new transactions detected from SMS");
-            notificationManager.createNotificationChannel(channel);
-        }
-
-        Intent openAppIntent = new Intent(context, MainActivity.class);
-        openAppIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        PendingIntent pendingIntent = PendingIntent.getActivity(
-            context, 
-            0, 
-            openAppIntent, 
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        TransactionNotificationHelper.showTransactionLogged(
+            context,
+            TransactionNotificationHelper.SMS_NOTIFICATION_ID,
+            "Transaction Tracked",
+            "A new transaction was detected from your SMS."
         );
-
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_lumina)
-                .setLargeIcon(BitmapFactory.decodeResource(context.getResources(), R.mipmap.ic_launcher))
-                .setColor(0xFF10B981)
-                .setContentTitle("Transaction Tracked")
-                .setContentText("A new transaction was detected from your SMS.")
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                .setContentIntent(pendingIntent)
-                .setAutoCancel(true);
-
-        // Deterministic ID so multiple transactions update smoothly rather than stacking duplicate banners
-        try {
-            notificationManager.notify(TRANSACTION_NOTIFICATION_ID, builder.build());
-        } catch (SecurityException ignored) {
-            // Ignore if POST_NOTIFICATIONS is revoked at runtime
-        }
     }
 }
