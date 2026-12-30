@@ -88,9 +88,14 @@ export function HeroSpotlightBanner({
 
   const handleDragEnd = (_: any, info: PanInfo) => {
     setIsPaused(false);
-    setTimeout(() => {
+    const draggedDist = Math.abs(info.offset.x);
+    if (draggedDist > 12) {
+      setTimeout(() => {
+        isDraggingRef.current = false;
+      }, 120);
+    } else {
       isDraggingRef.current = false;
-    }, 100);
+    }
 
     if (info.offset.x < -40 || info.velocity.x < -200) {
       paginate(1);
@@ -122,21 +127,27 @@ export function HeroSpotlightBanner({
             drag={availableSlides.length > 1 ? 'x' : false}
             dragConstraints={{ left: 0, right: 0 }}
             dragElastic={0.25}
-            onDragStart={() => {
-              isDraggingRef.current = true;
+            onDragStart={(_, info) => {
+              isDraggingRef.current = Math.abs(info?.offset?.x || 0) > 10;
               setIsPaused(true);
+            }}
+            onDrag={(_, info) => {
+              if (Math.abs(info.offset.x) > 10) {
+                isDraggingRef.current = true;
+              }
             }}
             onDragEnd={handleDragEnd}
             className="w-full"
           >
             {activeSlide === 'wrap' && (
-              <div
+              <button
+                type="button"
                 onClick={() => {
                   if (!isDraggingRef.current) {
                     appNavigate('/wrap-up');
                   }
                 }}
-                className="w-full bg-[#111114] border border-purple-500/35 p-3.5 rounded-2xl flex items-center justify-between cursor-pointer hover:border-purple-400/50 transition-colors active:scale-[0.99] min-h-[68px]"
+                className="w-full text-left bg-[#111114] border border-purple-500/35 p-3.5 rounded-2xl flex items-center justify-between cursor-pointer hover:border-purple-400/50 transition-colors active:scale-[0.99] min-h-[68px]"
               >
                 <div className="flex items-center gap-3 min-w-0 pointer-events-none">
                   <div className="w-9 h-9 rounded-xl bg-purple-500/15 flex items-center justify-center shrink-0">
@@ -157,7 +168,7 @@ export function HeroSpotlightBanner({
                   </div>
                 </div>
                 <ArrowRight className="w-4 h-4 text-purple-400 shrink-0 ml-2 pointer-events-none" />
-              </div>
+              </button>
             )}
 
             {activeSlide === 'streak' && (

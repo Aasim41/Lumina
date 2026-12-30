@@ -722,17 +722,72 @@ export async function generateRoast(user: DBUser, data: { amount: number, catego
   return { message: template + context };
 }
 
-// 9. computeWrapUp
-export async function computeWrapUp() {
-  const allTransactions = await db.transactions.toArray();
-  const todayDate = new Date();
-  const todayStr = todayISO();
-  const firstOfThisMonthStr = toLocalDateStr(new Date(todayDate.getFullYear(), todayDate.getMonth(), 1));
-  const firstOfLastMonthStr = toLocalDateStr(new Date(todayDate.getFullYear(), todayDate.getMonth() - 1, 1));
-  const excludeCats = ['Savings', 'SecretVault', 'SecretVault_Processed'];
+export function getWrapUpWindow(referenceDate?: Date) {
+  const today = referenceDate ? new Date(referenceDate) : new Date();
+  const day = today.getDate();
+  const daysInCurrentMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  const daysRemaining = daysInCurrentMonth - day;
+  const isAvailable = daysRemaining <= 2 || day <= 2;
 
-  const thisMonthExpenses = allTransactions.filter(t => t.date >= firstOfThisMonthStr && t.date <= todayStr && !excludeCats.includes(t.category) && !isCreditTransaction(t));
-  const lastMonthExpenses = allTransactions.filter(t => t.date >= firstOfLastMonthStr && t.date < firstOfThisMonthStr && !excludeCats.includes(t.category) && !isCreditTransaction(t));
+  // On days 1-2 of a new month, Wrap-Up summarizes the just-completed previous month
+  const isPreviousMonth = day <= 2;
+  const targetStart = isPreviousMonth
+    ? new Date(today.getFullYear(), today.getMonth() - 1, 1)
+    : new Date(today.getFullYear(), today.getMonth(), 1);
+  const daysInTargetMonth = new Date(targetStart.getFullYear(), targetStart.getMonth() + 1, 0).getDate();
+  const targetEnd = isPreviousMonth
+    ? new Date(targetStart.getFullYear(), targetStart.getMonth(), daysInTargetMonth)
+    : new Date(today.getFullYear(), today.getMonth(), day);
+
+  const prevStart = new Date(targetStart.getFullYear(), targetStart.getMonth() - 1, 1);
+  const daysInPrevMonth = new Date(prevStart.getFullYear(), prevStart.getMonth() + 1, 0).getDate();
+  const prevEnd = new Date(prevStart.getFullYear(), prevStart.getMonth(), daysInPrevMonth);
+
+  return {
+    isAvailable,
+    isPreviousMonth,
+    targetDate: targetStart,
+    monthName: targetStart.toLocaleString('en-US', { month: 'long' }),
+    periodStartStr: toLocalDateStr(targetStart),
+    periodEndStr: toLocalDateStr(targetEnd),
+    prevStartStr: toLocalDateStr(prevStart),
+    prevEndStr: toLocalDateStr(prevEnd),
+    totalDaysTracked: isPreviousMonth ? daysInTargetMonth : day,
+    daysRemaining,
+  };
+}
+
+// 9. computeWrapUp
+export async function computeWrapUp(transactions?: DBTransaction[], referenceDate?: Date) {
+  const allTransactions = transactions ?? (await db.transactions.toArray());
+  const windowInfo = getWrapUpWindow(referenceDate);
+
+  const isCountedTx = (t: DBTransaction) =>
+    t.status !== 'cancelled' && t.status !== 'pending';
+
+  const thisMonthExpenses: DBTransaction[] = [];
+  const lastMonthExpenses: DBTransaction[] = [];
+  const thisMonthCredits: DBTransaction[] = [];
+  const spendDates = new Set<string>();
+
+  for (const t of allTransactions) {
+    if (!isCountedTx(t)) continue;
+    const dateKey = normalizeDateKey(t.date);
+    if (!dateKey) continue;
+
+    if (dateKey >= windowInfo.periodStartStr && dateKey <= windowInfo.periodEndStr) {
+      if (isCreditTransaction(t)) {
+        thisMonthCredits.push(t);
+      } else if (!EXCLUDED_CATEGORY_SET.has(t.category)) {
+        thisMonthExpenses.push(t);
+        spendDates.add(dateKey);
+      }
+    } else if (dateKey >= windowInfo.prevStartStr && dateKey <= windowInfo.prevEndStr) {
+      if (!isCreditTransaction(t) && !EXCLUDED_CATEGORY_SET.has(t.category)) {
+        lastMonthExpenses.push(t);
+      }
+    }
+  }
 
   const total_spent = sumAmounts(thisMonthExpenses);
   const total_last_month = sumAmounts(lastMonthExpenses);
@@ -741,13 +796,13 @@ export async function computeWrapUp() {
   let biggest_splurge_merchant = '';
   let biggest_splurge_amount = 0;
 
-  thisMonthExpenses.forEach(t => {
+  for (const t of thisMonthExpenses) {
     categoryTotals[t.category] = (categoryTotals[t.category] || 0) + toPaise(t.amount);
-    if (t.amount > biggest_splurge_amount) {
-      biggest_splurge_amount = t.amount;
-      biggest_splurge_merchant = t.merchant_clean || 'Unknown';
+    if (Number(t.amount) > biggest_splurge_amount) {
+      biggest_splurge_amount = Number(t.amount) || 0;
+      biggest_splurge_merchant = t.merchant_clean || t.merchant_raw || 'Unknown';
     }
-  });
+  }
 
   let top_category = '';
   let top_category_paise = 0;
@@ -762,26 +817,22 @@ export async function computeWrapUp() {
 
   // Compute merchant frequency
   const merchantCounts: Record<string, { count: number; paise: number }> = {};
-  thisMonthExpenses.forEach(t => {
-    const name = t.merchant_clean || 'Store';
+  for (const t of thisMonthExpenses) {
+    const name = t.merchant_clean || t.merchant_raw || 'Store';
     if (!merchantCounts[name]) merchantCounts[name] = { count: 0, paise: 0 };
     merchantCounts[name].count += 1;
     merchantCounts[name].paise += toPaise(t.amount);
-  });
-  const sortedMerchants = Object.entries(merchantCounts).sort(([, a], [, b]) => b.count - a.count);
+  }
+  const sortedMerchants = Object.entries(merchantCounts).sort(([, a], [, b]) => b.count - a.count || b.paise - a.paise);
   const top_merchant = sortedMerchants.length > 0
     ? { name: sortedMerchants[0][0], count: sortedMerchants[0][1].count, amount: fromPaise(sortedMerchants[0][1].paise) }
     : { name: 'Stores', count: 0, amount: 0 };
 
-  // Calculate No-Spend Days this month
-  const spendDates = new Set(thisMonthExpenses.map(t => t.date));
-  const currentDay = todayDate.getDate();
-  const no_spend_days = Math.max(0, currentDay - spendDates.size);
+  // Calculate No-Spend Days across the tracked window
+  const no_spend_days = Math.max(0, windowInfo.totalDaysTracked - spendDates.size);
 
   // Calculate Income
-  const thisMonthIncome = sumAmounts(
-    allTransactions.filter(t => t.date >= firstOfThisMonthStr && t.date <= todayStr && isCreditTransaction(t))
-  );
+  const thisMonthIncome = sumAmounts(thisMonthCredits);
 
   const net_savings = fromPaise(toPaise(thisMonthIncome) - toPaise(total_spent));
   const savings_vs_last_month = fromPaise(toPaise(total_last_month) - toPaise(total_spent));
@@ -826,7 +877,8 @@ export async function computeWrapUp() {
   }
 
   return {
-    month: todayDate.toLocaleString('default', { month: 'long' }),
+    month: windowInfo.monthName,
+    transaction_count: thisMonthExpenses.length,
     total_spent,
     total_income: thisMonthIncome,
     net_savings,

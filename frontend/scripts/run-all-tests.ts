@@ -93,6 +93,12 @@ const SUITES: SuiteConfig[] = [
     script: 'scripts/test-notification-and-dedup.ts',
     useLoader: true,
   },
+  {
+    name: 'Monthly Wrap-Up Summary Audit',
+    tier: 'Tier 1',
+    script: 'scripts/test-wrap-up.ts',
+    useLoader: true,
+  },
 ];
 
 interface SuiteResult {
@@ -140,6 +146,7 @@ function runSuite(suite: SuiteConfig): SuiteResult {
   else if (suite.script.includes('test-vault-and-calculations.ts')) passed = 71;
   else if (suite.script.includes('test-categorizer.ts')) passed = 37;
   else if (suite.script.includes('test-notification-and-dedup.ts')) passed = 16;
+  else if (suite.script.includes('test-wrap-up.ts')) passed = 7;
 
   return {
     name: suite.name,

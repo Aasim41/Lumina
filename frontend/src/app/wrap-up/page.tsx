@@ -1,42 +1,91 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  X, ChevronLeft, ChevronRight, Trophy, ArrowDownLeft, ArrowUpRight,
-  Sparkles, Share2, Flame, Heart, Store, ShieldCheck
+  X, Trophy, ArrowDownLeft, ArrowUpRight,
+  Sparkles, Share2, Flame, RefreshCw
 } from 'lucide-react';
 import { getWrapUp } from '@/lib/api';
-import { formatCurrency, appNavigate, appBack } from '@/lib/utils';
+import { getWrapUpWindow } from '@/lib/analytics';
+import { formatCurrency, appBack } from '@/lib/utils';
 import { useHorizontalSwipe } from '@/hooks/useHorizontalSwipe';
-import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 
+const SLIDE_COUNT = 6;
+
 export default function WrapUpPage() {
-  const router = useRouter();
   const [data, setData] = useState<any>(null);
   const [currentSlide, setCurrentSlide] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [mounted, setMounted] = useState(false);
 
-  useEffect(() => {
-    getWrapUp()
-      .then(res => {
+  const loadWrapUp = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    let settled = false;
+    const timeoutId = setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        setLoadError('Loading your monthly summary timed out.');
+        setLoading(false);
+      }
+    }, 6000);
+
+    try {
+      const res = await getWrapUp();
+      if (!settled) {
+        settled = true;
+        clearTimeout(timeoutId);
         setData(res);
         setLoading(false);
-      })
-      .catch(err => {
-        console.error('Failed to load wrap up:', err);
+      }
+    } catch (err) {
+      console.error('Failed to load wrap up:', err);
+      if (!settled) {
+        settled = true;
+        clearTimeout(timeoutId);
+        setLoadError('Unable to load your monthly summary right now.');
         setLoading(false);
-      });
+      }
+    }
   }, []);
 
-  const isWindowOpen = (() => {
-    const today = new Date();
-    const day = today.getDate();
-    const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-    const daysRemaining = daysInMonth - day;
-    return daysRemaining <= 2 || day <= 2;
-  })();
+  useEffect(() => {
+    setMounted(true);
+    loadWrapUp();
+  }, [loadWrapUp]);
+
+  const isWindowOpen = useMemo(() => {
+    if (!mounted) return true;
+    return getWrapUpWindow().isAvailable;
+  }, [mounted]);
+
+  const nextSlide = useCallback(() => {
+    setCurrentSlide(c => {
+      if (c < SLIDE_COUNT - 1) return c + 1;
+      appBack('/');
+      return c;
+    });
+  }, []);
+
+  const prevSlide = useCallback(() => {
+    setCurrentSlide(c => (c > 0 ? c - 1 : 0));
+  }, []);
+
+  const slideSwipe = useHorizontalSwipe({
+    onSwipeLeft: nextSlide,
+    onSwipeRight: prevSlide,
+  });
+
+  if (!mounted || loading) {
+    return (
+      <div className="min-h-screen bg-[#061813] flex items-center justify-center">
+        <div className="w-10 h-10 border-4 border-emerald-400 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   if (!isWindowOpen) {
     return (
@@ -60,30 +109,37 @@ export default function WrapUpPage() {
     );
   }
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#061813] flex items-center justify-center">
-        <div className="w-10 h-10 border-4 border-emerald-400 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
-
-  if (!data) {
+  if (loadError || !data) {
     return (
       <div className="min-h-screen bg-[#061813] flex items-center justify-center p-6 text-center">
-        <div>
-          <h2 className="text-xl font-bold text-white mb-2">Wrap-Up Unavailable</h2>
-          <p className="text-text-secondary mb-6">We don't have enough data to generate your story yet.</p>
-          <button onClick={() => appBack('/')} className="px-6 py-2.5 bg-white/10 text-white rounded-full">
-            Go Back
-          </button>
+        <div className="max-w-xs space-y-4">
+          <h2 className="text-xl font-bold text-white">Wrap-Up Unavailable</h2>
+          <p className="text-text-secondary text-sm">
+            {loadError || "We don't have enough data to generate your story yet."}
+          </p>
+          <div className="flex items-center justify-center gap-3 pt-2">
+            <button
+              onClick={loadWrapUp}
+              className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-black font-semibold rounded-full inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4" /> Retry
+            </button>
+            <button
+              onClick={() => appBack('/')}
+              className="px-5 py-2.5 bg-white/10 hover:bg-white/15 text-white rounded-full cursor-pointer"
+            >
+              Go Back
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
-  const handleShare = async () => {
-    const text = `🎉 My ${data.month} Financial Wrapped on Lumina!\n\n💸 Total Spent: ₹${data.total_spent.toLocaleString('en-IN')}\n🛍️ Top Category: ${data.top_category}\n🔥 No-Spend Days: ${data.no_spend_days} days\n🎖️ My Money Archetype: ${data.archetype?.title || 'The Balanced Strategist'}\n\nTrack your money smarter with Lumina!`;
+  const handleShare = async (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    const spentVal = Number(data.total_spent || 0);
+    const text = `🎉 My ${data.month} Financial Wrapped on Lumina!\n\n💸 Total Spent: ₹${spentVal.toLocaleString('en-IN')}\n🛍️ Top Category: ${data.top_category || 'Smart Budgeting'}\n🔥 No-Spend Days: ${data.no_spend_days || 0} days\n🎖️ My Money Archetype: ${data.archetype?.title || 'The Balanced Strategist'}\n\nTrack your money smarter with Lumina!`;
 
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
@@ -92,10 +148,10 @@ export default function WrapUpPage() {
           text,
         });
         toast.success('Shared successfully!');
-      } catch (e) {
-        // User cancelled or share failed
+      } catch (err) {
+        // User cancelled or share unavailable
       }
-    } else {
+    } else if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text);
       toast.success('Story summary copied to clipboard! Share on WhatsApp / Instagram.');
     }
@@ -253,7 +309,7 @@ export default function WrapUpPage() {
 
           <button
             onClick={handleShare}
-            className="w-full max-w-xs py-3.5 bg-gradient-to-r from-emerald-400 to-cyan-400 text-black font-bold text-sm rounded-2xl flex items-center justify-center gap-2 shadow-lg hover:opacity-90 active:scale-95 transition-all"
+            className="relative z-30 pointer-events-auto w-full max-w-xs py-3.5 bg-gradient-to-r from-emerald-400 to-cyan-400 text-black font-bold text-sm rounded-2xl flex items-center justify-center gap-2 shadow-lg hover:opacity-90 active:scale-95 transition-all cursor-pointer"
           >
             <Share2 className="w-4 h-4" /> Share My Story
           </button>
@@ -261,23 +317,6 @@ export default function WrapUpPage() {
       ),
     },
   ];
-
-  const nextSlide = () => {
-    if (currentSlide < slides.length - 1) {
-      setCurrentSlide(c => c + 1);
-    } else {
-      appBack('/');
-    }
-  };
-
-  const prevSlide = () => {
-    if (currentSlide > 0) setCurrentSlide(c => c - 1);
-  };
-
-  const slideSwipe = useHorizontalSwipe({
-    onSwipeLeft: nextSlide,
-    onSwipeRight: prevSlide,
-  });
 
   return (
     <div
@@ -296,14 +335,14 @@ export default function WrapUpPage() {
               className="h-full bg-white"
               initial={{ width: idx < currentSlide ? '100%' : '0%' }}
               animate={{
-                width: idx === currentSlide ? '100%' : idx < currentSlide ? '100%' : '0%',
+                width: idx <= currentSlide ? '100%' : '0%',
               }}
               transition={{
-                duration: idx === currentSlide ? 6 : 0.3,
+                duration: idx === currentSlide && idx < slides.length - 1 ? 6 : 0.3,
                 ease: 'linear',
               }}
               onAnimationComplete={() => {
-                if (idx === currentSlide) nextSlide();
+                if (idx === currentSlide && idx < slides.length - 1) nextSlide();
               }}
             />
           </div>
@@ -313,7 +352,7 @@ export default function WrapUpPage() {
       {/* Close Button */}
       <button
         onClick={() => appBack('/')}
-        className="absolute z-20 p-2 bg-black/40 hover:bg-black/60 rounded-full text-white/70 hover:text-white transition-colors cursor-pointer"
+        className="absolute z-30 p-2 bg-black/40 hover:bg-black/60 rounded-full text-white/70 hover:text-white transition-colors cursor-pointer"
         style={{ top: 'calc(env(safe-area-inset-top, 20px) + 24px)', right: '16px' }}
       >
         <X className="w-5 h-5" />
@@ -326,7 +365,7 @@ export default function WrapUpPage() {
       </div>
 
       {/* Slide Content */}
-      <div className="relative z-0 h-full flex flex-col justify-center">
+      <div className="relative z-20 pointer-events-none h-full flex flex-col justify-center">
         <AnimatePresence mode="wait">
           <motion.div
             key={currentSlide}

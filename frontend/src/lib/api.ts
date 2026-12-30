@@ -627,7 +627,18 @@ export const getRoast = async (data: { amount: number; category: string; merchan
 // ── Wrap Up ───────────────────────────────────────────────────────
 
 export const getWrapUp = async () => {
-  return computeWrapUp();
+  const txns = await getCachedTransactions();
+  let scopedTxns = txns;
+  try {
+    const u = await getLocalUser();
+    if (u?.id) {
+      const userTxns = txns.filter(t => !t.user_id || t.user_id === u.id);
+      if (userTxns.length > 0 || txns.some(t => t.user_id)) {
+        scopedTxns = userTxns;
+      }
+    }
+  } catch {}
+  return computeWrapUp(scopedTxns);
 };
 
 // ── Export ─────────────────────────────────────────────────────────

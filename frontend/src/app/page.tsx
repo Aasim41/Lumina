@@ -23,7 +23,7 @@ import { LuminaLogo } from '@/components/LuminaLogo';
 import { GoalIcon } from '@/components/GoalIcon';
 import { Calendar, Trash2, Award, Plus, Rocket, Trophy, TrendingUp, Activity, Target, PiggyBank, Flame, RefreshCw, X, Settings, AlertTriangle, Bell, ArrowRight, Lock, MoreVertical, LogOut, Wallet, ChevronDown } from 'lucide-react';
 import { deleteSubscription, createSubscription, getTransactions, getAlerts, getGoals, updateUserProfile, autoDeductStealth } from '@/lib/api';
-import { getBudgetCycle } from '@/lib/analytics';
+import { getBudgetCycle, getWrapUpWindow } from '@/lib/analytics';
 import { detectRecurringSubscriptions, dismissSubscription, type DetectedSubscription } from '@/lib/subscriptionDetector';
 import { soundFX } from '@/lib/soundFx';
 import { App as CapApp } from '@capacitor/app';
@@ -366,20 +366,7 @@ export default function Dashboard() {
   }, [isSMSDisclosureOpen, isSettingsOpen, isSaveModalOpen, isSubModalOpen, isHeaderMenuOpen, unlockedBadge]);
 
   // Month Wrap automatically appears 2 days before the month ends (and up to the 2nd of next month)
-  const wrapWindowInfo = useMemo(() => {
-    const today = new Date();
-    const day = today.getDate();
-    const daysInMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
-    const daysRemaining = daysInMonth - day;
-    // Exactly 2 days before the month ends through the 2nd of the next month
-    const isAvailable = daysRemaining <= 2 || day <= 2;
-    let targetDate = today;
-    if (day <= 2) {
-      targetDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-    }
-    const monthName = targetDate.toLocaleString('default', { month: 'long' });
-    return { isAvailable, monthName, daysRemaining };
-  }, []);
+  const wrapWindowInfo = useMemo(() => getWrapUpWindow(), []);
 
   const handlePersonaChange = async (persona: string) => {
     setPersonaLoading(true);
