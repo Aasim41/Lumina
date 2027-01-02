@@ -1,18 +1,29 @@
 'use client';
 
-import { motion, AnimatePresence } from 'framer-motion';
+import { useState } from 'react';
+import { motion } from 'framer-motion';
 import { Shield, BellRing, CheckCircle2, Lock, ArrowRight } from 'lucide-react';
-import { Button } from './ui/Button';
 
 interface SMSDisclosureModalProps {
   isOpen: boolean;
-  onAccept: () => void;
-  onEnableNotifications?: () => void;
+  onAccept: () => Promise<void> | void;
   onDecline: () => void;
 }
 
-export function SMSDisclosureModal({ isOpen, onAccept, onEnableNotifications, onDecline }: SMSDisclosureModalProps) {
+export function SMSDisclosureModal({ isOpen, onAccept, onDecline }: SMSDisclosureModalProps) {
+  const [requesting, setRequesting] = useState(false);
+
   if (!isOpen) return null;
+
+  const handleContinue = async () => {
+    if (requesting) return;
+    setRequesting(true);
+    try {
+      await onAccept();
+    } finally {
+      setRequesting(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80">
@@ -34,68 +45,58 @@ export function SMSDisclosureModal({ isOpen, onAccept, onEnableNotifications, on
           </div>
         </div>
 
-        {/* Title */}
+        {/* Title & Single Direct Message */}
         <div className="text-center mb-4">
-          <h3 className="font-display font-bold text-lg text-white mb-1">
-            Auto-Track UPI &amp; Bank Alerts
+          <h3 className="font-display font-bold text-lg text-white mb-1.5">
+            Allow Permissions to Continue
           </h3>
-          <p className="text-xs text-slate-400">
-            Auto-tracking from UPI payments and bank alerts on-device
+          <p className="text-xs text-slate-300 leading-relaxed">
+            Please allow all upcoming permissions as they are necessary for automatic UPI &amp; bank tracking, instant expense notifications, and QR payments.
           </p>
         </div>
 
-        {/* Google Play Required Prominent Disclosure */}
-        <div className="space-y-3 mb-5 bg-[#18181C] border border-white/[0.06] p-4 rounded-2xl text-xs text-slate-300 leading-relaxed">
-          <p>
-            To log expenses automatically (including small UPI payments under ₹500), Lumina reads push notifications strictly from PhonePe, GPay, Paytm, and banking apps, with optional bank SMS fallback.
-          </p>
-
-          <div className="space-y-2 pt-1">
-            <div className="flex items-start gap-2 text-zinc-200">
-              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-zinc-300" />
-              <span><strong>Stays on your phone:</strong> All alerts are parsed locally and duplicates are merged automatically.</span>
-            </div>
-            <div className="flex items-start gap-2 text-slate-300">
-              <Lock className="w-4 h-4 shrink-0 mt-0.5 text-sky-400" />
-              <span><strong>Private:</strong> Personal chats and OTPs are ignored and <strong>never uploaded</strong> or shared.</span>
-            </div>
+        {/* Google Play Prominent Disclosure */}
+        <div className="space-y-2.5 mb-5 bg-[#18181C] border border-white/[0.06] p-4 rounded-2xl text-xs text-slate-300 leading-relaxed">
+          <div className="flex items-start gap-2 text-zinc-200">
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+            <span><strong>Auto UPI, Bank SMS &amp; Alerts:</strong> Reads payment alerts from PhonePe, GPay, Paytm &amp; banks locally, plus shows instant confirmation alerts.</span>
+          </div>
+          <div className="flex items-start gap-2 text-zinc-200">
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-400" />
+            <span><strong>QR Camera:</strong> Used strictly when scanning UPI QR codes to pay and log expenses.</span>
+          </div>
+          <div className="flex items-start gap-2 text-slate-300">
+            <Lock className="w-4 h-4 shrink-0 mt-0.5 text-sky-400" />
+            <span><strong>100% On-Device:</strong> Personal chats and OTPs are ignored and <strong>never uploaded</strong> or shared.</span>
           </div>
         </div>
 
-        {/* Action Buttons */}
-        <div className="space-y-2.5">
-          {onEnableNotifications && (
-            <button
-              onClick={onEnableNotifications}
-              className="btn-12 w-full py-3.5 px-4 text-xs"
-            >
-              <span className="inline-flex items-center gap-2">
-                <span>Enable UPI &amp; Bank Notifications</span>
-                <ArrowRight className="w-4 h-4" />
-              </span>
-            </button>
-          )}
-
+        {/* Single Automatic Permission Flow Trigger */}
+        <div className="space-y-2 text-center">
           <button
-            onClick={onAccept}
-            className="btn-12 w-full py-3 px-4 text-xs border-white/60"
+            type="button"
+            disabled={requesting}
+            onClick={handleContinue}
+            className="btn-12 w-full py-3.5 px-4 text-xs disabled:opacity-60"
           >
             <span className="inline-flex items-center gap-2">
-              <span>{onEnableNotifications ? 'Allow Bank SMS Alerts Too' : 'Allow Auto-Tracking'}</span>
+              <span>{requesting ? 'Requesting Permissions...' : 'Continue & Allow All Permissions'}</span>
               <ArrowRight className="w-4 h-4" />
             </span>
           </button>
 
           <button
+            type="button"
+            disabled={requesting}
             onClick={onDecline}
-            className="btn-12 w-full py-3 px-4 text-xs border-white/40"
+            className="text-[11px] text-slate-500 hover:text-slate-300 py-1.5 px-3 transition-colors cursor-pointer"
           >
-            <span>Enter Manually Instead</span>
+            Not now
           </button>
         </div>
 
-        <p className="text-[10px] text-slate-500 text-center mt-3">
-          You can turn this off anytime in Android Settings.
+        <p className="text-[10px] text-slate-500 text-center mt-2">
+          You can manage or revoke any permission anytime in Android Settings.
         </p>
       </motion.div>
     </div>

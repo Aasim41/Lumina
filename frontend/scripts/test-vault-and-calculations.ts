@@ -175,8 +175,10 @@ async function runLiveVaultAudit() {
   assert.strictEqual(summary.transaction_count, 2, 'transaction_count must count only visible expenses and hide secret vault');
   assert.strictEqual(summary.vault_balance, expectedVaultCycle, 'Secret vault balance must accumulate round-ups + daily stealth');
 
-  // Verify wrap-up excludes Salary & SecretVault from expenses
-  const wrapUp = await computeWrapUp();
+  // Verify wrap-up excludes Salary & SecretVault from expenses (anchor mid-month so Day 1-2 rollover doesn't shift period)
+  const nowRef = new Date();
+  const midMonthRef = new Date(nowRef.getFullYear(), nowRef.getMonth(), Math.max(15, nowRef.getDate()));
+  const wrapUp = await computeWrapUp(undefined, midMonthRef);
   assert.strictEqual(wrapUp.total_spent, 30.3, 'WrapUp total_spent must exclude Salary and SecretVault');
   assert.strictEqual(wrapUp.total_income, 50000, 'WrapUp total_income must equal ₹50,000');
 

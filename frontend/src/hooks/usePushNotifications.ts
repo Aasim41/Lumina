@@ -41,8 +41,17 @@ export function usePushNotifications() {
       }
     };
 
-    // Delay push notification setup so it doesn't block dashboard rendering
-    const timer = setTimeout(registerPush, 3000);
-    return () => clearTimeout(timer);
+    // Delay push notification setup until disclosure flow completes so prompts never overlap
+    const maybeRegister = () => {
+      if (typeof window !== 'undefined' && localStorage.getItem('lumina_sms_disclosure_seen') === 'true') {
+        registerPush();
+      }
+    };
+    const timer = setTimeout(maybeRegister, 3000);
+    window.addEventListener('lumina_permissions_completed', registerPush);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('lumina_permissions_completed', registerPush);
+    };
   }, []);
 }

@@ -800,8 +800,66 @@ export function useSMSSync(onSyncComplete?: (count: number) => void) {
     }
   }, []);
 
+  // Sequentially request all required runtime permissions (Notifications, SMS, Camera)
+  // and automatically open Notification Access settings if not yet enabled.
+  const enableAllPermissions = useCallback(async (): Promise<{
+    sms: boolean;
+    camera: boolean;
+    notifications: boolean;
+    notificationAccess: boolean;
+  }> => {
+    try {
+      const { Capacitor, registerPlugin } = await import('@capacitor/core');
+      if (!Capacitor.isNativePlatform()) {
+        localStorage.setItem(SMS_BASELINE_KEY, String(Date.now()));
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new Event('lumina_permissions_completed'));
+        }
+        return { sms: true, camera: true, notifications: true, notificationAccess: true };
+      }
+
+      const NativeSms = registerPlugin<any>('NativeSms');
+      let sms = false;
+      let camera = false;
+      let notifications = false;
+
+      if (typeof NativeSms.requestAllPermissions === 'function') {
+        const res = await NativeSms.requestAllPermissions();
+        sms = Boolean(res?.sms);
+        camera = Boolean(res?.camera);
+        notifications = Boolean(res?.notifications);
+      } else {
+        sms = await enableSMSPermission();
+        try {
+          const { LocalNotifications } = await import('@capacitor/local-notifications');
+          const nRes = await LocalNotifications.requestPermissions();
+          notifications = nRes.display === 'granted';
+        } catch {}
+      }
+
+      if (sms && !localStorage.getItem(SMS_BASELINE_KEY)) {
+        localStorage.setItem(SMS_BASELINE_KEY, String(Date.now()));
+      }
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('lumina_permissions_completed'));
+      }
+
+      let notificationAccess = await isNotificationAccessEnabled();
+      if (!notificationAccess) {
+        await openNotificationAccessSettings();
+        notificationAccess = await isNotificationAccessEnabled();
+      }
+
+      return { sms, camera, notifications, notificationAccess };
+    } catch {
+      return { sms: false, camera: false, notifications: false, notificationAccess: false };
+    }
+  }, [enableSMSPermission]);
+
   return {
     syncNow: (isManual: boolean = true) => runGlobalSync(isManual),
     enableSMSPermission,
+    enableAllPermissions,
   };
 }

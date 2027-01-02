@@ -3,6 +3,7 @@ package com.lumina.smartexpense;
 import android.Manifest;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -12,13 +13,23 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import java.util.ArrayList;
+import java.util.List;
 
 @CapacitorPlugin(
     name = "NativeSms",
     permissions = {
         @Permission(
             alias = "sms",
-            strings = { Manifest.permission.READ_SMS }
+            strings = { Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS }
+        ),
+        @Permission(
+            alias = "camera",
+            strings = { Manifest.permission.CAMERA }
+        ),
+        @Permission(
+            alias = "notifications",
+            strings = { Manifest.permission.POST_NOTIFICATIONS }
         )
     }
 )
@@ -73,6 +84,51 @@ public class NativeSmsPlugin extends Plugin {
     private void smsPermissionOnlyCallback(PluginCall call) {
         JSObject ret = new JSObject();
         ret.put("granted", getPermissionState("sms") == PermissionState.GRANTED);
+        call.resolve(ret);
+    }
+
+    /**
+     * Automatically requests all required runtime permissions (Notifications, SMS, Camera)
+     * in a single sequential OS prompt flow without extra app popups.
+     */
+    @PluginMethod
+    public void requestAllPermissions(PluginCall call) {
+        List<String> missingAliases = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+            && getPermissionState("notifications") != PermissionState.GRANTED) {
+            missingAliases.add("notifications");
+        }
+        if (getPermissionState("sms") != PermissionState.GRANTED) {
+            missingAliases.add("sms");
+        }
+        if (getPermissionState("camera") != PermissionState.GRANTED) {
+            missingAliases.add("camera");
+        }
+
+        if (missingAliases.isEmpty()) {
+            resolveAllPermissions(call);
+            return;
+        }
+
+        requestPermissionForAliases(missingAliases.toArray(new String[0]), call, "allPermissionsCallback");
+    }
+
+    @PermissionCallback
+    private void allPermissionsCallback(PluginCall call) {
+        resolveAllPermissions(call);
+    }
+
+    private void resolveAllPermissions(PluginCall call) {
+        boolean smsGranted = getPermissionState("sms") == PermissionState.GRANTED;
+        boolean cameraGranted = getPermissionState("camera") == PermissionState.GRANTED;
+        boolean notifGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+            || getPermissionState("notifications") == PermissionState.GRANTED;
+
+        JSObject ret = new JSObject();
+        ret.put("sms", smsGranted);
+        ret.put("camera", cameraGranted);
+        ret.put("notifications", notifGranted);
+        ret.put("allGranted", smsGranted && cameraGranted && notifGranted);
         call.resolve(ret);
     }
 

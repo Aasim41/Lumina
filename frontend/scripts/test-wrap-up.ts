@@ -153,12 +153,12 @@ async function run() {
   assert.ok(emptyWrap.archetype?.title);
   pass('computeWrapUp handles empty transaction history safely');
 
-  // 5. End-to-end Dexie + api.ts getWrapUp integration
+  // 5. End-to-end Dexie + api.ts getWrapUp integration (use active window date so Day 1-2 rollover matches!)
   await db.delete();
   await db.open();
   await guestLogin({ name: 'Tester', age: 25, dob: '2001-01-01', monthly_budget: 15000 });
-  const todayStr = todayISO();
-  await createTransaction({ date: todayStr, merchant: 'Blue Tokai', amount: 280, category: 'Food & Dining' });
+  const activeWrapDate = getWrapUpWindow().periodEndStr;
+  await createTransaction({ date: activeWrapDate, merchant: 'Blue Tokai', amount: 280, category: 'Food & Dining' });
   const liveWrap = await getWrapUp();
   assert.strictEqual(liveWrap.total_spent, 280);
   assert.strictEqual(liveWrap.biggest_splurge_merchant, 'Blue Tokai');

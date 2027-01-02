@@ -34,7 +34,7 @@ import { Spinner } from '@/components/ui/Spinner';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { getCategoryColor } from '@/lib/utils';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { useSMSSync, openNotificationAccessSettings } from '@/hooks/useSMSSync';
+import { useSMSSync, isNotificationAccessEnabled } from '@/hooks/useSMSSync';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { Preferences } from '@capacitor/preferences';
 import { scheduleSubscriptionReminders } from '@/lib/notifications';
@@ -206,7 +206,7 @@ export default function Dashboard() {
   const handleSMSSyncComplete = useCallback((_count: number) => {
     refresh(); // refresh dashboard data (useSMSSync already displays the customized money/expense toast)
   }, [refresh]);
-  const { enableSMSPermission } = useSMSSync(handleSMSSyncComplete);
+  const { enableAllPermissions } = useSMSSync(handleSMSSyncComplete);
 
   const totalSpent = summary?.total_this_month || 0;
   const vaultBufferCycle = summary?.vault_cycle_saved || 0;
@@ -329,21 +329,39 @@ export default function Dashboard() {
     }
   }, []);
 
-  const handleAcceptSMS = async () => {
+  const awaitingNotifReturnRef = useRef(false);
+
+  const handleAllowAllPermissions = async () => {
     localStorage.setItem('lumina_sms_disclosure_seen', 'true');
     setIsSMSDisclosureOpen(false);
-    const granted = await enableSMSPermission();
-    if (granted) {
+    const result = await enableAllPermissions();
+    if (!result.notificationAccess) {
+      awaitingNotifReturnRef.current = true;
+      toast('Turn on Lumina in Notification Access, then press Back', { duration: 5000 });
+    } else if (result.sms || result.notifications) {
       soundFX.playSuccess();
-      toast.success('Auto-tracking from UPI payments and bank alerts enabled');
+      toast.success('All permissions enabled! Auto-tracking is active.');
     }
   };
 
-  const handleEnableNotifications = async () => {
-    localStorage.setItem('lumina_sms_disclosure_seen', 'true');
-    setIsSMSDisclosureOpen(false);
-    await openNotificationAccessSettings();
-  };
+  useEffect(() => {
+    const checkReturnFromNotifSettings = async () => {
+      if (!awaitingNotifReturnRef.current) return;
+      if (document.visibilityState && document.visibilityState !== 'visible') return;
+      awaitingNotifReturnRef.current = false;
+      const enabled = await isNotificationAccessEnabled();
+      if (enabled) {
+        soundFX.playSuccess();
+        toast.success('All permissions enabled! Auto-tracking is active.');
+      }
+    };
+    window.addEventListener('focus', checkReturnFromNotifSettings);
+    document.addEventListener('visibilitychange', checkReturnFromNotifSettings);
+    return () => {
+      window.removeEventListener('focus', checkReturnFromNotifSettings);
+      document.removeEventListener('visibilitychange', checkReturnFromNotifSettings);
+    };
+  }, []);
 
   const handleDeclineSMS = () => {
     localStorage.setItem('lumina_sms_disclosure_seen', 'true');
@@ -1046,8 +1064,7 @@ export default function Dashboard() {
         {isSMSDisclosureOpen && (
           <SMSDisclosureModal
             isOpen={isSMSDisclosureOpen}
-            onAccept={handleAcceptSMS}
-            onEnableNotifications={handleEnableNotifications}
+            onAccept={handleAllowAllPermissions}
             onDecline={handleDeclineSMS}
           />
         )}
